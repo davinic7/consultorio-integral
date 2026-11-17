@@ -146,11 +146,11 @@ Limitaciones conocidas:
 
 ## 13. Obras sociales y financiadores (paso 7)
 
-- **Una tabla genérica** (`financiadores`) en lugar de casos fijos como OSEP: cada centro carga las suyas, de tipo obra social, prepaga, CUD o particular. Un paciente sin financiador se atiende como particular.
+- **Una tabla genérica** (`financiadores`) en lugar de casos fijos como OSEP: cada centro carga las suyas, de tipo obra social, prepaga o particular. Un paciente sin financiador se atiende como particular. *Hasta el 17/11/2026 había también un tipo "CUD"; se sacó porque el CUD no paga sesiones (ver §21).*
 - **Reglas en columnas** (como pide el prototipo): código de prestación, si cada sesión necesita orden, si necesita token, cuántas sesiones por semana cubre y cuántos días vale una orden. Se usan en el paso 8 (órdenes, tokens y facturación); por ahora la ficha avisa cuando una semana tiene más sesiones de las cubiertas.
 - **No bloquea la agenda:** pasarse del máximo semanal es un aviso, no un error, porque el centro puede atender igual (como particular o con otra orden).
 - **Baja lógica:** una obra social dada de baja no se puede asignar a pacientes nuevos, pero los que ya la tienen la siguen mostrando.
-- **CUD:** sigue siendo un dato del paciente (sí/no y vencimiento). La ficha avisa 30 días antes de que venza y cuando está vencido.
+- **CUD:** es un dato del paciente, no una cobertura. Detalle en §21.
 
 ## 14. Cobros y liquidación (paso 8)
 
@@ -231,3 +231,19 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
   - **Sin texto repetido:** si la señal se corta después de subir, mientras se transcribe, al volver se consulta ese trabajo en vez de subir la grabación otra vez. Solo si el servidor ya no lo tiene (se reinició, o pasaron más de 15 minutos desde que terminó) se vuelve a subir, y en ese caso el tramo puede quedar dos veces en el borrador: se ve al revisarlo. Se prefiere eso a perder lo dictado.
   - **Avance de la subida:** la app usa fetch, que no informa cuánto se subió. La grabación va por XMLHttpRequest (`BackendConAvance`, en `core/api/`), con los mismos interceptores; el resto de los pedidos sigue por fetch.
   - **La cola de trabajos del servidor es en memoria:** si la API se reinicia, lo que estaba en curso se pierde, pero la grabación sigue cifrada en el teléfono.
+
+## 21. CUD: certificado del paciente, no cobertura
+
+Decisión del responsable del proyecto (17/11/2026). El CUD (Certificado Único de Discapacidad) lo emite la junta evaluadora, que diagnostica y confirma la discapacidad en cada caso. Es un **dato del paciente**: las sesiones las paga su obra social o prepaga, y el CUD no figura como cobertura.
+
+- **Fuera de las coberturas.** Se sacó el tipo `cud` de `tipo_financiador` (migración `20261117120000_cud_certificado`). Lo que estaba cargado como cobertura CUD no se borró, porque tiene sesiones, pagos y precios: pasó a obra social dada de baja, y sus pacientes quedaron con "Tiene CUD". Los datos de ese momento eran de prueba; la vuelta atrás (`vuelta-atras.sql`, en la carpeta de la migración) no vuelve a marcar qué filas eran CUD.
+- **Datos del certificado** en `pacientes`: tiene CUD, emisión, vencimiento y detalle. Sin CUD no queda ninguno (CHECK `pacientes_cud_datos`); la emisión no puede ser posterior al vencimiento (`pacientes_cud_fechas`).
+- **Detalle cifrado.** El diagnóstico y lo que certifica la junta se guardan cifrados con la clave de datos del centro, en el contexto `cud:<pacienteId>`: copiado a otro paciente, no se descifra. Nunca va a los logs, al listado, a los reportes, a la planilla ni a los avisos.
+- **Quién lo ve.** Admin y los profesionales asignados al paciente leen y cargan el detalle (`PUT /pacientes/:id/cud-detalle`). Recepción ve solo si tiene CUD, la emisión y el vencimiento: la API no le manda el campo. La lista está en una sola constante, `ROLES_VEN_DETALLE_CUD` (`backend/src/pacientes/cud.ts`); para abrírselo a recepción alcanza con sumar el rol ahí. Si algún día depende de cada centro, pasa a ser una opción de configuración.
+- **Los cinco avisos** (`avisosCud`, mismo archivo):
+  1. vence en 30 días o menos;
+  2. vencido;
+  3. tiene CUD sin vencimiento cargado;
+  4. turnos pendientes después del vencimiento;
+  5. tiene CUD sin obra social ni prepaga (las sesiones se registran como particular).
+- **Dónde se ven.** La ficha muestra los cinco (los calcula el servidor). La lista de pacientes marca vencido, por vencer y sin vencimiento. La agenda avisa al agendar o mover un turno, o al repetirlo semanalmente, si cae después del vencimiento; avisa, no bloquea. La campana de admin y recepción recibe un aviso cuando el CUD entra en los 30 días y otro el día que vence, desde una tarea diaria (`AvisosCudService`). Hay uno de cada tipo por vencimiento (`pacientes.cud_avisado`), y se vuelve a empezar si cambia el vencimiento. Los avisos llevan apellido y nombre, como los de agenda, nunca el detalle.

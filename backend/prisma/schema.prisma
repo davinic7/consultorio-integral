@@ -60,7 +60,6 @@ enum TipoFinanciador {
   particular
   obra_social
   prepaga
-  cud
 
   @@map("tipo_financiador")
 }
@@ -334,7 +333,7 @@ model Sala {
   @@map("salas")
 }
 
-/// Quién paga la sesión: obra social, prepaga, CUD o particular, con las reglas
+/// Quién paga la sesión: obra social, prepaga o particular, con las reglas
 /// de cada una. Las órdenes (tabla ordenes) y los tokens (en cada prestación) se
 /// cargan desde cobros.
 model Financiador {
@@ -380,9 +379,17 @@ model Paciente {
   responsableTelefono String?   @map("responsable_telefono") @db.VarChar(30)
   financiadorId       String?   @map("financiador_id") @db.Uuid
   nroAfiliado         String?   @map("nro_afiliado") @db.VarChar(40)
+  /// Certificado Único de Discapacidad: lo emite la junta evaluadora. Es un dato del
+  /// paciente, no una cobertura (las sesiones las paga su obra social o prepaga).
   tieneCud            Boolean   @default(false) @map("tiene_cud")
   cudVencimiento      DateTime? @map("cud_vencimiento") @db.Date
-  activo              Boolean   @default(true)
+  cudEmision          DateTime? @map("cud_emision") @db.Date
+  /// Diagnóstico y lo que certifica la junta, cifrado (CifradoService, contexto
+  /// "cud:<pacienteId>"). Lo leen solo los roles de ROLES_VEN_DETALLE_CUD.
+  cudDetalle          String?   @map("cud_detalle")
+  /// Último aviso de vencimiento enviado para el vencimiento actual (se limpia al cambiarlo).
+  cudAvisado          AvisoCud? @map("cud_avisado")
+  activo             Boolean   @default(true)
   creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   /// Nombre, apellido, DNI y teléfono sin tildes y en minúsculas, para buscar.
   /// Lo mantiene la app (src/common/texto.ts).
@@ -399,6 +406,7 @@ model Paciente {
   facturas      Factura[]
   notasSesion   NotaSesion[]
   borradores    BorradorNota[]
+  avisos        Aviso[]
 
   @@unique([centroId, id])
   @@unique([centroId, dni])
@@ -490,12 +498,22 @@ enum TipoAviso {
   turno_creado
   turno_movido
   turno_cancelado
+  cud_por_vencer
+  cud_vencido
 
   @@map("tipo_aviso")
 }
 
-/// Aviso para una persona del centro (hoy: cambios de agenda hechos por un profesional,
-/// dirigidos a admin y recepción). Uno por destinatario, para saber quién lo leyó.
+enum AvisoCud {
+  por_vencer
+  vencido
+
+  @@map("aviso_cud")
+}
+
+/// Aviso para una persona del centro: cambios de agenda hechos por un profesional y
+/// CUD por vencer o vencidos, dirigidos a admin y recepción. Uno por destinatario,
+/// para saber quién lo leyó.
 model Aviso {
   id             String    @id @default(uuid(7)) @db.Uuid
   centroId       String    @map("centro_id") @db.Uuid
@@ -504,13 +522,15 @@ model Aviso {
   tipo           TipoAviso
   mensaje        String    @db.VarChar(400)
   turnoId        String?   @map("turno_id") @db.Uuid
+  pacienteId     String?   @map("paciente_id") @db.Uuid
   creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   leidoEn        DateTime? @map("leido_en") @db.Timestamptz(3)
 
-  centro       Centro   @relation(fields: [centroId], references: [id], onDelete: Cascade)
-  destinatario Usuario  @relation("AvisosRecibidos", fields: [destinatarioId], references: [id], onDelete: Cascade)
-  autor        Usuario? @relation("AvisosEnviados", fields: [autorId], references: [id], onDelete: SetNull)
-  turno        Turno?   @relation(fields: [centroId, turnoId], references: [centroId, id], onDelete: Restrict)
+  centro       Centro    @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  destinatario Usuario   @relation("AvisosRecibidos", fields: [destinatarioId], references: [id], onDelete: Cascade)
+  autor        Usuario?  @relation("AvisosEnviados", fields: [autorId], references: [id], onDelete: SetNull)
+  turno        Turno?    @relation(fields: [centroId, turnoId], references: [centroId, id], onDelete: Restrict)
+  paciente     Paciente? @relation(fields: [centroId, pacienteId], references: [centroId, id], onDelete: Cascade)
 
   @@unique([centroId, id])
   @@index([centroId, destinatarioId, leidoEn, creadoEn])

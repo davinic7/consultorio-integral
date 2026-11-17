@@ -69,6 +69,29 @@ describe('Pacientes', () => {
     expect(el.textContent).toContain('Sin profesional');
   });
 
+  it('marca el CUD vencido, por vencer y sin vencimiento', async () => {
+    api.listar.mockResolvedValue({
+      items: [
+        paciente('p1', 'Paz', { tieneCud: true, estadoCud: 'vencido' }),
+        paciente('p2', 'Ruiz', { tieneCud: true, estadoCud: 'por_vencer' }),
+        paciente('p3', 'Sosa', { tieneCud: true, estadoCud: 'sin_vencimiento' }),
+        paciente('p4', 'Toro', { tieneCud: true, estadoCud: 'vigente' }),
+      ],
+      total: 4,
+    });
+    const { el } = await crear();
+    const chips = Array.from(el.querySelectorAll('.oc-estado')).map((c) => [
+      c.textContent?.trim(),
+      c.className,
+    ]);
+    expect(chips).toEqual([
+      ['CUD vencido', 'oc-estado oc-estado--error'],
+      ['CUD por vencer', 'oc-estado oc-estado--aviso'],
+      ['CUD sin vencimiento', 'oc-estado oc-estado--aviso'],
+      ['CUD', 'oc-estado oc-estado--info'],
+    ]);
+  });
+
   it('recepción puede dar de alta; el profesional ve solo los suyos', async () => {
     let { el } = await crear();
     expect(el.textContent).toContain('Nuevo paciente');

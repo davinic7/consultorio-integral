@@ -604,6 +604,24 @@ export class Agenda implements OnInit {
   protected fechaLarga = fechaLarga;
   protected diaSemanaDe = (fecha: string) => NOMBRE_DIA[diaSemana(fecha) - 1];
 
+  /**
+   * Aviso (no bloquea) si el turno, o alguno de los semanales, cae después del
+   * vencimiento del CUD del paciente.
+   */
+  protected avisoCudTurno(): string | null {
+    const id = this.form.pacienteId || this.seleccionado()?.paciente.id;
+    const p = id ? this.pacientes().find((x) => x.id === id) : undefined;
+    if (!p?.tieneCud || !p.cudVencimiento || !this.form.fecha) return null;
+    const vence = p.cudVencimiento.split('-').reverse().join('/');
+    if (this.form.fecha > p.cudVencimiento) {
+      return `El CUD de ${p.nombre} vence el ${vence}: este turno queda después del vencimiento.`;
+    }
+    if (this.form.repetir && this.form.repetirHasta > p.cudVencimiento) {
+      return `El CUD de ${p.nombre} vence el ${vence}: los turnos semanales posteriores quedan después del vencimiento.`;
+    }
+    return null;
+  }
+
   private formVacio(): FormTurno {
     return {
       pacienteId: '',

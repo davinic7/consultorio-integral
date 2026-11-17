@@ -126,6 +126,33 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'P2003' });
   });
 
+  it('avisos de CUD: cada centro ve los suyos y no apuntan a un paciente ajeno', async () => {
+    const usuario = await prisma.usuario.create({
+      data: { email: 'avisos-cud@a.com', nombre: 'Avisos', passwordHash: 'x' },
+    });
+    await a.db.aviso.create({
+      data: {
+        destinatarioId: usuario.id,
+        tipo: 'cud_vencido',
+        mensaje: 'aviso de prueba',
+        pacienteId: a.paciente.id,
+      } as any,
+    });
+    expect(await a.db.aviso.count({ where: { tipo: 'cud_vencido' } })).toBe(1);
+    expect(await b.db.aviso.count({ where: { tipo: 'cud_vencido' } })).toBe(0);
+    // La clave compuesta (centro_id, paciente_id) impide cruzar centros.
+    await expect(
+      a.db.aviso.create({
+        data: {
+          destinatarioId: usuario.id,
+          tipo: 'cud_vencido',
+          mensaje: 'aviso de prueba',
+          pacienteId: b.paciente.id,
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+  });
+
   it('claves del dictado: cada centro ve las suyas y hay una sola vigente por persona', async () => {
     const usuario = await prisma.usuario.create({
       data: { email: 'dicta@x.com', nombre: 'Dicta', passwordHash: 'x' },

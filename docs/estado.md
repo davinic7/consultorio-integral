@@ -17,7 +17,7 @@ Cómo probar todo: [guia-de-pruebas.md](guia-de-pruebas.md).
 
 ## Paso 7 — Financiadores (hecho)
 
-Obras sociales, prepagas y CUD por centro con sus reglas (código de prestación, orden por sesión, token por sesión, máximo semanal y validez de la orden); pantalla "Obras sociales"; selector en la ficha; avisos de CUD por vencer y de semanas con más sesiones de las que cubre la obra social. Datos demo: OSEP, Prepaga Salud y CUD.
+Obras sociales y prepagas por centro con sus reglas (código de prestación, orden por sesión, token por sesión, máximo semanal y validez de la orden); pantalla "Obras sociales"; selector en la ficha; avisos de CUD por vencer y de semanas con más sesiones de las que cubre la obra social. Datos demo: OSEP y Prepaga Salud. (El CUD era un tipo de cobertura hasta el 17/11/2026; ahora es un dato del paciente, ver abajo).
 
 ## Paso 8 — Conciliación y liquidación (hecho)
 
@@ -57,6 +57,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Etapa 1, planes**: Individual y Centro (Básico, Intermedio, Full), cada uno módulos + límites de profesionales, salas y personas. Módulos nuevos: notas, salas, dictado y ARCA por profesional. El seed solo crea los planes que faltan (después los maneja el superadmin) y pasó los centros de los planes 1.0 a los nuevos.
 - **Etapa 2, acuerdos de alquiler**: reemplazan al porcentaje fijo. Suma de componentes (fijo, porcentaje, por sesión, por hora de sala, N sesiones) con vigencia por mes, y quién cobra. La liquidación muestra el alquiler y el saldo, y guarda su cálculo al cerrar. Pantalla en Profesionales → Acuerdo.
 - **Etapa 3, faltazos**: regla de cada profesional (Profesionales → Faltazos), cobro pendiente solo a particulares, anulable con motivo, en la liquidación y, si se elige, en la factura.
+
+## CUD como certificado del paciente (17/11/2026, rama `cud-detalle`)
+
+- El CUD dejó de ser un tipo de cobertura: es un dato del paciente con emisión, vencimiento y detalle (diagnóstico de la junta) cifrado. El detalle lo ven y cargan admin y los profesionales asignados; recepción ve solo si tiene CUD y las fechas. Migración `cud_certificado` (con `vuelta-atras.sql`). Por qué: [decisiones.md](decisiones.md) §21.
+- Cinco avisos: por vencer, vencido, sin vencimiento, turnos después del vencimiento y sin obra social. Se ven en la ficha, en la lista de pacientes, al agendar y en la campana (tarea diaria).
+- Tests: 11 unitarios (`cud.spec.ts`) y 10 e2e (`cud.e2e-spec.ts`), más el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend (ficha, lista y agenda).
+- **Arreglado de paso:** dar de alta una persona (`POST /usuarios`) leía el plan del centro por fuera de su transacción. Con una base de una sola conexión (`prisma dev`) esa lectura esperaba a que la transacción venciera (5 s) y la API respondía 500; por eso fallaban 3 tests e2e también en `main` (desde la etapa 1). En Render no se notaba porque el Postgres real tiene varias conexiones. Ahora el plan se lee antes de abrir la transacción (`LimitesPlan.limitesDe`), con test unitario (`limites.spec.ts`).
 
 ## Pendientes chicos anotados
 

@@ -13,7 +13,9 @@ Para personas y asistentes de IA que trabajen en este repositorio. Son obligator
    montos asociados a una persona. Los logs llevan solo ids, códigos de error y conteos. Lo mismo
    para los mensajes de error que devuelve la API y los textos de las excepciones.
 3. **Las notas clínicas van cifradas** (AES-256-GCM, `CifradoService`), y también la clave privada de
-   ARCA. Nunca se guardan en claro ni se devuelven a quien no corresponde.
+   ARCA y el detalle del CUD (diagnóstico de la junta). Nunca se guardan en claro ni se devuelven a
+   quien no corresponde: el detalle del CUD solo llega a los roles de `ROLES_VEN_DETALLE_CUD`
+   (`backend/src/pacientes/cud.ts`).
 4. **Secretos solo en `.env`** (y en las variables del servicio en producción). Nunca en el código, en
    los tests, en `render.yaml` ni en la documentación. `.env` no se sube a git; `.env.example` lleva
    solo nombres y valores de ejemplo.

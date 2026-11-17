@@ -22,7 +22,7 @@ import type {
   Financiador,
   HistorialAsistencia,
   Orden,
-  Paciente,
+  PacienteFicha as DatosFicha,
   Prestacion,
   Profesional,
 } from '../../core/api/modelos';
@@ -40,10 +40,16 @@ import { PagosPaciente } from './pagos-paciente';
 
 type Pestana = 'resumen' | 'sesiones' | 'pagos' | 'expediente' | 'datos';
 
-/** Vencimiento de CUD solo si tiene CUD. */
+/** Fechas del CUD solo si tiene CUD, y la emisión no después del vencimiento. */
 function cudCoherente(g: AbstractControl): ValidationErrors | null {
-  const { tieneCud, cudVencimiento } = g.value as { tieneCud: boolean; cudVencimiento: string };
-  return !tieneCud && cudVencimiento ? { cud: true } : null;
+  const { tieneCud, cudVencimiento, cudEmision } = g.value as {
+    tieneCud: boolean;
+    cudVencimiento: string;
+    cudEmision: string;
+  };
+  if (!tieneCud) return null; // al guardar se mandan vacías
+  if (cudEmision && cudVencimiento && cudEmision > cudVencimiento) return { cudFechas: true };
+  return null;
 }
 
 const vacioANull = (s: string) => (s.trim() === '' ? null : s.trim());
@@ -94,7 +100,12 @@ export class PacienteFicha implements OnInit {
     if (!tieneModulo(s, 'notas')) return false;
     return s?.rol === 'profesional' || (s?.rol === 'admin' && !!s.atiende);
   });
-  protected readonly paciente = signal<Paciente | null>(null);
+  protected readonly paciente = signal<DatosFicha | null>(null);
+  /** Detalle del CUD que se está editando (solo admin y profesionales asignados). */
+  protected readonly detalleCud = signal('');
+  protected readonly guardandoDetalle = signal(false);
+  protected readonly detalleGuardado = signal(false);
+  protected readonly errorDetalle = signal<string | null>(null);
   protected readonly profesionales = signal<Profesional[]>([]);
   protected readonly asignados = signal<Set<string>>(new Set());
   protected readonly cargando = signal(true);
@@ -159,23 +170,6 @@ export class PacienteFicha implements OnInit {
       (t) => t.fecha.startsWith(mes) && t.estado !== 'cancelado_profesional',
     ).length;
   });
-  /** Aviso del CUD: vencido o por vencer en los próximos 30 días. */
-  protected readonly avisoCud = computed(() => {
-    const p = this.paciente();
-    if (!p?.tieneCud || !p.cudVencimiento) return null;
-    const hoy = ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha;
-    const dias = Math.round(
-      (Date.parse(`${p.cudVencimiento}T00:00:00Z`) - Date.parse(`${hoy}T00:00:00Z`)) / 86_400_000,
-    );
-    if (dias < 0)
-      return { nivel: 'error', texto: `El CUD venció el ${this.fechaCorta(p.cudVencimiento)}.` };
-    if (dias <= 30)
-      return {
-        nivel: 'aviso',
-        texto: `El CUD vence el ${this.fechaCorta(p.cudVencimiento)} (en ${dias} días): conviene pedir la renovación.`,
-      };
-    return null;
-  });
   /** Semanas con más sesiones de las que cubre la obra social. */
   protected readonly semanasExcedidas = computed(() => {
     const max = this.paciente()?.financiador?.maxSesionesSemana;
@@ -239,6 +233,7 @@ export class PacienteFicha implements OnInit {
       nroAfiliado: ['', Validators.maxLength(40)],
       tieneCud: [false],
       cudVencimiento: [''],
+      cudEmision: [''],
     },
     { validators: cudCoherente },
   );
@@ -282,11 +277,22 @@ export class PacienteFicha implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    const v = this.form.getRawValue();
+    const antes = this.paciente();
+    if (
+      antes?.tieneCud &&
+      !v.tieneCud &&
+      (antes.cudVencimiento || antes.cudEmision || antes.cudDetalle) &&
+      !this.confirmar(
+        'Al sacar el CUD se borran la emisión, el vencimiento y el detalle del certificado. ¿Seguir?',
+      )
+    ) {
+      return;
+    }
     this.guardando.set(true);
     this.error.set(null);
     this.guardado.set(false);
     try {
-      const v = this.form.getRawValue();
       const datos: DatosPaciente = {
         nombre: v.nombre.trim(),
         apellido: v.apellido.trim(),
@@ -300,6 +306,7 @@ export class PacienteFicha implements OnInit {
         nroAfiliado: vacioANull(v.nroAfiliado),
         tieneCud: v.tieneCud,
         cudVencimiento: v.tieneCud ? vacioANull(v.cudVencimiento) : null,
+        cudEmision: v.tieneCud ? vacioANull(v.cudEmision) : null,
       };
       const ids = [...this.asignados()];
       const actual = this.paciente();
@@ -323,11 +330,35 @@ export class PacienteFicha implements OnInit {
     const actual = this.paciente();
     if (!actual) return;
     try {
-      this.mostrar(await this.api.actualizar(actual.id, { activo: !actual.activo }));
+      await this.api.actualizar(actual.id, { activo: !actual.activo });
+      this.mostrar(await this.api.obtener(actual.id));
     } catch (e) {
       this.error.set(mensajeDeError(e));
     }
   }
+
+  /** Guarda el detalle del CUD (vacío lo borra). */
+  protected async guardarDetalle(): Promise<void> {
+    const actual = this.paciente();
+    if (!actual?.puedeVerDetalleCud) return;
+    this.guardandoDetalle.set(true);
+    this.errorDetalle.set(null);
+    this.detalleGuardado.set(false);
+    try {
+      const texto = this.detalleCud().trim();
+      const r = await this.api.guardarDetalleCud(actual.id, texto || null);
+      this.paciente.set({ ...actual, cudDetalle: r.cudDetalle });
+      this.detalleCud.set(r.cudDetalle ?? '');
+      this.detalleGuardado.set(true);
+    } catch (e) {
+      this.errorDetalle.set(mensajeDeError(e, 'No se pudo guardar el detalle.'));
+    } finally {
+      this.guardandoDetalle.set(false);
+    }
+  }
+
+  /** Para los tests se reemplaza. */
+  protected confirmar = (texto: string): boolean => confirm(texto);
 
   /** Sesiones para cobrar y órdenes del paciente (fallar no rompe la ficha). */
   protected async cargarCobros(): Promise<void> {
@@ -351,8 +382,10 @@ export class PacienteFicha implements OnInit {
     }
   }
 
-  private mostrar(p: Paciente): void {
+  private mostrar(p: DatosFicha): void {
     this.paciente.set(p);
+    this.detalleCud.set(p.cudDetalle ?? '');
+    this.detalleGuardado.set(false);
     this.asignados.set(new Set(p.profesionales.map((x) => x.id)));
     this.form.reset({
       nombre: p.nombre,
@@ -367,6 +400,7 @@ export class PacienteFicha implements OnInit {
       nroAfiliado: p.nroAfiliado ?? '',
       tieneCud: p.tieneCud,
       cudVencimiento: p.cudVencimiento ?? '',
+      cudEmision: p.cudEmision ?? '',
     });
   }
 }

@@ -275,4 +275,24 @@ describe('Agenda', () => {
     );
     abrir.mockRestore();
   });
+
+  it('avisa (sin bloquear) si el turno o los semanales caen después del vencimiento del CUD', async () => {
+    const { fixture } = await crear();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const agenda = fixture.componentInstance as any;
+    agenda.pacientes.set([
+      { id: 'pa1', nombre: 'Tomás', apellido: 'Gil', tieneCud: true, cudVencimiento: MANANA },
+      { id: 'pa2', nombre: 'Ana', apellido: 'Paz', tieneCud: false, cudVencimiento: null },
+    ]);
+    agenda.form = { ...agenda.form, pacienteId: 'pa1', fecha: HOY, repetir: false };
+    expect(agenda.avisoCudTurno()).toBeNull();
+    agenda.form.fecha = sumarDias(HOY, 2);
+    expect(agenda.avisoCudTurno()).toContain('este turno queda después del vencimiento');
+    agenda.form.fecha = HOY;
+    agenda.form.repetir = true;
+    agenda.form.repetirHasta = sumarDias(HOY, 30);
+    expect(agenda.avisoCudTurno()).toContain('semanales posteriores');
+    agenda.form.pacienteId = 'pa2';
+    expect(agenda.avisoCudTurno()).toBeNull();
+  });
 });

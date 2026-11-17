@@ -52,9 +52,10 @@ export interface ReglaFaltazo {
 
 export type ProfesionalResumen = Pick<Profesional, 'id' | 'nombre' | 'apellido' | 'disciplina'>;
 
-export type TipoFinanciador = 'particular' | 'obra_social' | 'prepaga' | 'cud';
+/** El CUD no es una cobertura: es un dato del paciente (Paciente.tieneCud). */
+export type TipoFinanciador = 'particular' | 'obra_social' | 'prepaga';
 
-/** Obra social, prepaga o CUD con sus reglas. */
+/** Obra social o prepaga con sus reglas. */
 export interface Financiador {
   id: string;
   nombre: string;
@@ -90,15 +91,35 @@ export interface Paciente {
     requiereToken: boolean;
   } | null;
   nroAfiliado: string | null;
+  /** Certificado Único de Discapacidad (lo emite la junta evaluadora). */
   tieneCud: boolean;
   /** AAAA-MM-DD */
   cudVencimiento: string | null;
+  /** AAAA-MM-DD */
+  cudEmision: string | null;
+  estadoCud: EstadoCud | null;
   activo: boolean;
   profesionales: ProfesionalResumen[];
 }
 
+export type EstadoCud = 'vigente' | 'por_vencer' | 'vencido' | 'sin_vencimiento';
+
+export interface AvisoCud {
+  caso: 'por_vencer' | 'vencido' | 'sin_vencimiento' | 'turnos_despues' | 'sin_cobertura';
+  nivel: 'error' | 'aviso';
+  texto: string;
+}
+
+/** Ficha del paciente: lo del listado, los avisos del CUD y, si el rol lo permite, el detalle. */
+export interface PacienteFicha extends Paciente {
+  avisosCud: AvisoCud[];
+  puedeVerDetalleCud: boolean;
+  /** Solo llega a admin y a los profesionales asignados. */
+  cudDetalle?: string | null;
+}
+
 export type DatosPaciente = Partial<
-  Omit<Paciente, 'id' | 'financiador' | 'profesionales'> & {
+  Omit<Paciente, 'id' | 'financiador' | 'profesionales' | 'estadoCud'> & {
     financiadorId: string | null;
     profesionalIds: string[];
   }
@@ -165,9 +186,11 @@ export interface ResultadoRecurrencia {
 
 export interface Aviso {
   id: string;
-  tipo: 'turno_creado' | 'turno_movido' | 'turno_cancelado';
+  tipo: 'turno_creado' | 'turno_movido' | 'turno_cancelado' | 'cud_por_vencer' | 'cud_vencido';
   mensaje: string;
   turnoId: string | null;
+  /** En los avisos de CUD: el paciente, para abrir su ficha. */
+  pacienteId: string | null;
   creadoEn: string;
   leidoEn: string | null;
   autor: { id: string; nombre: string } | null;

@@ -97,8 +97,8 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 - **profesionales**: id, usuario\_id, disciplina, matricula, regla de faltazo (activa, tolerancia, modo, monto)
 - **acuerdos\_alquiler**: id, profesional\_id, vigente\_desde, monto\_fijo, porcentaje, monto\_por\_sesion, monto\_por\_hora, sesiones\_equivalentes, cobra\_el\_centro
 - **salas**: id, nombre, descripcion, activa
-- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento
-- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga, cud)
+- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento (más tarde: cud\_emision y cud\_detalle cifrado)
+- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga). *El CUD salió de esta lista el 17/11/2026: es un dato del paciente, no una cobertura (decisiones.md §21).*
 - **paciente\_profesional**: paciente\_id, profesional\_id
 - **turnos**: id, paciente\_id, profesional\_id, sala\_id, inicio, fin, recurrencia\_id, estado\_asistencia, observaciones
 - **recurrencias**: id, dia\_semana, hora, duracion, fecha\_desde, fecha\_hasta

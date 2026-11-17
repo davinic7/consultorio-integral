@@ -47,6 +47,7 @@ import type {
   Ocupacion,
   Pagina,
   Paciente,
+  PacienteFicha,
   Profesional,
   ResultadoRecurrencia,
   Sala,
@@ -146,7 +147,15 @@ export class PacientesApi {
     );
   }
   obtener(id: string) {
-    return firstValueFrom(this.http.get<Paciente>(`${API}/pacientes/${id}`));
+    return firstValueFrom(this.http.get<PacienteFicha>(`${API}/pacientes/${id}`));
+  }
+  /** Detalle del CUD (cifrado en el servidor). Solo admin y profesionales asignados. */
+  guardarDetalleCud(id: string, detalle: string | null) {
+    return firstValueFrom(
+      this.http.put<{ cudDetalle: string | null }>(`${API}/pacientes/${id}/cud-detalle`, {
+        detalle,
+      }),
+    );
   }
   crear(datos: DatosPaciente) {
     return firstValueFrom(this.http.post<Paciente>(`${API}/pacientes`, datos));

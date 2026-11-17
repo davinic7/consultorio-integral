@@ -133,15 +133,12 @@ try {
     TipoFinanciador.prepaga,
     { requiereToken: true },
   );
-  const cud = await financiador(demo.id, 'CUD', TipoFinanciador.cud, {
-    requiereOrden: true,
-  });
+  // El CUD no es una cobertura: es un dato del paciente (ficha → Tiene CUD).
 
   // Valor de la sesión: particular y por cobertura.
   await precio(demo.id, null, 12000);
   await precio(demo.id, osep.id, 9500);
   await precio(demo.id, prepaga.id, 11000);
-  await precio(demo.id, cud.id, 10500);
 
   console.log(
     'Datos demo listos: Centro Demo y Centro Demo Norte (ver usuarios en prisma/demo.ts).',

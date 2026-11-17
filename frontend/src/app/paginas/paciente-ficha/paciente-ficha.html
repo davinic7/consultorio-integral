@@ -48,8 +48,13 @@
       </div>
     </section>
 
-    @if (avisoCud(); as a) {
-      <p class="oc-alerta" [class]="a.nivel === 'error' ? 'oc-alerta--error' : 'oc-alerta--aviso'" role="status">
+    @for (a of p.avisosCud; track a.caso) {
+      <p
+        class="oc-alerta"
+        [class]="a.nivel === 'error' ? 'oc-alerta--error' : 'oc-alerta--aviso'"
+        [attr.data-caso]="a.caso"
+        role="status"
+      >
         {{ a.texto }}
       </p>
     }
@@ -169,9 +174,58 @@
                 {{ p.financiador?.nombre ?? 'Particular' }}{{ p.nroAfiliado ? ' · N.º ' + p.nroAfiliado : '' }}
               </dd>
               <dt>CUD</dt>
-              <dd>{{ p.tieneCud ? 'Sí' + (p.cudVencimiento ? ', vence ' + fechaCorta(p.cudVencimiento) : '') : 'No' }}</dd>
+              <dd>
+                @if (p.tieneCud) {
+                  Sí{{ p.cudEmision ? ', emitido el ' + fechaCorta(p.cudEmision) : '' }}{{ p.cudVencimiento ? ', vence el ' + fechaCorta(p.cudVencimiento) : '' }}
+                } @else {
+                  No
+                }
+              </dd>
             </dl>
           </section>
+          @if (p.tieneCud) {
+            <section class="oc-tarjeta ficha__cud" aria-labelledby="cud-t">
+              <h2 id="cud-t">Detalle del CUD</h2>
+              @if (p.puedeVerDetalleCud) {
+                <p class="oc-suave ficha__nota">
+                  Diagnóstico y lo que certifica la junta. Se guarda cifrado; lo ven administración y
+                  los profesionales asignados.
+                </p>
+                <label class="oc-campo">
+                  <textarea
+                    aria-label="Detalle del CUD"
+                    rows="4"
+                    maxlength="4000"
+                    [value]="detalleCud()"
+                    (input)="detalleCud.set($any($event.target).value)"
+                  ></textarea>
+                </label>
+                @if (errorDetalle(); as m) {
+                  <p class="oc-alerta oc-alerta--error" role="alert">{{ m }}</p>
+                }
+                <div class="ficha__form-cabecera">
+                  @if (detalleGuardado()) {
+                    <span class="oc-suave" role="status">Detalle guardado.</span>
+                  } @else {
+                    <span></span>
+                  }
+                  <button
+                    type="button"
+                    class="oc-btn oc-btn--primario oc-btn--chico"
+                    [disabled]="guardandoDetalle() || detalleCud() === (p.cudDetalle ?? '')"
+                    (click)="guardarDetalle()"
+                  >
+                    Guardar detalle
+                  </button>
+                </div>
+              } @else {
+                <p class="oc-suave">
+                  El diagnóstico del certificado lo ven solo administración y los profesionales
+                  asignados.
+                </p>
+              }
+            </section>
+          }
           <section class="oc-tarjeta ficha__equipo" aria-labelledby="eq-t">
             <h2 id="eq-t">Equipo tratante</h2>
             @for (prof of p.profesionales; track prof.id) {
@@ -295,18 +349,30 @@
         N.º de afiliado
         <input formControlName="nroAfiliado" placeholder="Opcional" />
       </label>
+    </div>
+
+    <h2>Certificado de discapacidad (CUD)</h2>
+    <div class="ficha__campos">
       <div class="oc-campo">
         <label class="oc-check">
           <input type="checkbox" formControlName="tieneCud" />
           Tiene CUD
         </label>
-        @if (form.controls.tieneCud.value) {
-          <label class="oc-campo">
-            Vencimiento del CUD
-            <input type="date" formControlName="cudVencimiento" />
-          </label>
-        }
+        <small class="oc-suave">Lo emite la junta evaluadora. No es una cobertura: las sesiones las paga la obra social.</small>
       </div>
+      @if (form.controls.tieneCud.value) {
+        <label class="oc-campo">
+          Emitido el
+          <input type="date" formControlName="cudEmision" />
+        </label>
+        <label class="oc-campo">
+          Vence el
+          <input type="date" formControlName="cudVencimiento" />
+          @if (form.errors?.['cudFechas']) {
+            <small class="oc-campo__error">El vencimiento no puede ser anterior a la emisión.</small>
+          }
+        </label>
+      }
     </div>
 
     @if (puedeEditar()) {

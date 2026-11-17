@@ -49,7 +49,7 @@ Todos usan la misma contraseña: el valor de `DEMO_PASSWORD` en `backend/.env` (
 | `recepcion@demo.local` | Recepción | — |
 | `profesional@demo.local` | Profesional | Recepción |
 
-Datos ya cargados en Centro Demo durante las pruebas: la sala "Sala 1", el profesional "Pérez, Pablo" (vinculado a `profesional@demo.local`) y la paciente "Gómez, Juana" (con CUD, asignada a Pérez).
+Datos ya cargados en Centro Demo durante las pruebas: la sala "Sala 1", el profesional "Pérez, Pablo" (vinculado a `profesional@demo.local`) y la paciente "Gómez, Juana" (con OSEP y con CUD, asignada a Pérez).
 
 Para volver a crear los usuarios demo (no borra nada): `cd backend && npm run db:demo`.
 
@@ -180,7 +180,8 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 - [ ] "Nuevo paciente": nombre, apellido, DNI con puntos (`40.222.333`), fecha de nacimiento, tutor → al crear abre la ficha y el DNI queda sin puntos.
 - [ ] DNI repetido (otra persona con `30111222`) → "Ya existe un registro con ese dni".
-- [ ] Tildar "Tiene CUD" → aparece el vencimiento; destildar y guardar → el vencimiento se borra.
+- [ ] Tildar "Tiene CUD" → aparecen "Emitido el" y "Vence el". Un vencimiento anterior a la emisión → "El vencimiento no puede ser anterior a la emisión".
+- [ ] Destildar "Tiene CUD" y guardar → pregunta antes de borrar la emisión, el vencimiento y el detalle; al aceptar, se borran.
 - [ ] Asignar y quitar profesionales en la ficha → "Cambios guardados" y la lista muestra los apellidos.
 - [ ] **Búsqueda:** probar `gomez` (sin tilde), `GÓMEZ`, `30.111`, `juana gom`, parte del teléfono → encuentra a Juana; `xyz` → "No hay pacientes que coincidan".
 - [ ] "Dar de baja" en la ficha → desaparece de la lista; "Ver dados de baja" la muestra.
@@ -188,7 +189,7 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 ### 4.6 Profesional y sus pacientes
 
 - [ ] Entrar con `profesional@demo.local` en **Centro Demo** → Pacientes muestra solo a Juana (la tiene asignada) y el aviso "Ves los pacientes que tenés asignados".
-- [ ] Abrir la ficha → todos los campos deshabilitados, sin Guardar ni Dar de baja.
+- [ ] Abrir la ficha → todos los campos deshabilitados, sin Guardar ni Dar de baja. La única excepción es **Detalle del CUD** (Resumen), que el profesional asignado puede escribir y guardar.
 - [ ] Como admin, quitarle a Juana el profesional → al volver como profesional, la lista queda vacía.
 
 ### 4.7 Aislamiento entre centros
@@ -237,17 +238,26 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 ### 4.10 ter Obras sociales (admin)
 
-- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP, Prepaga Salud y CUD (datos demo) con sus reglas como etiquetas.
+- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP y Prepaga Salud (datos demo) con sus reglas como etiquetas. El CUD no está: es un dato de la ficha. En "Tipo" solo hay obra social, prepaga y particular.
 - [ ] Como admin, "Nueva obra social": nombre, tipo, código de prestación, sesiones por semana, validez de la orden, "necesita orden" o "necesita token" → "Agregar". Un nombre repetido → "Ya existe un registro con ese nombre".
 - [ ] "Editar" carga los datos en el formulario; "Dar de baja" la oculta (tildar "Ver dadas de baja" para verla).
 - [ ] Como recepción, se ve la lista pero no el formulario.
 - [ ] En la ficha de un paciente → "Editar datos" → **Obra social** → elegir OSEP y guardar → el encabezado muestra OSEP. "Particular (sin obra social)" la quita.
 - [ ] Con OSEP (hasta 3 por semana), agendar 4 turnos al paciente en la misma semana → la ficha avisa qué semana se pasa.
-- [ ] Con CUD que vence en menos de 30 días (o vencido), la ficha muestra el aviso para pedir la renovación.
+
+### 4.10 ter bis CUD (certificado de discapacidad)
+
+- [ ] **Los cinco avisos de la ficha:** con CUD que vence en 30 días o menos → "conviene pedir la renovación"; vencido → aviso rojo; sin vencimiento → "falta cargar el vencimiento"; con turnos agendados después del vencimiento → cuántos y el primero; sin obra social → "sus sesiones se registran como particular".
+- [ ] **Lista de pacientes:** etiqueta "CUD vencido" (roja), "CUD por vencer" o "CUD sin vencimiento" (ámbar); vigente, "CUD".
+- [ ] **Agenda:** agendar a un paciente con CUD en una fecha posterior al vencimiento → aviso ámbar en el panel; se puede agendar igual. Con "Repetir todas las semanas" hasta después del vencimiento → avisa que los semanales posteriores quedan afuera.
+- [ ] **Detalle, como admin:** en Resumen, "Detalle del CUD" → escribir y "Guardar detalle" → "Detalle guardado".
+- [ ] **Detalle, como profesional asignado:** lo ve y lo puede editar. Un profesional no asignado no ve al paciente.
+- [ ] **Detalle, como recepción:** ve "Tiene CUD", la emisión y el vencimiento, y el texto "lo ven solo administración y los profesionales asignados"; no ve el detalle.
+- [ ] **Campana:** al arrancar la API (y una vez por día), admin y recepción reciben "El CUD de … vence el …" cuando entra en los 30 días, y "… venció el …" cuando vence. No se repite; si se cambia el vencimiento, vuelve a avisar. "Ver ficha" abre al paciente.
 
 ### 4.10 quater Cobros y liquidación (admin o recepción)
 
-Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000, CUD $ 10.500). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
+Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
 
 - [ ] **Obras sociales** → sección "Valor de la sesión": se ve el valor vigente de cada cobertura. Como admin, cargar un aumento con fecha de hoy → "Valor guardado" y, si había sesiones sin cobrar desde esa fecha, cuántas se actualizaron. Recepción la ve sin el formulario.
 - [ ] Marcar presente un turno → menú **Cobros y liquidación** → aparece la sesión con el valor de su cobertura, "Por cobrar". Volverla a "Por llegar" en Asistencia → desaparece de Cobros.

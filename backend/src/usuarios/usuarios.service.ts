@@ -44,6 +44,8 @@ export class UsuariosService {
    */
   async crear(centroId: string, dto: CrearMiembroDto) {
     const db = this.prisma.paraCentro(centroId);
+    // El plan se lee antes de abrir la transacción (ver LimitesPlan.exigirLugar).
+    const plan = await this.limites.limitesDe(centroId);
     return db.$transaction(async (tx) => {
       let usuario = await tx.usuario.findUnique({
         where: { email: dto.email },
@@ -62,7 +64,7 @@ export class UsuariosService {
           },
         });
       }
-      await this.limites.exigirLugar(centroId, 'usuarios', tx);
+      await this.limites.exigirLugar(centroId, 'usuarios', tx, plan);
       try {
         return await tx.miembro.create({
           data: sinCentro<Prisma.MiembroUncheckedCreateInput>({

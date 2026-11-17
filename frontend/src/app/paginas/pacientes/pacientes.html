@@ -52,7 +52,20 @@
                 <span class="oc-estado oc-estado--aviso">De baja</span>
               }
               @if (p.tieneCud) {
-                <span class="oc-estado oc-estado--info">CUD</span>
+                @switch (p.estadoCud) {
+                  @case ('vencido') {
+                    <span class="oc-estado oc-estado--error" title="El CUD está vencido">CUD vencido</span>
+                  }
+                  @case ('por_vencer') {
+                    <span class="oc-estado oc-estado--aviso" title="El CUD vence en 30 días o menos">CUD por vencer</span>
+                  }
+                  @case ('sin_vencimiento') {
+                    <span class="oc-estado oc-estado--aviso" title="Falta cargar el vencimiento del CUD">CUD sin vencimiento</span>
+                  }
+                  @default {
+                    <span class="oc-estado oc-estado--info">CUD</span>
+                  }
+                }
               }
               <div class="oc-suave">
                 @if (p.dni) {
