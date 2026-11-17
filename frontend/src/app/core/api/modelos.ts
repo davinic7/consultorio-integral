@@ -701,3 +701,57 @@ export interface ResultadoToken {
   fecha: string | null;
   estado: 'ok' | 'duplicado' | 'sin_paciente' | 'sin_sesion' | 'invalido';
 }
+
+// ───────── Mi jornada ─────────
+
+/** Cobertura de un renglón de Mi jornada. */
+export interface CoberturaJornada {
+  /** De la sesión (registrada para cobrar) o, si todavía no hay, del paciente. */
+  origen: 'sesion' | 'paciente';
+  financiador: { id: string; nombre: string; tipo: TipoFinanciador } | null;
+  /** Sin cobertura en un centro que no atiende particulares. */
+  faltante: boolean;
+  prestacionId: string | null;
+  editable: boolean;
+  motivo: string | null;
+}
+
+export interface RenglonJornada {
+  id: string;
+  /** AAAA-MM-DD */
+  fecha: string;
+  hora: string;
+  horaFin: string;
+  inicio: string;
+  estado: EstadoTurno;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: ProfesionalResumen;
+  sala: { id: string; nombre: string } | null;
+  cobertura: CoberturaJornada;
+  /** null si el plan no incluye notas. */
+  nota: { tiene: boolean; puedeEscribir: boolean } | null;
+}
+
+export interface PendienteJornada {
+  turnoId: string;
+  fecha: string;
+  hora: string;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: { id: string; apellido: string };
+}
+
+export interface Jornada {
+  fecha: string;
+  atiendeParticulares: boolean;
+  turnos: RenglonJornada[];
+  pendientes: {
+    sinAsistencia: PendienteJornada[];
+    sinNota: PendienteJornada[];
+    total: number;
+  };
+}
+
+/** Opciones de cómo trabaja el centro (las cambia el admin). */
+export interface OpcionesCentro {
+  atiendeParticulares: boolean;
+}

@@ -177,6 +177,9 @@ model Centro {
   planId      String   @map("plan_id") @db.Uuid
   zonaHoraria String   @default("America/Argentina/Catamarca") @map("zona_horaria") @db.VarChar(60)
   activo      Boolean  @default(true)
+  /// Atiende pacientes particulares (sin obra social). Si no, un paciente sin
+  /// cobertura se muestra como dato faltante (Mi jornada).
+  atiendeParticulares Boolean @default(true) @map("atiende_particulares")
   /// Clave de datos del centro (AES-256) para cifrar notas clínicas, guardada
   /// cifrada con DATOS_CLAVE_MAESTRA. Se crea con la primera nota.
   claveDatos  String?  @map("clave_datos") @db.VarChar(200)

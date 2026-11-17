@@ -115,4 +115,21 @@
       }
     </ul>
   }
+
+  @if (opciones(); as o) {
+    <section class="oc-tarjeta" aria-labelledby="opciones-t">
+      <h2 id="opciones-t">Cómo trabaja el centro</h2>
+      <label class="oc-check">
+        <input
+          type="checkbox"
+          [checked]="o.atiendeParticulares"
+          (change)="cambiarOpcion({ atiendeParticulares: $any($event.target).checked })"
+        />
+        Atiende pacientes particulares (sin obra social)
+      </label>
+      <p class="oc-suave">
+        Si no, en Mi jornada un paciente sin cobertura aparece como dato que falta cargar.
+      </p>
+    </section>
+  }
 </main>

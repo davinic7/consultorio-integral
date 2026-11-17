@@ -19,6 +19,7 @@ import { PlanesModule } from './planes/planes.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProfesionalesModule } from './profesionales/profesionales.js';
 import { SalasModule } from './salas/salas.js';
+import { JornadaModule } from './jornada/jornada.js';
 import { TurnosModule } from './turnos/turnos.controller.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 
@@ -40,6 +41,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     AvisosModule,
     TurnosModule,
     AsistenciaModule,
+    JornadaModule,
     NotasModule,
     DictadoModule,
     CobrosModule,

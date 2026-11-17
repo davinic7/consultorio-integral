@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { mensajeDeError, UsuariosApi } from '../../core/api/api';
-import type { DatosMiembro, Miembro } from '../../core/api/modelos';
+import { mensajeDeError, OpcionesCentroApi, UsuariosApi } from '../../core/api/api';
+import type { DatosMiembro, Miembro, OpcionesCentro } from '../../core/api/modelos';
 import type { Rol } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { NOMBRE_ROL } from '../../core/auth/roles';
@@ -20,6 +20,8 @@ const ROLES: Rol[] = ['admin', 'recepcion', 'profesional'];
 export class Usuarios implements OnInit {
   private readonly api = inject(UsuariosApi);
   private readonly auth = inject(AuthService);
+  private readonly opcionesApi = inject(OpcionesCentroApi);
+  protected readonly opciones = signal<OpcionesCentro | null>(null);
 
   protected readonly roles = ROLES;
   protected readonly nombreRol = NOMBRE_ROL;
@@ -48,6 +50,22 @@ export class Usuarios implements OnInit {
 
   ngOnInit(): void {
     void this.cargar();
+    this.opcionesApi
+      .obtener()
+      .then((o) => this.opciones.set(o))
+      .catch(() => this.opciones.set(null));
+  }
+
+  /** Opciones de cómo trabaja el centro (hoy: si atiende particulares). */
+  protected async cambiarOpcion(cambio: Partial<OpcionesCentro>): Promise<void> {
+    this.error.set(null);
+    this.aviso.set(null);
+    try {
+      this.opciones.set(await this.opcionesApi.actualizar(cambio));
+      this.aviso.set('Opción guardada.');
+    } catch (e) {
+      this.error.set(mensajeDeError(e));
+    }
   }
 
   /** El admin no puede cambiarse el rol ni darse de baja a sí mismo. */

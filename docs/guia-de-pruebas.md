@@ -236,6 +236,17 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 - [ ] Las flechas cambian de día; "Hoy" vuelve al día actual.
 - [ ] Como profesional, solo aparecen sus turnos.
 
+### 4.10 bis bis Mi jornada (cobertura, nota y pendientes)
+
+- [ ] Como profesional, el menú dice **Mi jornada** y el título también; para admin y recepción sigue siendo "Asistencia".
+- [ ] **Cobertura:** cada renglón muestra la cobertura. Como recepción, en un turno todavía sin marcar dice "(del paciente)"; cambiarla pide confirmar y cambia la ficha del paciente. Marcado "Llegó", la cobertura es la de la sesión: cambiarla actualiza el valor en Cobros.
+- [ ] Una sesión con un pago, con factura o con la liquidación del mes cerrada → la cobertura se ve sin selector (el motivo aparece al pasar el mouse).
+- [ ] Como profesional, la cobertura se ve sin selector.
+- [ ] **Nota:** como profesional, "Escribir nota" → texto, "Compartir…" opcional → "Guardar nota" → el botón pasa a "Ver nota" y la nota aparece en el Expediente del paciente, vinculada a la sesión. "Ver nota" la abre para editarla.
+- [ ] Como recepción o admin, el renglón dice "Con nota" o "Sin nota", sin el texto.
+- [ ] **Pendientes:** con turnos de días anteriores sin marcar → "Hay N sesiones sin cargar de días anteriores"; al tocarlo, la lista por día, y tocar un día lleva a ese día. Como profesional, también cuentan sus sesiones presentes sin nota.
+- [ ] **No atiende particulares:** como admin, Usuarios → "Cómo trabaja el centro" → destildar "Atiende pacientes particulares" → en Mi jornada, un paciente sin obra social aparece como "Falta la cobertura" (o "Falta cargar la cobertura" en el selector). Recepción no puede cambiar la opción.
+
 ### 4.10 ter Obras sociales (admin)
 
 - [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP y Prepaga Salud (datos demo) con sus reglas como etiquetas. El CUD no está: es un dato de la ficha. En "Tipo" solo hay obra social, prepaga y particular.

@@ -65,6 +65,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Tests: 11 unitarios (`cud.spec.ts`) y 10 e2e (`cud.e2e-spec.ts`), más el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend (ficha, lista y agenda).
 - **Arreglado de paso:** dar de alta una persona (`POST /usuarios`) leía el plan del centro por fuera de su transacción. Con una base de una sola conexión (`prisma dev`) esa lectura esperaba a que la transacción venciera (5 s) y la API respondía 500; por eso fallaban 3 tests e2e también en `main` (desde la etapa 1). En Render no se notaba porque el Postgres real tiene varias conexiones. Ahora el plan se lee antes de abrir la transacción (`LimitesPlan.limitesDe`), con test unitario (`limites.spec.ts`).
 
+## Etapa 1 del centro interdisciplinario: Mi jornada (17/11/2026, rama `etapa-1-mi-jornada`)
+
+- El registro de asistencia del día (para el profesional, "Mi jornada") suma a cada renglón la cobertura, corregible ahí por admin y recepción, y la nota de la sesión, que el profesional escribe en el mismo renglón; los demás ven solo si tiene. Avisa de las sesiones sin cargar de los últimos 30 días. API `GET /jornada`, `GET /notas/turno/:turnoId` y `GET|PATCH /centro/opciones`.
+- Opción del centro "atiende particulares" (migración `atiende_particulares`, con `vuelta-atras.sql`). Por qué: [decisiones.md](decisiones.md) §22.
+- Tests: 5 unitarios (`jornada/reglas.spec.ts`), 9 e2e (`jornada.e2e-spec.ts`, con la corrección de cobertura que recalcula el monto y el bloqueo con la liquidación cerrada) y el caso en `aislamiento-centros.e2e-spec.ts`; 7 de frontend.
+- Sale de la rama `cud-detalle` (todavía no está en `main`).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

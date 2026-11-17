@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import type { Modulo } from '../auth/auth.models';
 import type {
   Aviso,
+  Jornada,
+  OpcionesCentro,
   ConfigFiscal,
   EmisorProfesional,
   Factura,
@@ -310,6 +312,12 @@ export class NotasApi {
   }
   editar(id: string, datos: { texto?: string; compartida?: boolean }) {
     return firstValueFrom(this.http.patch<Nota>(`${API}/notas/${id}`, datos));
+  }
+  /** Mi nota de una sesión (Mi jornada), o null si todavía no la escribí. */
+  deTurno(turnoId: string) {
+    return firstValueFrom(
+      this.http.get<{ pacienteId: string; nota: Nota | null }>(`${API}/notas/turno/${turnoId}`),
+    );
   }
   /** Mis sesiones recientes con el paciente, para vincular la evolución. */
   sesiones(pacienteId: string) {
@@ -749,4 +757,26 @@ export function mensajeDeError(
     if (e.status === 403) return 'No tenés permiso para esta acción.';
   }
   return porDefecto;
+}
+
+@Injectable({ providedIn: 'root' })
+export class JornadaApi {
+  private readonly http = inject(HttpClient);
+
+  /** Mi jornada: los turnos del día con cobertura y nota, y lo pendiente de días anteriores. */
+  dia(fecha: string) {
+    return firstValueFrom(this.http.get<Jornada>(`${API}/jornada`, { params: { fecha } }));
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class OpcionesCentroApi {
+  private readonly http = inject(HttpClient);
+
+  obtener() {
+    return firstValueFrom(this.http.get<OpcionesCentro>(`${API}/centro/opciones`));
+  }
+  actualizar(datos: Partial<OpcionesCentro>) {
+    return firstValueFrom(this.http.patch<OpcionesCentro>(`${API}/centro/opciones`, datos));
+  }
 }

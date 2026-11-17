@@ -33,6 +33,8 @@ interface ItemMenu {
   abajo: boolean;
   /** Módulo del plan que hace falta para verlo. */
   modulo?: Modulo;
+  /** Otro nombre según el rol (ej. "Mi jornada" para el profesional). */
+  textoPara?: Partial<Record<Rol, string>>;
 }
 
 const TODOS: Rol[] = ['admin', 'recepcion', 'profesional'];
@@ -40,7 +42,14 @@ const TODOS: Rol[] = ['admin', 'recepcion', 'profesional'];
 const MENU: ItemMenu[] = [
   { ruta: '/', texto: 'Panel', icono: 'panel', roles: TODOS, abajo: true },
   { ruta: '/agenda', texto: 'Agenda', icono: 'agenda', roles: TODOS, abajo: true },
-  { ruta: '/asistencia', texto: 'Asistencia', icono: 'asistencia', roles: TODOS, abajo: true },
+  {
+    ruta: '/asistencia',
+    texto: 'Asistencia',
+    textoPara: { profesional: 'Mi jornada' },
+    icono: 'asistencia',
+    roles: TODOS,
+    abajo: true,
+  },
   { ruta: '/pacientes', texto: 'Pacientes', icono: 'pacientes', roles: TODOS, abajo: false },
   // En celular la barra inferior es Panel, Agenda, Asistencia, Cobros y Más (Celular.dc.html).
   {
@@ -130,7 +139,9 @@ export class Shell {
     const sesion = this.auth.sesion();
     const rol = sesion?.rol;
     const items = rol
-      ? MENU.filter((m) => m.roles.includes(rol) && (!m.modulo || tieneModulo(sesion, m.modulo)))
+      ? MENU.filter(
+          (m) => m.roles.includes(rol) && (!m.modulo || tieneModulo(sesion, m.modulo)),
+        ).map((m) => (m.textoPara?.[rol] ? { ...m, texto: m.textoPara[rol]! } : m))
       : [];
     if (sesion?.usuario.esSuperadmin)
       return rol ? [...items, MENU_PLATAFORMA[1]!] : MENU_PLATAFORMA;

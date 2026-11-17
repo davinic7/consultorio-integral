@@ -153,6 +153,52 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'P2003' });
   });
 
+  it('Mi jornada: los turnos del día y sus notas son solo del centro', async () => {
+    const inicio = new Date('2026-03-02T13:00:00Z');
+    const fin = new Date('2026-03-02T13:45:00Z');
+    for (const c of [a, b]) {
+      const t = await c.db.turno.create({
+        data: {
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          inicio,
+          fin,
+        } as any,
+      });
+      await c.db.notaSesion.create({
+        data: {
+          turnoId: t.id,
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          texto: 'v1:cifrado',
+        } as any,
+      });
+    }
+    // La misma consulta que arma la jornada, desde el centro A.
+    const delDia = await a.db.turno.findMany({
+      where: { inicio: { lt: fin }, fin: { gt: inicio } },
+      include: { prestacion: true, _count: { select: { notasSesion: true } } },
+    });
+    expect(delDia.map((t) => t.pacienteId)).toEqual([a.paciente.id]);
+    expect(delDia[0]._count.notasSesion).toBe(1);
+    // Una nota no puede apuntar a un turno de otro centro.
+    await expect(
+      a.db.notaSesion.create({
+        data: {
+          turnoId: (await b.db.turno.findFirstOrThrow({ where: { inicio } })).id,
+          pacienteId: a.paciente.id,
+          profesionalId: a.profesional.id,
+          texto: 'v1:cifrado',
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+    // Sin rastro para los casos siguientes, que cuentan turnos.
+    for (const c of [a, b]) {
+      await c.db.notaSesion.deleteMany({ where: { turno: { inicio } } });
+      await c.db.turno.deleteMany({ where: { inicio } });
+    }
+  });
+
   it('claves del dictado: cada centro ve las suyas y hay una sola vigente por persona', async () => {
     const usuario = await prisma.usuario.create({
       data: { email: 'dicta@x.com', nombre: 'Dicta', passwordHash: 'x' },
