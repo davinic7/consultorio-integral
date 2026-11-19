@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -31,6 +32,7 @@ import {
 import { palabrasDeBusqueda, textoBusquedaPaciente } from '../common/texto.js';
 import { ApiBodyZod } from '../common/zod.js';
 import { Modulo, Prisma, Rol } from '../generated/prisma/client.js';
+import { CifradoService } from '../notas/cifrado.js';
 import { sinCentro, type ClienteDeCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -63,12 +65,19 @@ const camposPaciente = {
   nroAfiliado: textoOpcional(40),
   tieneCud: z.boolean().optional(),
   cudVencimiento: fechaSolo.nullable().optional(),
+  /** Qué discapacidad acredita el CUD (dato de salud: se guarda cifrado). */
+  cudDiscapacidad: textoOpcional(500),
 };
 
+const SOLO_CON_CUD =
+  'cudVencimiento y cudDiscapacidad: solo si el paciente tiene CUD';
+
+/** Con "tiene CUD" en falso no puede venir vencimiento ni discapacidad. */
 const cudCoherente = (d: {
   tieneCud?: boolean;
   cudVencimiento?: Date | null;
-}) => !(d.tieneCud === false && d.cudVencimiento);
+  cudDiscapacidad?: string | null;
+}) => !(d.tieneCud === false && (d.cudVencimiento || d.cudDiscapacidad));
 
 export const crearPacienteSchema = z
   .object({
@@ -76,8 +85,8 @@ export const crearPacienteSchema = z
     profesionalIds: z.array(z.uuid()).max(20).optional(),
   })
   .refine(
-    (d) => cudCoherente(d) && !(d.cudVencimiento && !d.tieneCud),
-    'cudVencimiento: solo si el paciente tiene CUD',
+    (d) => !((d.cudVencimiento || d.cudDiscapacidad) && !d.tieneCud),
+    SOLO_CON_CUD,
   );
 export type CrearPacienteDto = z.infer<typeof crearPacienteSchema>;
 
@@ -85,7 +94,7 @@ export const actualizarPacienteSchema = z
   .object({ ...camposPaciente, activo: z.boolean().optional() })
   .partial()
   .refine((d) => Object.keys(d).length > 0, 'sin cambios')
-  .refine(cudCoherente, 'cudVencimiento: solo si el paciente tiene CUD');
+  .refine(cudCoherente, SOLO_CON_CUD);
 export type ActualizarPacienteDto = z.infer<typeof actualizarPacienteSchema>;
 
 export const asignarProfesionalesSchema = z.object({
@@ -119,7 +128,32 @@ const INCLUDE = {
 
 type PacienteCompleto = Prisma.PacienteGetPayload<{ include: typeof INCLUDE }>;
 
-function vista(p: PacienteCompleto) {
+/**
+ * Roles que ven y cargan qué discapacidad acredita el CUD (dato de salud). Los
+ * profesionales, solo de sus pacientes asignados. Recepción ve "tiene CUD" y el
+ * vencimiento. Para abrirlo a recepción: sumarla acá y en el frontend
+ * (core/auth/roles.ts, VEN_DISCAPACIDAD).
+ */
+export const ROLES_VEN_DISCAPACIDAD: readonly Rol[] = [
+  Rol.admin,
+  Rol.profesional,
+];
+
+export const veDiscapacidad = (rol: Rol | null) =>
+  rol !== null && ROLES_VEN_DISCAPACIDAD.includes(rol);
+
+/** Contexto del cifrado: el texto solo se descifra para ese paciente. */
+const TEXTO_ILEGIBLE_DATO =
+  '[No se pudo descifrar: revisar DATOS_CLAVE_MAESTRA]';
+
+const contextoDiscapacidad = (pacienteId: string) =>
+  `cud_discapacidad|${pacienteId}`;
+
+/**
+ * @param discapacidad texto ya descifrado; undefined si quien pide no lo puede ver
+ *   (entonces el campo no viaja).
+ */
+function vista(p: PacienteCompleto, discapacidad?: string | null) {
   return {
     id: p.id,
     nombre: p.nombre,
@@ -134,6 +168,7 @@ function vista(p: PacienteCompleto) {
     nroAfiliado: p.nroAfiliado,
     tieneCud: p.tieneCud,
     cudVencimiento: aFechaSolo(p.cudVencimiento),
+    ...(discapacidad !== undefined ? { cudDiscapacidad: discapacidad } : {}),
     activo: p.activo,
     profesionales: p.profesionales.map((pp) => pp.profesional),
   };
@@ -157,7 +192,10 @@ export function filtroBusqueda(
  */
 @Injectable()
 export class PacientesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cifrado: CifradoService,
+  ) {}
 
   async listar(
     centroId: string,
@@ -186,7 +224,7 @@ export class PacientesService {
       db.paciente.count({ where }),
     ]);
     return {
-      items: items.map(vista),
+      items: items.map((p) => vista(p)),
       total,
       pagina: dto.pagina,
       porPagina: dto.porPagina,
@@ -200,11 +238,21 @@ export class PacientesService {
       include: INCLUDE,
     });
     if (!p) throw new NotFoundException('Paciente no encontrado');
-    return vista(p);
+    return vista(
+      p,
+      veDiscapacidad(quien.rol)
+        ? await this.leerDiscapacidad(centroId, p)
+        : undefined,
+    );
   }
 
-  async crear(centroId: string, dto: CrearPacienteDto) {
-    const { profesionalIds = [], ...datos } = dto;
+  async crear(
+    centroId: string,
+    quien: UsuarioAutenticado,
+    dto: CrearPacienteDto,
+  ) {
+    const { profesionalIds = [], cudDiscapacidad, ...datos } = dto;
+    this.exigirPermisoDiscapacidad(quien, cudDiscapacidad);
     const db = this.prisma.paraCentro(centroId);
     await this.validarProfesionales(db, profesionalIds);
     await this.validarFinanciador(db, datos.financiadorId);
@@ -215,6 +263,19 @@ export class PacientesService {
           busqueda: textoBusquedaPaciente(datos),
         }),
       });
+      // El cifrado va atado al id del paciente: se guarda después de crearlo.
+      if (cudDiscapacidad) {
+        await tx.paciente.update({
+          where: { id: creado.id },
+          data: {
+            cudDiscapacidad: await this.cifrado.cifrarDato(
+              centroId,
+              cudDiscapacidad,
+              contextoDiscapacidad(creado.id),
+            ),
+          },
+        });
+      }
       if (profesionalIds.length) {
         await tx.pacienteProfesional.createMany({
           data: profesionalIds.map((profesionalId) =>
@@ -230,10 +291,20 @@ export class PacientesService {
         include: INCLUDE,
       });
     });
-    return vista(p);
+    return vista(
+      p,
+      veDiscapacidad(quien.rol) ? (cudDiscapacidad ?? null) : undefined,
+    );
   }
 
-  async actualizar(centroId: string, id: string, dto: ActualizarPacienteDto) {
+  async actualizar(
+    centroId: string,
+    quien: UsuarioAutenticado,
+    id: string,
+    dto: ActualizarPacienteDto,
+  ) {
+    const { cudDiscapacidad, ...cambios } = dto;
+    this.exigirPermisoDiscapacidad(quien, cudDiscapacidad);
     const db = this.prisma.paraCentro(centroId);
     const actual = await db.paciente.findUnique({ where: { id } });
     if (!actual) throw new NotFoundException('Paciente no encontrado');
@@ -242,7 +313,7 @@ export class PacientesService {
     }
 
     const datos: Prisma.PacienteUncheckedUpdateInput = {
-      ...dto,
+      ...cambios,
       busqueda: textoBusquedaPaciente({
         nombre: dto.nombre ?? actual.nombre,
         apellido: dto.apellido ?? actual.apellido,
@@ -252,19 +323,57 @@ export class PacientesService {
     };
     const tieneCud = dto.tieneCud ?? actual.tieneCud;
     if (!tieneCud) {
-      if (dto.cudVencimiento) {
-        throw new BadRequestException(
-          'cudVencimiento: solo si el paciente tiene CUD',
-        );
+      if (dto.cudVencimiento || cudDiscapacidad) {
+        throw new BadRequestException(SOLO_CON_CUD);
       }
+      // Sin CUD no quedan ni el vencimiento ni la discapacidad.
       datos.cudVencimiento = null;
+      datos.cudDiscapacidad = null;
+    } else if (cudDiscapacidad !== undefined) {
+      datos.cudDiscapacidad = cudDiscapacidad
+        ? await this.cifrado.cifrarDato(
+            centroId,
+            cudDiscapacidad,
+            contextoDiscapacidad(id),
+          )
+        : null;
     }
     const p = await db.paciente.update({
       where: { id },
       data: datos,
       include: INCLUDE,
     });
-    return vista(p);
+    if (!veDiscapacidad(quien.rol)) return vista(p);
+    return vista(
+      p,
+      cudDiscapacidad !== undefined && tieneCud
+        ? cudDiscapacidad
+        : await this.leerDiscapacidad(centroId, p),
+    );
+  }
+
+  private async leerDiscapacidad(
+    centroId: string,
+    p: { id: string; cudDiscapacidad: string | null },
+  ): Promise<string | null> {
+    if (!p.cudDiscapacidad) return null;
+    return (
+      (await this.cifrado.descifrarDato(
+        centroId,
+        p.cudDiscapacidad,
+        contextoDiscapacidad(p.id),
+      )) ?? TEXTO_ILEGIBLE_DATO
+    );
+  }
+
+  /** Quien no ve la discapacidad tampoco la carga (la API bloquea, no solo la pantalla). */
+  private exigirPermisoDiscapacidad(
+    quien: UsuarioAutenticado,
+    cudDiscapacidad: string | null | undefined,
+  ) {
+    if (cudDiscapacidad !== undefined && !veDiscapacidad(quien.rol)) {
+      throw new ForbiddenException('No podés cargar la discapacidad del CUD');
+    }
   }
 
   /** Reemplaza la lista de profesionales que atienden al paciente. */
@@ -368,9 +477,10 @@ export class PacientesController {
   @ApiBodyZod(crearPacienteSchema)
   crear(
     @CentroActual() centroId: string,
+    @UsuarioActual() quien: UsuarioAutenticado,
     @Body({ schema: crearPacienteSchema }) dto: CrearPacienteDto,
   ) {
-    return this.pacientes.crear(centroId, dto);
+    return this.pacientes.crear(centroId, quien, dto);
   }
 
   @Patch(':id')
@@ -378,10 +488,11 @@ export class PacientesController {
   @ApiBodyZod(actualizarPacienteSchema)
   actualizar(
     @CentroActual() centroId: string,
+    @UsuarioActual() quien: UsuarioAutenticado,
     @Param('id', { schema: idParam }) id: string,
     @Body({ schema: actualizarPacienteSchema }) dto: ActualizarPacienteDto,
   ) {
-    return this.pacientes.actualizar(centroId, id, dto);
+    return this.pacientes.actualizar(centroId, quien, id, dto);
   }
 
   @Put(':id/profesionales')
@@ -398,5 +509,8 @@ export class PacientesController {
   }
 }
 
-@Module({ controllers: [PacientesController], providers: [PacientesService] })
+@Module({
+  controllers: [PacientesController],
+  providers: [PacientesService, CifradoService],
+})
 export class PacientesModule {}

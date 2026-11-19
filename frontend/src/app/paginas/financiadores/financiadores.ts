@@ -11,7 +11,6 @@ import { ahoraEn } from '../../core/fechas';
 export const NOMBRE_TIPO: Record<TipoFinanciador, string> = {
   obra_social: 'Obra social',
   prepaga: 'Prepaga',
-  cud: 'CUD',
   particular: 'Particular',
 };
 
@@ -19,7 +18,7 @@ const nuloSiVacio = (v: number | null | string) =>
   v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 
 /**
- * Obras sociales, prepagas y CUD del centro con sus reglas, y el valor de la
+ * Obras sociales y prepagas del centro (también las coberturas estatales) con sus reglas, y el valor de la
  * sesión de cada una (y de particular) con su historial. Las ven todos; las
  * administra el admin. Las órdenes y los tokens se cargan en cobros y en la ficha.
  */

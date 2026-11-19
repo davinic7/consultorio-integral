@@ -231,3 +231,15 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
   - **Sin texto repetido:** si la señal se corta después de subir, mientras se transcribe, al volver se consulta ese trabajo en vez de subir la grabación otra vez. Solo si el servidor ya no lo tiene (se reinició, o pasaron más de 15 minutos desde que terminó) se vuelve a subir, y en ese caso el tramo puede quedar dos veces en el borrador: se ve al revisarlo. Se prefiere eso a perder lo dictado.
   - **Avance de la subida:** la app usa fetch, que no informa cuánto se subió. La grabación va por XMLHttpRequest (`BackendConAvance`, en `core/api/`), con los mismos interceptores; el resto de los pedidos sigue por fetch.
   - **La cola de trabajos del servidor es en memoria:** si la API se reinicia, lo que estaba en curso se pierde, pero la grabación sigue cifrada en el teléfono.
+
+## 21. El CUD es un dato del paciente, no una obra social
+
+- El CUD (Certificado Único de Discapacidad) acredita una discapacidad; no paga sesiones. Lo que paga es la cobertura del paciente: su obra social, su prepaga o una cobertura estatal como Incluir Salud, que se carga como una obra social más. Por eso se sacó el tipo `cud` de los financiadores (19/11/2026).
+- En el paciente quedan "tiene CUD", el vencimiento y, nuevo, **qué discapacidad acredita** (`cud_discapacidad`). Es un dato de salud: va cifrado con la clave de datos del centro (`CifradoService.cifrarDato`, contexto `cud_discapacidad|{paciente}`) y solo se puede cargar si tiene CUD (también lo controla la base).
+- **Quién lo ve:** administración y los profesionales que atienden al paciente. Recepción ve "tiene CUD" y el vencimiento, pero no la discapacidad: la API no la manda ni la acepta de recepción (403). No viaja en el listado de pacientes. Para abrirla a otro rol: `ROLES_VEN_DISCAPACIDAD` en `pacientes.ts` y `VEN_DISCAPACIDAD` en `core/auth/roles.ts`.
+- **Migración `cud_dato_del_paciente`, sin borrar nada:** los pacientes cubiertos por una "obra social" CUD quedan con "tiene CUD"; esas obras sociales pasan a tipo obra social con el mismo id y nombre (sus sesiones, órdenes y valores siguen igual) y una observación para que el centro revise la cobertura real; las que no usaba nadie se desactivan. El comentario de la migración dice cómo revertirla a mano.
+
+## 22. Avisos de agenda también al profesional
+
+- Antes solo se avisaba a administración y recepción cuando un profesional cambiaba su propia agenda. Desde el 19/11/2026, si **otra persona** le crea, mueve, cancela o pasa un turno a un profesional, el aviso le llega a él, con el nombre de quien hizo el cambio y qué cambió (de qué horario, duración o sala a cuál).
+- Si el turno pasa a otro profesional, se enteran los dos. Si solo cambian las observaciones, no se avisa. Nadie recibe aviso por un cambio que hizo él mismo (por ejemplo, un admin que también atiende), y un profesional sin cuenta no recibe nada.

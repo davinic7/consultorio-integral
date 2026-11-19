@@ -264,6 +264,9 @@ describe.skipIf(!url)('Agenda y avisos (e2e)', () => {
     });
 
     it('agenda un turno propio y admin y recepción reciben un aviso', async () => {
+      // Los turnos que le agendó el admin antes sí le avisaron a él (decisiones §22).
+      const propiosAntes = (await avisosDe('prof@a.com')).noLeidos;
+      expect(propiosAntes).toBeGreaterThan(0);
       const res = await http()
         .post('/api/v1/turnos')
         .set(como('prof@a.com'))
@@ -282,7 +285,8 @@ describe.skipIf(!url)('Agenda y avisos (e2e)', () => {
           'Pablo Pérez agendó un turno con Juan López el mié 18/11 09:00 en Sala 2.',
         );
       }
-      expect((await avisosDe('prof@a.com')).noLeidos).toBe(0);
+      // Por un cambio suyo, él no recibe nada.
+      expect((await avisosDe('prof@a.com')).noLeidos).toBe(propiosAntes);
     });
 
     it('mueve y cancela sus turnos, y cada cambio avisa', async () => {
@@ -338,14 +342,28 @@ describe.skipIf(!url)('Agenda y avisos (e2e)', () => {
         .expect(403);
     });
 
-    it('los cambios de admin o recepción no generan avisos', async () => {
+    it('los cambios de admin o recepción no avisan al equipo, sí al profesional', async () => {
       const antes = (await avisosDe('admin@a.com')).items.length;
+      const delProf = (await avisosDe('prof@a.com')).items.length;
       await http()
         .patch(`/api/v1/turnos/${ids.t1}`)
         .set(como('recep@a.com'))
         .send({ duracionMin: 40 })
         .expect(200);
       expect((await avisosDe('admin@a.com')).items.length).toBe(antes);
+      const { items } = await avisosDe('prof@a.com');
+      expect(items).toHaveLength(delProf + 1);
+      expect(items[0].mensaje).toMatch(
+        /^recep@a\.com cambió tu turno con Juan López: duración de \d+ a 40 min\.$/,
+      );
+
+      // Si solo cambian las observaciones, no se avisa.
+      await http()
+        .patch(`/api/v1/turnos/${ids.t1}`)
+        .set(como('recep@a.com'))
+        .send({ observaciones: 'Trae estudios' })
+        .expect(200);
+      expect((await avisosDe('prof@a.com')).items).toHaveLength(delProf + 1);
     });
   });
 

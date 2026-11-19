@@ -106,7 +106,11 @@ async function precio(
 
 try {
   const demo = await centro('demo', 'Centro Demo', 'centro-full');
-  const norte = await centro('demo-norte', 'Centro Demo Norte', 'centro-basico');
+  const norte = await centro(
+    'demo-norte',
+    'Centro Demo Norte',
+    'centro-basico',
+  );
 
   await usuario('superadmin@demo.local', 'Superadmin Demo', true);
   const admin = await usuario('admin@demo.local', 'Ana Admin');
@@ -133,15 +137,19 @@ try {
     TipoFinanciador.prepaga,
     { requiereToken: true },
   );
-  const cud = await financiador(demo.id, 'CUD', TipoFinanciador.cud, {
-    requiereOrden: true,
-  });
+  // Cobertura estatal: se carga como una obra social más (el CUD es un dato del paciente).
+  const incluirSalud = await financiador(
+    demo.id,
+    'Incluir Salud',
+    TipoFinanciador.obra_social,
+    { requiereOrden: true },
+  );
 
   // Valor de la sesión: particular y por cobertura.
   await precio(demo.id, null, 12000);
   await precio(demo.id, osep.id, 9500);
   await precio(demo.id, prepaga.id, 11000);
-  await precio(demo.id, cud.id, 10500);
+  await precio(demo.id, incluirSalud.id, 10500);
 
   console.log(
     'Datos demo listos: Centro Demo y Centro Demo Norte (ver usuarios en prisma/demo.ts).',

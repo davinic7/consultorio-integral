@@ -60,7 +60,6 @@ enum TipoFinanciador {
   particular
   obra_social
   prepaga
-  cud
 
   @@map("tipo_financiador")
 }
@@ -334,7 +333,8 @@ model Sala {
   @@map("salas")
 }
 
-/// Quién paga la sesión: obra social, prepaga, CUD o particular, con las reglas
+/// Quién paga la sesión: obra social o prepaga (también las coberturas estatales,
+/// como Incluir Salud), con las reglas
 /// de cada una. Las órdenes (tabla ordenes) y los tokens (en cada prestación) se
 /// cargan desde cobros.
 model Financiador {
@@ -382,6 +382,9 @@ model Paciente {
   nroAfiliado         String?   @map("nro_afiliado") @db.VarChar(40)
   tieneCud            Boolean   @default(false) @map("tiene_cud")
   cudVencimiento      DateTime? @map("cud_vencimiento") @db.Date
+  /// Qué discapacidad acredita el CUD. Dato de salud: cifrado con la clave del centro
+  /// (CifradoService.cifrarDato), solo si tiene CUD.
+  cudDiscapacidad     String?   @map("cud_discapacidad")
   activo              Boolean   @default(true)
   creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   /// Nombre, apellido, DNI y teléfono sin tildes y en minúsculas, para buscar.
@@ -494,8 +497,9 @@ enum TipoAviso {
   @@map("tipo_aviso")
 }
 
-/// Aviso para una persona del centro (hoy: cambios de agenda hechos por un profesional,
-/// dirigidos a admin y recepción). Uno por destinatario, para saber quién lo leyó.
+/// Aviso para una persona del centro: cambios de agenda. Si el profesional cambia su
+/// agenda, van a admin y recepción; si otra persona se la cambia, van al profesional.
+/// Uno por destinatario, para saber quién lo leyó.
 model Aviso {
   id             String    @id @default(uuid(7)) @db.Uuid
   centroId       String    @map("centro_id") @db.Uuid

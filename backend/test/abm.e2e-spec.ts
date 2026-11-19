@@ -279,6 +279,103 @@ describe.skipIf(!url)('ABM de salas, profesionales y pacientes (e2e)', () => {
       expect(res.body.cudVencimiento).toBeNull();
     });
 
+    it('la discapacidad del CUD va cifrada y solo la ven admin y sus profesionales', async () => {
+      const TEXTO = 'Trastorno del espectro autista';
+      // Sin CUD no se puede cargar.
+      await http()
+        .patch(`/api/v1/pacientes/${pacienteId}`)
+        .set(como('admin@a.com'))
+        .send({ cudDiscapacidad: TEXTO })
+        .expect(400);
+      // Recepción no la carga (la API bloquea, no solo la pantalla).
+      await http()
+        .patch(`/api/v1/pacientes/${pacienteId}`)
+        .set(como('recep@a.com'))
+        .send({ tieneCud: true, cudDiscapacidad: TEXTO })
+        .expect(403);
+
+      const res = await http()
+        .patch(`/api/v1/pacientes/${pacienteId}`)
+        .set(como('admin@a.com'))
+        .send({ tieneCud: true, cudDiscapacidad: TEXTO })
+        .expect(200);
+      expect(res.body.cudDiscapacidad).toBe(TEXTO);
+
+      // En la base no queda en claro.
+      const fila = await prisma.paciente.findUniqueOrThrow({
+        where: { id: pacienteId },
+      });
+      expect(fila.cudDiscapacidad).toBeTruthy();
+      expect(fila.cudDiscapacidad).not.toContain('autista');
+
+      const ver = async (quien: string) =>
+        (
+          await http()
+            .get(`/api/v1/pacientes/${pacienteId}`)
+            .set(como(quien))
+            .expect(200)
+        ).body;
+      expect((await ver('admin@a.com')).cudDiscapacidad).toBe(TEXTO);
+      expect((await ver('prof@a.com')).cudDiscapacidad).toBe(TEXTO);
+      const recepcion = await ver('recep@a.com');
+      expect(recepcion.tieneCud).toBe(true);
+      expect(recepcion).not.toHaveProperty('cudDiscapacidad');
+      // Tampoco viaja en el listado.
+      const lista = await http()
+        .get('/api/v1/pacientes')
+        .set(como('admin@a.com'))
+        .expect(200);
+      expect(lista.body.items[0]).not.toHaveProperty('cudDiscapacidad');
+
+      // Al sacar el CUD se borra (recepción puede sacarlo).
+      await http()
+        .patch(`/api/v1/pacientes/${pacienteId}`)
+        .set(como('recep@a.com'))
+        .send({ tieneCud: false })
+        .expect(200);
+      const sin = await prisma.paciente.findUniqueOrThrow({
+        where: { id: pacienteId },
+      });
+      expect(sin.cudDiscapacidad).toBeNull();
+      expect((await ver('admin@a.com')).cudDiscapacidad).toBeNull();
+
+      // Al crear también se cifra atada al paciente nuevo.
+      const nuevo = await http()
+        .post('/api/v1/pacientes')
+        .set(como('admin@a.com'))
+        .send({
+          nombre: 'Luca',
+          apellido: 'Ríos',
+          tieneCud: true,
+          cudDiscapacidad: 'Hipoacusia',
+        })
+        .expect(201);
+      expect(nuevo.body.cudDiscapacidad).toBe('Hipoacusia');
+      expect(
+        (
+          await http()
+            .get(`/api/v1/pacientes/${nuevo.body.id}`)
+            .set(como('admin@a.com'))
+        ).body.cudDiscapacidad,
+      ).toBe('Hipoacusia');
+      // Se da de baja para no cambiar los conteos de los tests que siguen.
+      await http()
+        .patch(`/api/v1/pacientes/${nuevo.body.id}`)
+        .set(como('admin@a.com'))
+        .send({ activo: false })
+        .expect(200);
+      await http()
+        .post('/api/v1/pacientes')
+        .set(como('recep@a.com'))
+        .send({
+          nombre: 'X',
+          apellido: 'Y',
+          tieneCud: true,
+          cudDiscapacidad: 'Z',
+        })
+        .expect(403);
+    });
+
     it('busca por apellido, DNI con puntos o teléfono', async () => {
       await http()
         .post('/api/v1/pacientes')

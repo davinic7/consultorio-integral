@@ -180,7 +180,8 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 - [ ] "Nuevo paciente": nombre, apellido, DNI con puntos (`40.222.333`), fecha de nacimiento, tutor → al crear abre la ficha y el DNI queda sin puntos.
 - [ ] DNI repetido (otra persona con `30111222`) → "Ya existe un registro con ese dni".
-- [ ] Tildar "Tiene CUD" → aparece el vencimiento; destildar y guardar → el vencimiento se borra.
+- [ ] Tildar "Tiene CUD" → aparece el vencimiento (y, como admin, "Qué discapacidad acredita"); destildar y guardar → se borran los dos.
+- [ ] La discapacidad del CUD la ven admin y los profesionales del paciente ("Acredita" en Resumen); recepción ve solo "CUD: Sí" y el vencimiento.
 - [ ] Asignar y quitar profesionales en la ficha → "Cambios guardados" y la lista muestra los apellidos.
 - [ ] **Búsqueda:** probar `gomez` (sin tilde), `GÓMEZ`, `30.111`, `juana gom`, parte del teléfono → encuentra a Juana; `xyz` → "No hay pacientes que coincidan".
 - [ ] "Dar de baja" en la ficha → desaparece de la lista; "Ver dados de baja" la muestra.
@@ -237,7 +238,7 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 ### 4.10 ter Obras sociales (admin)
 
-- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP, Prepaga Salud y CUD (datos demo) con sus reglas como etiquetas.
+- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP, Prepaga Salud e Incluir Salud (datos demo; el CUD ya no es un tipo, se marca en el paciente) con sus reglas como etiquetas.
 - [ ] Como admin, "Nueva obra social": nombre, tipo, código de prestación, sesiones por semana, validez de la orden, "necesita orden" o "necesita token" → "Agregar". Un nombre repetido → "Ya existe un registro con ese nombre".
 - [ ] "Editar" carga los datos en el formulario; "Dar de baja" la oculta (tildar "Ver dadas de baja" para verla).
 - [ ] Como recepción, se ve la lista pero no el formulario.
@@ -247,7 +248,7 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 ### 4.10 quater Cobros y liquidación (admin o recepción)
 
-Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000, CUD $ 10.500). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
+Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000, Incluir Salud $ 10.500). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
 
 - [ ] **Obras sociales** → sección "Valor de la sesión": se ve el valor vigente de cada cobertura. Como admin, cargar un aumento con fecha de hoy → "Valor guardado" y, si había sesiones sin cobrar desde esa fecha, cuántas se actualizaron. Recepción la ve sin el formulario.
 - [ ] Marcar presente un turno → menú **Cobros y liquidación** → aparece la sesión con el valor de su cobertura, "Por cobrar". Volverla a "Por llegar" en Asistencia → desaparece de Cobros.

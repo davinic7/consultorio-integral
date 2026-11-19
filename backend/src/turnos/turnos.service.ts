@@ -88,6 +88,33 @@ export type TurnoVista = ReturnType<typeof vista>;
 const nombre = (p: { nombre: string; apellido: string }) =>
   `${p.nombre} ${p.apellido}`;
 
+/**
+ * Qué cambió de un turno, de qué a qué, para el aviso al profesional: horario,
+ * duración y sala. Vacío si no cambió nada de eso.
+ */
+export function describirCambios(
+  antes: { inicio: Date; fin: Date; sala: { nombre: string } | null },
+  despues: { inicio: Date; fin: Date; sala: { nombre: string } | null },
+  zona: string,
+): string[] {
+  const cambios: string[] = [];
+  if (antes.inicio.getTime() !== despues.inicio.getTime()) {
+    cambios.push(
+      `horario del ${formatoCorto(antes.inicio, zona)} al ${formatoCorto(despues.inicio, zona)}`,
+    );
+  }
+  const min = (t: { inicio: Date; fin: Date }) =>
+    Math.round((t.fin.getTime() - t.inicio.getTime()) / 60_000);
+  if (min(antes) !== min(despues)) {
+    cambios.push(`duración de ${min(antes)} a ${min(despues)} min`);
+  }
+  const sala = (s: { nombre: string } | null) => s?.nombre ?? 'sin sala';
+  if (sala(antes.sala) !== sala(despues.sala)) {
+    cambios.push(`sala de ${sala(antes.sala)} a ${sala(despues.sala)}`);
+  }
+  return cambios;
+}
+
 /** La base rechazó por superposición (EXCLUDE turnos_*_sin_superposicion). */
 function esSuperposicion(e: unknown): boolean {
   const texto = `${(e as Error)?.message ?? ''} ${JSON.stringify((e as { meta?: unknown })?.meta ?? '')}`;
@@ -197,11 +224,17 @@ export class TurnosService {
         include: INCLUDE,
       }),
     );
-    await this.avisarSiProfesional(
+    const cuando = `el ${formatoCorto(inicio, a.zona)}${turno.sala ? ` en ${turno.sala.nombre}` : ''}`;
+    await this.avisar(
       a,
+      turno.profesionalId,
       TipoAviso.turno_creado,
-      `${nombre(turno.profesional)} agendó un turno con ${nombre(turno.paciente)} el ${formatoCorto(inicio, a.zona)}${turno.sala ? ` en ${turno.sala.nombre}` : ''}.`,
       turno.id,
+      {
+        equipo: `${nombre(turno.profesional)} agendó un turno con ${nombre(turno.paciente)} ${cuando}.`,
+        profesional: (autor) =>
+          `${autor} te agendó un turno con ${nombre(turno.paciente)} ${cuando}.`,
+      },
     );
     return vista(turno, a.zona);
   }
@@ -270,12 +303,50 @@ export class TurnosService {
       salaId !== actual.salaId
         ? ` (sala: ${turno.sala?.nombre ?? 'sin sala'})`
         : '';
-    await this.avisarSiProfesional(
-      a,
-      TipoAviso.turno_movido,
-      `${nombre(turno.profesional)} ${cambioHorario ? 'movió' : 'modificó'} el turno de ${nombre(turno.paciente)} ${detalle}${cambioSala}.`,
-      turno.id,
-    );
+    const paciente = nombre(turno.paciente);
+
+    if (a.rol === Rol.profesional) {
+      await this.avisar(
+        a,
+        turno.profesionalId,
+        TipoAviso.turno_movido,
+        turno.id,
+        {
+          equipo: `${nombre(turno.profesional)} ${cambioHorario ? 'movió' : 'modificó'} el turno de ${paciente} ${detalle}${cambioSala}.`,
+        },
+      );
+    } else if (profesionalId !== actual.profesionalId) {
+      // Pase a otro profesional: se enteran los dos.
+      const antes = formatoCorto(actual.inicio, a.zona);
+      await this.avisar(
+        a,
+        actual.profesionalId,
+        TipoAviso.turno_cancelado,
+        turno.id,
+        {
+          profesional: (autor) =>
+            `${autor} le pasó a ${nombre(turno.profesional)} tu turno con ${paciente} del ${antes}.`,
+        },
+      );
+      await this.avisar(a, profesionalId, TipoAviso.turno_creado, turno.id, {
+        profesional: (autor) =>
+          `${autor} te pasó el turno con ${paciente} del ${formatoCorto(inicio, a.zona)}${turno.sala ? ` en ${turno.sala.nombre}` : ''} (antes era de ${nombre(actual.profesional)}).`,
+      });
+    } else {
+      // Horario o sala: qué cambió, de qué a qué. Si solo cambian las
+      // observaciones, no se avisa.
+      const cambios = describirCambios(
+        actual,
+        { inicio, fin, sala: turno.sala },
+        a.zona,
+      );
+      if (cambios.length) {
+        await this.avisar(a, profesionalId, TipoAviso.turno_movido, turno.id, {
+          profesional: (autor) =>
+            `${autor} cambió tu turno con ${paciente}: ${cambios.join('; ')}.`,
+        });
+      }
+    }
     return vista(turno, a.zona);
   }
 
@@ -313,11 +384,16 @@ export class TurnosService {
         include: INCLUDE,
       });
     });
-    await this.avisarSiProfesional(
+    const cancelado = `${nombre(turno.paciente)} del ${formatoCorto(turno.inicio, a.zona)}${dto.motivo ? `: ${dto.motivo}` : '.'}`;
+    await this.avisar(
       a,
+      turno.profesionalId,
       TipoAviso.turno_cancelado,
-      `${nombre(turno.profesional)} canceló el turno de ${nombre(turno.paciente)} del ${formatoCorto(turno.inicio, a.zona)}${dto.motivo ? `: ${dto.motivo}` : '.'}`,
       turno.id,
+      {
+        equipo: `${nombre(turno.profesional)} canceló el turno de ${cancelado}`,
+        profesional: (autor) => `${autor} canceló tu turno con ${cancelado}`,
+      },
     );
     return vista(turno, a.zona);
   }
@@ -495,11 +571,17 @@ export class TurnosService {
     }
 
     const primero = creados[0];
-    await this.avisarSiProfesional(
+    const semanales = `${nombre(primero.paciente)}: ${creados.length} turno(s) desde el ${formatoCorto(new Date(primero.inicio), a.zona)}${conflictos.length ? ` (${conflictos.length} fecha(s) ocupadas no se agendaron)` : ''}.`;
+    await this.avisar(
       a,
+      dto.profesionalId,
       TipoAviso.turno_creado,
-      `${nombre(primero.profesional)} agendó turnos semanales con ${nombre(primero.paciente)}: ${creados.length} turno(s) desde el ${formatoCorto(new Date(primero.inicio), a.zona)}${conflictos.length ? ` (${conflictos.length} fecha(s) ocupadas no se agendaron)` : ''}.`,
       primero.id,
+      {
+        equipo: `${nombre(primero.profesional)} agendó turnos semanales con ${semanales}`,
+        profesional: (autor) =>
+          `${autor} te agendó turnos semanales con ${semanales}`,
+      },
     );
     return { recurrenciaId: recurrencia.id, creados, conflictos };
   }
@@ -537,12 +619,12 @@ export class TurnosService {
       data: { fechaHasta: new Date(`${sumarDias(desdeF, -1)}T00:00:00Z`) },
     });
     if (count) {
-      await this.avisarSiProfesional(
-        a,
-        TipoAviso.turno_cancelado,
-        `${nombre(rec.profesional)} terminó los turnos semanales con ${nombre(rec.paciente)} desde el ${desdeF.split('-').reverse().join('/')}: ${count} turno(s) cancelado(s).`,
-        null,
-      );
+      const cortados = `${nombre(rec.paciente)} desde el ${desdeF.split('-').reverse().join('/')}: ${count} turno(s) cancelado(s).`;
+      await this.avisar(a, rec.profesionalId, TipoAviso.turno_cancelado, null, {
+        equipo: `${nombre(rec.profesional)} terminó los turnos semanales con ${cortados}`,
+        profesional: (autor) =>
+          `${autor} terminó tus turnos semanales con ${cortados}`,
+      });
     }
     return { cancelados: count };
   }
@@ -760,18 +842,50 @@ export class TurnosService {
     }
   }
 
-  private async avisarSiProfesional(
+  /**
+   * Avisa un cambio de agenda a quien corresponde (decisiones.md §22):
+   * - el profesional cambió su propia agenda: se enteran admin y recepción
+   *   (texto `equipo`);
+   * - otra persona le cambió la agenda: se entera el profesional, si tiene cuenta
+   *   (texto `profesional`, con el nombre de quien hizo el cambio).
+   * Nadie recibe aviso por un cambio que hizo él mismo (ej. un admin que también
+   * atiende). Un profesional sin cuenta no recibe nada, y no es un error.
+   */
+  private async avisar(
     a: Actor,
+    profesionalId: string,
     tipo: TipoAviso,
-    mensaje: string,
     turnoId: string | null,
+    textos: { equipo?: string; profesional?: (autor: string) => string },
   ): Promise<void> {
-    if (a.rol !== Rol.profesional) return;
-    await this.avisos.avisarCambioDeAgenda(
+    if (a.rol === Rol.profesional) {
+      if (textos.equipo) {
+        await this.avisos.avisarCambioDeAgenda(
+          a.centroId,
+          a.usuarioId,
+          tipo,
+          textos.equipo,
+          turnoId,
+        );
+      }
+      return;
+    }
+    if (!textos.profesional) return;
+    const prof = await this.db(a.centroId).profesional.findUnique({
+      where: { id: profesionalId },
+      select: { usuarioId: true },
+    });
+    if (!prof?.usuarioId || prof.usuarioId === a.usuarioId) return;
+    const autor = await this.prisma.usuario.findUnique({
+      where: { id: a.usuarioId },
+      select: { nombre: true },
+    });
+    await this.avisos.avisarAUsuario(
       a.centroId,
       a.usuarioId,
+      prof.usuarioId,
       tipo,
-      mensaje,
+      textos.profesional(autor?.nombre ?? 'Alguien del centro'),
       turnoId,
     );
   }

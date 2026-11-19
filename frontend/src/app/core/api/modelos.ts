@@ -52,9 +52,10 @@ export interface ReglaFaltazo {
 
 export type ProfesionalResumen = Pick<Profesional, 'id' | 'nombre' | 'apellido' | 'disciplina'>;
 
-export type TipoFinanciador = 'particular' | 'obra_social' | 'prepaga' | 'cud';
+/** El CUD no es un tipo: es un dato del paciente (decisiones.md §21). */
+export type TipoFinanciador = 'particular' | 'obra_social' | 'prepaga';
 
-/** Obra social, prepaga o CUD con sus reglas. */
+/** Obra social o prepaga (también las coberturas estatales, como Incluir Salud) con sus reglas. */
 export interface Financiador {
   id: string;
   nombre: string;
@@ -93,6 +94,11 @@ export interface Paciente {
   tieneCud: boolean;
   /** AAAA-MM-DD */
   cudVencimiento: string | null;
+  /**
+   * Qué discapacidad acredita el CUD. Solo viaja a los roles de VEN_DISCAPACIDAD;
+   * para el resto la API no lo manda.
+   */
+  cudDiscapacidad?: string | null;
   activo: boolean;
   profesionales: ProfesionalResumen[];
 }

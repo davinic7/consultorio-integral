@@ -33,17 +33,21 @@ import { colorDisciplina, iniciales } from '../../core/disciplina';
 import { ahoraEn, fechaLarga, lunesDe, minutos } from '../../core/fechas';
 import { AuthService } from '../../core/auth/auth.service';
 import { tieneModulo } from '../../core/auth/modulos';
-import { puede } from '../../core/auth/roles';
+import { puede, VEN_DISCAPACIDAD } from '../../core/auth/roles';
 import { AsistenciaPaciente } from './asistencia-paciente';
 import { ExpedientePaciente } from './expediente-paciente';
 import { PagosPaciente } from './pagos-paciente';
 
 type Pestana = 'resumen' | 'sesiones' | 'pagos' | 'expediente' | 'datos';
 
-/** Vencimiento de CUD solo si tiene CUD. */
+/** Vencimiento y discapacidad del CUD solo si tiene CUD. */
 function cudCoherente(g: AbstractControl): ValidationErrors | null {
-  const { tieneCud, cudVencimiento } = g.value as { tieneCud: boolean; cudVencimiento: string };
-  return !tieneCud && cudVencimiento ? { cud: true } : null;
+  const { tieneCud, cudVencimiento, cudDiscapacidad } = g.value as {
+    tieneCud: boolean;
+    cudVencimiento: string;
+    cudDiscapacidad: string;
+  };
+  return !tieneCud && (cudVencimiento || cudDiscapacidad.trim()) ? { cud: true } : null;
 }
 
 const vacioANull = (s: string) => (s.trim() === '' ? null : s.trim());
@@ -79,6 +83,14 @@ export class PacienteFicha implements OnInit {
 
   protected readonly puedeEditar = computed(() =>
     puede(this.auth.sesion()?.rol, 'admin', 'recepcion'),
+  );
+  /** Ve qué discapacidad acredita el CUD (dato de salud; la API tampoco lo manda a otros). */
+  protected readonly veDiscapacidad = computed(() =>
+    puede(this.auth.sesion()?.rol, ...VEN_DISCAPACIDAD),
+  );
+  /** La carga quien edita y la ve (hoy, administración). */
+  protected readonly cargaDiscapacidad = computed(
+    () => this.puedeEditar() && this.veDiscapacidad(),
   );
   protected readonly esAlta = computed(() => !this.id());
   /** El plan del centro incluye cobros (pestaña Pagos y saldo) y obras sociales (órdenes). */
@@ -239,6 +251,7 @@ export class PacienteFicha implements OnInit {
       nroAfiliado: ['', Validators.maxLength(40)],
       tieneCud: [false],
       cudVencimiento: [''],
+      cudDiscapacidad: ['', Validators.maxLength(500)],
     },
     { validators: cudCoherente },
   );
@@ -300,6 +313,10 @@ export class PacienteFicha implements OnInit {
         nroAfiliado: vacioANull(v.nroAfiliado),
         tieneCud: v.tieneCud,
         cudVencimiento: v.tieneCud ? vacioANull(v.cudVencimiento) : null,
+        // Solo la manda quien la puede cargar: la API rechaza al resto.
+        ...(this.cargaDiscapacidad()
+          ? { cudDiscapacidad: v.tieneCud ? vacioANull(v.cudDiscapacidad) : null }
+          : {}),
       };
       const ids = [...this.asignados()];
       const actual = this.paciente();
@@ -367,6 +384,7 @@ export class PacienteFicha implements OnInit {
       nroAfiliado: p.nroAfiliado ?? '',
       tieneCud: p.tieneCud,
       cudVencimiento: p.cudVencimiento ?? '',
+      cudDiscapacidad: p.cudDiscapacidad ?? '',
     });
   }
 }

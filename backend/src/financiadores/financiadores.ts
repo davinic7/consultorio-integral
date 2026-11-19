@@ -103,8 +103,8 @@ export class FinanciadoresService {
 // ───────── Controller ─────────
 
 /**
- * Obras sociales, prepagas y CUD del centro, con sus reglas (código de
- * prestación, orden, token, máximo semanal y validez de la orden). Las ven todos
+ * Obras sociales y prepagas del centro (también las coberturas estatales, como
+ * Incluir Salud), con sus reglas (código de prestación, orden, token, máximo semanal y validez de la orden). Las ven todos
  * los roles; las administra el admin. La baja es activo = false.
  */
 @ApiTags('financiadores')

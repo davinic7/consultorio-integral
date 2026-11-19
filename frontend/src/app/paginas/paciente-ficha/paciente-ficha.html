@@ -170,6 +170,10 @@
               </dd>
               <dt>CUD</dt>
               <dd>{{ p.tieneCud ? 'Sí' + (p.cudVencimiento ? ', vence ' + fechaCorta(p.cudVencimiento) : '') : 'No' }}</dd>
+              @if (p.tieneCud && veDiscapacidad() && p.cudDiscapacidad) {
+                <dt>Acredita</dt>
+                <dd>{{ p.cudDiscapacidad }}</dd>
+              }
             </dl>
           </section>
           <section class="oc-tarjeta ficha__equipo" aria-labelledby="eq-t">
@@ -305,6 +309,12 @@
             Vencimiento del CUD
             <input type="date" formControlName="cudVencimiento" />
           </label>
+          @if (cargaDiscapacidad()) {
+            <label class="oc-campo">
+              Qué discapacidad acredita
+              <input formControlName="cudDiscapacidad" maxlength="500" placeholder="Opcional · se guarda cifrado" />
+            </label>
+          }
         }
       </div>
     </div>

@@ -19,7 +19,11 @@ import { Prisma, Rol, TipoAviso } from '../generated/prisma/client.js';
 import { sinCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-/** Roles que reciben los avisos de cambios de agenda. */
+/**
+ * Roles que reciben los avisos de cambios que un profesional hace en su agenda.
+ * Cuando otra persona le cambia la agenda a un profesional, el aviso va a él
+ * (avisarAUsuario).
+ */
 export const ROLES_AVISADOS: Rol[] = [Rol.admin, Rol.recepcion];
 
 const listarSchema = z.object({
@@ -30,6 +34,36 @@ const listarSchema = z.object({
 @Injectable()
 export class AvisosService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Aviso para una persona puntual (ej. el profesional al que le cambiaron la
+   * agenda). No avisa al autor ni a quien no es miembro activo del centro.
+   */
+  async avisarAUsuario(
+    centroId: string,
+    autorId: string,
+    destinatarioId: string,
+    tipo: TipoAviso,
+    mensaje: string,
+    turnoId: string | null,
+  ): Promise<number> {
+    if (destinatarioId === autorId) return 0;
+    const db = this.prisma.paraCentro(centroId);
+    const miembro = await db.miembro.count({
+      where: { usuarioId: destinatarioId, activo: true },
+    });
+    if (!miembro) return 0;
+    await db.aviso.create({
+      data: sinCentro<Prisma.AvisoUncheckedCreateInput>({
+        destinatarioId,
+        autorId,
+        tipo,
+        mensaje: mensaje.slice(0, 400),
+        turnoId,
+      }),
+    });
+    return 1;
+  }
 
   /**
    * Crea un aviso para cada admin y recepcionista activo del centro (menos el autor).

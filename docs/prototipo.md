@@ -74,7 +74,7 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 
 ## Módulo 3 — Cobros y liquidación
 
-- Cada turno presente genera un registro de prestación con su financiador: particular, obra social/prepaga o CUD.
+- Cada turno presente genera un registro de prestación con su financiador: particular u obra social/prepaga (el CUD no paga: es un dato del paciente).
 - Registro de pago: monto, fecha, medio de pago, estado (pendiente, cobrado, rechazado).
 - Conciliación: comparar sesiones asistidas contra sesiones facturadas/cobradas y marcar diferencias.
 - **Acuerdo de alquiler** (centro → profesional), con vigencia desde un mes: un cambio no altera los meses ya liquidados. Lo que el profesional debe es la suma de los componentes que tenga: cuota fija mensual, porcentaje de lo facturado, monto por sesión atendida, monto por hora de sala y el equivalente a N sesiones (al precio particular vigente). "Mixto" es cualquier combinación. El acuerdo dice también quién cobra a los pacientes: el centro (y le liquida lo suyo) o el profesional (que factura aparte).
@@ -85,7 +85,7 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 ## Módulo 4 — Ficha del paciente
 
 - Datos personales y de contacto, responsable o tutor (pacientes infantiles).
-- Financiador y número de afiliado; CUD sí/no con vencimiento.
+- Financiador y número de afiliado; CUD sí/no con vencimiento y qué discapacidad acredita (cifrada; la ven administración y sus profesionales).
 - Profesionales que lo atienden.
 - Notas de sesión: privadas del profesional por defecto, con opción de compartir con el equipo.
 - **Expediente con dictado** (por hacer): la pestaña de notas pasa a ser el expediente del paciente (evoluciones por sesión), con dictado por voz que se transcribe a texto. Los profesionales dictan sobre todo desde el celular, así que la transcripción corre en el propio servidor con un modelo abierto: el audio no va a terceros y no se guarda; queda solo el texto, revisado y cifrado como cualquier nota. Más adelante, en la app móvil, reconocimiento del propio teléfono sin conexión.
@@ -97,8 +97,8 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 - **profesionales**: id, usuario\_id, disciplina, matricula, regla de faltazo (activa, tolerancia, modo, monto)
 - **acuerdos\_alquiler**: id, profesional\_id, vigente\_desde, monto\_fijo, porcentaje, monto\_por\_sesion, monto\_por\_hora, sesiones\_equivalentes, cobra\_el\_centro
 - **salas**: id, nombre, descripcion, activa
-- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento
-- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga, cud)
+- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento, cud\_discapacidad (cifrada)
+- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga). El CUD es un dato del paciente (decisiones.md §21)
 - **paciente\_profesional**: paciente\_id, profesional\_id
 - **turnos**: id, paciente\_id, profesional\_id, sala\_id, inicio, fin, recurrencia\_id, estado\_asistencia, observaciones
 - **recurrencias**: id, dia\_semana, hora, duracion, fecha\_desde, fecha\_hasta

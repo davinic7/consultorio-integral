@@ -58,6 +58,11 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Etapa 2, acuerdos de alquiler**: reemplazan al porcentaje fijo. Suma de componentes (fijo, porcentaje, por sesión, por hora de sala, N sesiones) con vigencia por mes, y quién cobra. La liquidación muestra el alquiler y el saldo, y guarda su cálculo al cerrar. Pantalla en Profesionales → Acuerdo.
 - **Etapa 3, faltazos**: regla de cada profesional (Profesionales → Faltazos), cobro pendiente solo a particulares, anulable con motivo, en la liquidación y, si se elige, en la factura.
 
+## 19 de noviembre de 2026
+
+- **El CUD es un dato del paciente** ([decisiones.md](decisiones.md) §21): ya no es un tipo de obra social. La ficha guarda qué discapacidad acredita, cifrada; la ven administración y los profesionales del paciente, no recepción. Migración `cud_dato_del_paciente` (las obras sociales CUD pasan a obra social, sin borrar nada). Datos demo: Incluir Salud en lugar de CUD.
+- **Avisos de agenda al profesional** (§22): si otra persona le cambia la agenda, se entera él, con qué cambió.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
