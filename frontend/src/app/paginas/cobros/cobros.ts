@@ -29,9 +29,10 @@ import {
 import { colorDisciplina, iniciales } from '../../core/disciplina';
 import { descargarExcel } from '../../core/excel';
 import { ahoraEn } from '../../core/fechas';
+import { ConciliacionMesComponente } from './conciliacion-mes';
 import { DetalleCobro } from './detalle-cobro';
 
-type Seccion = 'cobros' | 'liquidacion';
+type Seccion = 'cobros' | 'conciliacion' | 'liquidacion';
 type Filtro = 'todos' | 'por_cobrar' | 'cobradas' | 'avisos';
 
 /**
@@ -42,7 +43,7 @@ type Filtro = 'todos' | 'por_cobrar' | 'cobradas' | 'avisos';
  */
 @Component({
   selector: 'app-cobros',
-  imports: [FormsModule, RouterLink, DetalleCobro],
+  imports: [FormsModule, RouterLink, DetalleCobro, ConciliacionMesComponente],
   templateUrl: './cobros.html',
   styleUrl: './cobros.scss',
 })
@@ -60,9 +61,16 @@ export class Cobros {
     () =>
       puede(this.rol(), 'admin', 'profesional') && tieneModulo(this.auth.sesion(), 'liquidacion'),
   );
+  /** Conciliación por profesional y cobertura (plan con el módulo). */
+  protected readonly veConciliacion = computed(() =>
+    tieneModulo(this.auth.sesion(), 'conciliacion'),
+  );
   private readonly hoy = computed(() => ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha);
 
   protected readonly mes = signal(this.hoy().slice(0, 7));
+  /** Período en que se presentan las elegidas ("AAAA-MM"); por defecto, el mes actual. */
+  protected periodoLote = this.hoy().slice(0, 7);
+  protected readonly nombreMesDe = nombreMes;
   protected readonly seccion = signal<Seccion>('cobros');
   protected readonly filtro = signal<Filtro>('todos');
   protected readonly aviso = signal<string | null>(null);
@@ -229,11 +237,15 @@ export class Cobros {
   }
 
   protected async facturarSeleccion(facturada: boolean): Promise<void> {
+    if (facturada && !this.periodoLote) {
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
     const ids = [...this.seleccion()];
     await this.hacer(async () => {
-      const r = await this.api.facturar(ids, facturada);
+      const r = await this.api.facturar(ids, facturada ? this.periodoLote : null);
       this.mensaje.set(
-        `${r.actualizadas} ${r.actualizadas === 1 ? 'sesión marcada' : 'sesiones marcadas'} como ${facturada ? 'presentadas' : 'no presentadas'}.`,
+        `${r.actualizadas} ${r.actualizadas === 1 ? 'sesión marcada' : 'sesiones marcadas'} como ${facturada ? `presentadas en ${nombreMes(this.periodoLote)}` : 'no presentadas'}.`,
       );
     });
   }

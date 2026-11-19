@@ -43,6 +43,7 @@ export const NOMBRE_MODULO: Record<Modulo, string> = {
   salas: 'Salas',
   dictado: 'Dictado',
   arca_por_profesional: 'ARCA por profesional',
+  conciliacion: 'Conciliación',
 };
 
 /** Qué cuenta cada límite del plan (siempre solo lo activo). */

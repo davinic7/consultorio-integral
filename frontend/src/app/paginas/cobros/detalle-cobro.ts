@@ -14,6 +14,7 @@ import { CobrosApi, mensajeDeError } from '../../core/api/api';
 import type { MedioPago, Prestacion } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
+import { ahoraEn } from '../../core/fechas';
 import {
   CLASE_COBRO,
   MEDIOS,
@@ -53,6 +54,8 @@ export class DetalleCobro {
   protected pago = { medio: 'efectivo' as MedioPago, monto: null as number | null, fecha: '' };
   protected token = '';
   protected montoManual: number | null = null;
+  /** Período de facturación ("AAAA-MM"): el de la sesión o, si no está presentada, el mes actual. */
+  protected periodo = '';
   /** Motivo para anular un faltazo. */
   protected motivo = '';
 
@@ -106,7 +109,20 @@ export class DetalleCobro {
   }
 
   protected alternarFacturada(p: Prestacion) {
-    return this.hacer(() => this.api.actualizar(p.id, { facturada: !p.facturada }));
+    if (p.facturada) return this.hacer(() => this.api.actualizar(p.id, { facturada: false }));
+    if (!this.periodo) {
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(() =>
+      this.api.actualizar(p.id, { facturada: true, periodoFacturacion: this.periodo }),
+    );
+  }
+
+  /** Corrige el período de una sesión ya presentada. */
+  protected cambiarPeriodo(p: Prestacion) {
+    if (!p.facturada || !this.periodo || this.periodo === p.periodoFacturacion) return;
+    return this.hacer(() => this.api.actualizar(p.id, { periodoFacturacion: this.periodo }));
   }
 
   protected async guardarMonto(p: Prestacion, automatico = false): Promise<void> {
@@ -120,6 +136,8 @@ export class DetalleCobro {
     this.error.set(null);
     this.pago = { medio: p.financiador ? 'transferencia' : 'efectivo', monto: null, fecha: '' };
     this.token = p.token ?? '';
+    this.periodo =
+      p.periodoFacturacion ?? ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha.slice(0, 7);
     this.montoManual = p.monto;
   }
 

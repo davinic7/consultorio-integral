@@ -276,13 +276,25 @@ Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, 
 - [ ] **Detalle**: registrar un pago parcial (monto menor) → "Pago parcial" y "debe $ …". Un monto mayor al saldo → error. "Rechazado" en un pago → la sesión queda "Rechazada". "Borrar" lo quita.
 - [ ] Paciente con **OSEP** (pide orden): su sesión muestra "Falta la orden". En la ficha → pestaña **Pagos** → "Agregar orden" (número, emisión, sesiones) → la sesión toma la orden sola; el indicador "Orden de OSEP" muestra las sesiones libres y el vencimiento (emisión + 30 días).
 - [ ] Paciente con **Prepaga Salud** (pide token): "Falta el token" → en el detalle cargar el token → el aviso se va.
-- [ ] Elegir varias sesiones con las casillas → "Marcar presentadas" y "Cobrar el saldo" en lote.
+- [ ] Elegir varias sesiones con las casillas → "Marcar presentadas" (pide el **período**, por defecto el mes actual) y "Cobrar el saldo" en lote. Cada presentada dice "Presentada en <mes>". En el detalle de una sesión de obra social, la casilla "Presentada" usa el período de al lado, que también se puede corregir.
 - [ ] **Para revisar** muestra cuántas sesiones tienen cada problema; tocar uno filtra la tabla.
 - [ ] Ficha → **Saldo**: suma lo que falta cobrar del paciente.
 - [ ] **Panel**: "Cobrado este mes" y lo que falta cobrar.
 - [ ] **Liquidación** (admin): una tarjeta por profesional con sesiones, facturado, cada renglón del alquiler según su acuerdo y el saldo ("El centro le paga" o "Le debe al centro"). Con turnos del mes sin marcar, "Generar liquidación" está desactivado y lo explica.
 - [ ] En un mes ya terminado y todo marcado, "Generar liquidación" → "Generada". Cambiar la asistencia de un turno de ese mes → error "La liquidación de ese mes ya está cerrada". "Reabrir" lo vuelve a permitir; "Marcar pagada" la deja cerrada para siempre.
 - [ ] Como profesional vinculado a una ficha: ve solo sus sesiones y su liquidación, sin botones para cobrar ni liquidar. Recepción no ve la pestaña Liquidación.
+
+### 4.10 quater bis Conciliación (admin, recepción o profesional; Centro Intermedio y Full, Individual Full)
+
+Hacen falta sesiones presentes del mes, algunas presentadas o cobradas (ver 4.10 quater).
+
+- [ ] **Cobros** → pestaña **Conciliación** → tarjetas de asistidas, facturadas, cobradas y "cobrado en el mes" (por fecha de pago; si hay pagos de sesiones de otros meses lo aclara).
+- [ ] La tabla tiene una fila por profesional y cobertura: "Sin facturar" en ámbar y "Sin cobrar" en rojo cuando hay diferencias; la fila Total al pie.
+- [ ] Filtrar por profesional y por cobertura (también "Particular") → la tabla y las tarjetas cambian.
+- [ ] Marcar una sesión presentada con período del mes siguiente → en la fila aparece "1 en otro período" y abajo, "Facturadas en otro período".
+- [ ] En "Sin facturar", elegir sesiones → elegir el período → "Marcar facturadas" → desaparecen de la lista y suben las facturadas.
+- [ ] Como profesional: ve solo sus filas, sin el filtro de profesional ni las casillas para marcar.
+- [ ] Con un plan sin el módulo (Individual Básico o Intermedio, Centro Básico) no aparece la pestaña.
 
 ### 4.10 quinquies Planes y módulos (superadmin)
 
@@ -308,7 +320,7 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] Con una orden de OSEP emitida después de algunas sesiones del mes: "Completar fechas sugeridas" → las sesiones anteriores a la orden se declaran desde la emisión, una por día y hasta 3 por semana; cada una dice por qué se movió.
 - [ ] Cambiar a mano una fecha a declarar → queda guardada.
 - [ ] Prepaga Salud (pide token): "Cargar tokens" → pegar `AB12CD 30111222` (token y DNI) → "Revisar" muestra a qué paciente y sesión va → "Guardar". Un token repetido aparece como "Repetido".
-- [ ] "Marcar presentadas" en un paciente → sus sesiones con fecha quedan presentadas (también en Cobros).
+- [ ] "Marcar presentadas" en un paciente → sus sesiones con fecha quedan presentadas en el **período de presentación** elegido arriba (por defecto, el mes actual; también en Cobros).
 
 ### 4.11 Expediente y dictado (profesional)
 

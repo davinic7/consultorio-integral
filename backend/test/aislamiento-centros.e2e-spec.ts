@@ -185,7 +185,8 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     await expect(
       a.db.notaSesion.create({
         data: {
-          turnoId: (await b.db.turno.findFirstOrThrow({ where: { inicio } })).id,
+          turnoId: (await b.db.turno.findFirstOrThrow({ where: { inicio } }))
+            .id,
           pacienteId: a.paciente.id,
           profesionalId: a.profesional.id,
           texto: 'v1:cifrado',
@@ -195,6 +196,75 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     // Sin rastro para los casos siguientes, que cuentan turnos.
     for (const c of [a, b]) {
       await c.db.notaSesion.deleteMany({ where: { turno: { inicio } } });
+      await c.db.turno.deleteMany({ where: { inicio } });
+    }
+  });
+
+  it('conciliación: sesiones facturadas y pagos del mes son solo del centro', async () => {
+    const inicio = new Date('2026-04-06T13:00:00Z');
+    const fin = new Date('2026-04-06T13:45:00Z');
+    const periodo = new Date('2026-04-01T00:00:00Z');
+    for (const c of [a, b]) {
+      const t = await c.db.turno.create({
+        data: {
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          inicio,
+          fin,
+          estadoAsistencia: 'presente',
+        } as any,
+      });
+      const p = await c.db.prestacion.create({
+        data: {
+          turnoId: t.id,
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          fecha: periodo,
+          periodo,
+          monto: 8000,
+          facturada: true,
+          periodoFacturacion: periodo,
+        } as any,
+      });
+      await c.db.pago.create({
+        data: {
+          prestacionId: p.id,
+          monto: 8000,
+          fecha: periodo,
+          medio: 'transferencia',
+          estado: 'cobrado',
+        } as any,
+      });
+    }
+    // Las mismas consultas que arma la conciliación, desde el centro A.
+    const delMes = await a.db.prestacion.findMany({
+      where: { periodo, anuladaEn: null },
+      include: { pagos: true },
+    });
+    expect(delMes.map((p) => p.pacienteId)).toEqual([a.paciente.id]);
+    const pagos = await a.db.pago.findMany({
+      where: {
+        estado: 'cobrado',
+        fecha: periodo,
+        prestacion: { anuladaEn: null },
+      },
+    });
+    expect(pagos).toHaveLength(1);
+    // Un pago no puede apuntar a una sesión de otro centro.
+    const deB = await b.db.prestacion.findFirstOrThrow({ where: { periodo } });
+    await expect(
+      a.db.pago.create({
+        data: {
+          prestacionId: deB.id,
+          monto: 1,
+          fecha: periodo,
+          medio: 'efectivo',
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+    for (const c of [a, b]) {
+      await c.db.pago.deleteMany({ where: { fecha: periodo } });
+      await c.db.prestacion.deleteMany({ where: { periodo } });
       await c.db.turno.deleteMany({ where: { inicio } });
     }
   });

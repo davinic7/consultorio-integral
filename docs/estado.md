@@ -72,6 +72,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Tests: 5 unitarios (`jornada/reglas.spec.ts`), 9 e2e (`jornada.e2e-spec.ts`, con la corrección de cobertura que recalcula el monto y el bloqueo con la liquidación cerrada) y el caso en `aislamiento-centros.e2e-spec.ts`; 7 de frontend.
 - Sale de la rama `cud-detalle` (todavía no está en `main`).
 
+## Etapa 2 del centro interdisciplinario: Conciliación (19/11/2026, rama `etapa-2-conciliacion`)
+
+- Pestaña **Conciliación** en Cobros: asistidas, facturadas y cobradas del mes por profesional y cobertura, con filtros, las diferencias resaltadas, el detalle de lo sin facturar (se marca facturado desde ahí) y lo facturado en otro período. API `GET /conciliacion` con el módulo nuevo `conciliacion` (Centro Intermedio y Full, Individual Full).
+- Período de facturación por sesión: se pide al marcar facturadas (Cobros, detalle de la sesión, Presentación y la conciliación); ARCA lo completa con el mes de la factura. Migraciones `periodo_facturacion` y `modulo_conciliacion` (con `vuelta-atras.sql`; las facturadas que ya había toman el mes de la sesión). Por qué: [decisiones.md](decisiones.md) §23.
+- Tests: 5 unitarios (`conciliacion/reglas.spec.ts`), 8 e2e (`conciliacion.e2e-spec.ts`: totales y diferencias, filtros, alcance del profesional, período obligatorio y borrado al desmarcar, la liquidación no cambia, 403 sin el módulo), el período de ARCA en `facturacion.e2e-spec.ts`, el período obligatorio en `cobros.e2e-spec.ts` y el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend.
+- Pendiente con el centro: si lo cobrado cuenta en el mes en que llega el pago (se decide en la etapa 3). Sale de `etapa-1-mi-jornada` (todavía no está en `main`).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

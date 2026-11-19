@@ -41,9 +41,9 @@ Dos líneas de planes (decididas el 12/11/2026), cada una con tres niveles:
 | --- | --- | --- | --- |
 | Individual Básico | Un profesional que trabaja solo | Agenda, asistencia, pacientes, notas cifradas, cobros a particulares | 1 profesional, sin salas, 2 personas |
 | Individual Intermedio | | Básico + Factura C con ARCA | ídem |
-| Individual Full | | Intermedio + obras sociales y CUD, dictado, reportes propios | ídem |
+| Individual Full | | Intermedio + obras sociales y CUD, dictado, reportes propios, conciliación por cobertura | ídem |
 | Centro Básico | Centros con varios profesionales | Agenda con salas y asistencia, pacientes, notas, recepción | sin límites |
-| Centro Intermedio | | Básico + cobros, conciliación y liquidación con acuerdos de alquiler | sin límites |
+| Centro Intermedio | | Básico + cobros, conciliación por profesional y cobertura, y liquidación con acuerdos de alquiler | sin límites |
 | Centro Full | | Intermedio + obras sociales, ARCA (del centro o de cada profesional), reportes del centro | sin límites |
 
 Los centros de los planes de la versión 1.0 (Básico, Profesional, Integral) pasaron a Centro Básico, Intermedio y Full; los consultorios de un profesional solo, a Individual Intermedio o Full.

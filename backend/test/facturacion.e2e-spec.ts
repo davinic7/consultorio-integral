@@ -289,6 +289,17 @@ describe.skipIf(!url)(
         expect(
           deAna.body.every((p: { facturaId: string }) => p.facturaId === f.id),
         ).toBe(true);
+        // El período de facturación es el mes en que se emite la factura.
+        const esteMes = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Argentina/Catamarca',
+        })
+          .format(new Date())
+          .slice(0, 7);
+        expect(
+          deAna.body.map(
+            (p: { periodoFacturacion: string | null }) => p.periodoFacturacion,
+          ),
+        ).toEqual(deAna.body.map(() => esteMes));
         // Facturadas: no se emiten de nuevo ni cambian.
         const otra = await http()
           .post('/api/v1/facturacion/emitir')

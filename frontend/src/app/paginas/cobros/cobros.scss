@@ -196,7 +196,8 @@ $disciplinas: psi, to, fono, psicoped;
     font-size: 0.8125rem;
     color: var(--oc-texto-suave);
 
-    select {
+    select,
+    input {
       min-height: 2.25rem;
       padding: 0 0.625rem;
       border: 1px solid var(--oc-borde);

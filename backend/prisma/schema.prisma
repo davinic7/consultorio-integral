@@ -43,6 +43,8 @@ enum Modulo {
   dictado
   /// Cada profesional factura con su propio CUIT (requiere facturacion_arca).
   arca_por_profesional
+  /// Asistidas contra facturadas y cobradas, por profesional y financiador.
+  conciliacion
 
   @@map("modulo")
 }
@@ -580,6 +582,8 @@ model Prestacion {
   montoManual     Boolean        @default(false) @map("monto_manual")
   /// Presentada a la obra social o con factura emitida.
   facturada       Boolean        @default(false)
+  /// Mes en que se facturó o presentó (primer día). Solo si está facturada.
+  periodoFacturacion DateTime?   @map("periodo_facturacion") @db.Date
   /// Orden de autorización que cubre la sesión (si el financiador la pide).
   ordenId         String?        @map("orden_id") @db.Uuid
   /// Token que da el paciente en cada sesión (si el financiador lo pide).

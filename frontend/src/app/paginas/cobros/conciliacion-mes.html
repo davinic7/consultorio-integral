@@ -1,0 +1,278 @@
+<section class="conc" aria-labelledby="conc-t">
+  <div class="conc__cabecera">
+    <h2 id="conc-t">Conciliación de {{ nombreMes(mes()) }}</h2>
+    <div class="conc__filtros">
+      @if (!esProfesional()) {
+        <label>
+          Profesional
+          <select
+            name="profesional"
+            [ngModel]="profesionalId()"
+            (ngModelChange)="profesionalId.set($event)"
+          >
+            <option value="">Todos</option>
+            @for (p of profesionales(); track p.id) {
+              <option [value]="p.id">{{ p.apellido }}, {{ p.nombre }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>
+        Cobertura
+        <select
+          name="financiador"
+          [ngModel]="financiadorId()"
+          (ngModelChange)="financiadorId.set($event)"
+        >
+          <option value="">Todas</option>
+          @for (f of financiadores(); track f.id) {
+            <option [value]="f.id">{{ f.nombre }}</option>
+          }
+          <option value="particular">Particular</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <p class="oc-suave conc__ayuda">
+    Compara las mismas sesiones: de las asistidas del mes, cuántas se facturaron (en el período que
+    sea) y cuántas se cobraron.
+  </p>
+
+  @if (error(); as e) {
+    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+  }
+  @if (mensaje(); as m) {
+    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  }
+
+  @if (datos(); as d) {
+    <div class="oc-indicadores">
+      <div class="oc-tarjeta">
+        <div class="oc-kpi__titulo">Asistidas</div>
+        <div class="oc-kpi__valor">{{ d.totales.asistidas.sesiones }}</div>
+        <div class="oc-suave conc__nota">{{ plata(d.totales.asistidas.monto) }}</div>
+      </div>
+      <div class="oc-tarjeta" [class.conc__kpi--aviso]="hay(d.totales.sinFacturar)">
+        <div class="oc-kpi__titulo">Facturadas</div>
+        <div class="oc-kpi__valor">{{ d.totales.facturadas.sesiones }}</div>
+        <div class="oc-suave conc__nota">
+          @if (hay(d.totales.sinFacturar)) {
+            Faltan {{ d.totales.sinFacturar.sesiones }}
+          } @else {
+            Todas facturadas
+          }
+        </div>
+      </div>
+      <div class="oc-tarjeta" [class.conc__kpi--error]="hay(d.totales.sinCobrar)">
+        <div class="oc-kpi__titulo">Cobradas</div>
+        <div class="oc-kpi__valor">{{ d.totales.cobradas.sesiones }}</div>
+        <div class="oc-suave conc__nota">{{ plata(d.totales.cobradas.monto) }}</div>
+      </div>
+      <div class="oc-tarjeta oc-tarjeta--destacada">
+        <div class="oc-kpi__titulo">Cobrado en el mes</div>
+        <div class="oc-kpi__valor">{{ plata(d.cobradoEnElMes.monto) }}</div>
+        <div class="oc-suave conc__nota">
+          Por fecha de pago
+          @if (d.cobradoEnElMes.deOtrosMeses) {
+            · {{ plata(d.cobradoEnElMes.deOtrosMeses) }} de sesiones de otros meses
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (d.filas.length) {
+      <div class="oc-tabla-caja">
+        <table class="oc-tabla conc__tabla">
+          <thead>
+            <tr>
+              @if (!esProfesional()) {
+                <th>Profesional</th>
+              }
+              <th>Cobertura</th>
+              <th class="conc__num">Asistidas</th>
+              <th class="conc__num">Facturadas</th>
+              <th class="conc__num">Cobradas</th>
+              <th class="conc__num">Sin facturar</th>
+              <th class="conc__num">Sin cobrar</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of d.filas; track f.profesional.id + (f.financiador?.id ?? '')) {
+              <tr>
+                @if (!esProfesional()) {
+                  <td>{{ f.profesional.apellido }}, {{ f.profesional.nombre }}</td>
+                }
+                <td>
+                  {{ f.financiador?.nombre ?? 'Particular' }}
+                  @if (f.faltazos.sesiones) {
+                    <div class="oc-suave conc__nota">
+                      + {{ f.faltazos.sesiones }}
+                      {{ f.faltazos.sesiones === 1 ? 'faltazo' : 'faltazos' }}
+                    </div>
+                  }
+                </td>
+                <td class="conc__num oc-mono">
+                  {{ f.asistidas.sesiones }}
+                  <div class="oc-suave conc__nota">{{ plata(f.asistidas.monto) }}</div>
+                  @if (f.sinRegistrar) {
+                    <div class="conc__nota conc__texto-aviso">
+                      {{ f.sinRegistrar }} sin registrar
+                    </div>
+                  }
+                </td>
+                <td class="conc__num oc-mono">
+                  {{ f.facturadas.sesiones }}
+                  <div class="oc-suave conc__nota">{{ plata(f.facturadas.monto) }}</div>
+                  @if (f.facturadas.otroPeriodo) {
+                    <div class="oc-suave conc__nota">
+                      {{ f.facturadas.otroPeriodo }} en otro período
+                    </div>
+                  }
+                </td>
+                <td class="conc__num oc-mono">
+                  {{ f.cobradas.sesiones }}
+                  <div class="oc-suave conc__nota">{{ plata(f.cobradas.monto) }}</div>
+                </td>
+                <td class="conc__num oc-mono" [class.conc__dif--aviso]="hay(f.sinFacturar)">
+                  {{ f.sinFacturar.sesiones }}
+                  <div class="conc__nota">{{ plata(f.sinFacturar.monto) }}</div>
+                </td>
+                <td class="conc__num oc-mono" [class.conc__dif--error]="hay(f.sinCobrar)">
+                  {{ f.sinCobrar.sesiones }}
+                  <div class="conc__nota">{{ plata(f.sinCobrar.monto) }}</div>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th [attr.colspan]="esProfesional() ? 1 : 2">Total</th>
+              <td class="conc__num oc-mono">{{ d.totales.asistidas.sesiones }}</td>
+              <td class="conc__num oc-mono">{{ d.totales.facturadas.sesiones }}</td>
+              <td class="conc__num oc-mono">{{ d.totales.cobradas.sesiones }}</td>
+              <td class="conc__num oc-mono" [class.conc__dif--aviso]="hay(d.totales.sinFacturar)">
+                {{ d.totales.sinFacturar.sesiones }}
+                <div class="conc__nota">{{ plata(d.totales.sinFacturar.monto) }}</div>
+              </td>
+              <td class="conc__num oc-mono" [class.conc__dif--error]="hay(d.totales.sinCobrar)">
+                {{ d.totales.sinCobrar.sesiones }}
+                <div class="conc__nota">{{ plata(d.totales.sinCobrar.monto) }}</div>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    } @else if (!cargando()) {
+      <p class="oc-suave">No hay sesiones asistidas en el mes con estos filtros.</p>
+    }
+
+    @if (d.sinFacturar.length) {
+      <section class="oc-tarjeta conc__detalle" aria-labelledby="conc-sf">
+        <div class="conc__cabecera">
+          <h3 id="conc-sf">Sin facturar ({{ d.sinFacturar.length }})</h3>
+          @if (gestiona() && seleccion().size) {
+            <div class="conc__lote" role="region" aria-label="Marcar las sesiones elegidas">
+              <label>
+                Período
+                <input type="month" name="periodo" [(ngModel)]="periodo" required />
+              </label>
+              <button
+                type="button"
+                class="oc-btn oc-btn--chico oc-btn--primario"
+                (click)="marcarFacturadas()"
+                [disabled]="ocupado()"
+              >
+                Marcar facturadas ({{ seleccion().size }})
+              </button>
+            </div>
+          }
+        </div>
+        <div class="oc-tabla-caja">
+          <table class="oc-tabla">
+            <thead>
+              <tr>
+                @if (gestiona()) {
+                  <th>
+                    <input
+                      type="checkbox"
+                      [checked]="todasElegidas()"
+                      (change)="alternarTodas()"
+                      [disabled]="!marcables().length"
+                      aria-label="Elegir todas"
+                    />
+                  </th>
+                }
+                <th>Fecha</th>
+                <th>Paciente</th>
+                @if (!esProfesional()) {
+                  <th>Profesional</th>
+                }
+                <th>Cobertura</th>
+                <th class="conc__num">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.sinFacturar; track r.turnoId) {
+                <tr>
+                  @if (gestiona()) {
+                    <td>
+                      @if (r.prestacionId) {
+                        <input
+                          type="checkbox"
+                          [checked]="seleccion().has(r.prestacionId)"
+                          (change)="alternar(r)"
+                          [attr.aria-label]="'Elegir la sesión de ' + r.paciente.apellido"
+                        />
+                      }
+                    </td>
+                  }
+                  <td class="oc-mono">{{ diaMes(r.fecha) }} {{ r.hora }}</td>
+                  <td>
+                    <a [routerLink]="['/pacientes', r.paciente.id]"
+                      >{{ r.paciente.apellido }}, {{ r.paciente.nombre }}</a
+                    >
+                  </td>
+                  @if (!esProfesional()) {
+                    <td>{{ r.profesional.apellido }}</td>
+                  }
+                  <td>{{ r.financiador?.nombre ?? 'Particular' }}</td>
+                  <td class="conc__num oc-mono">
+                    @if (r.sinRegistrar) {
+                      <span class="conc__texto-aviso">Sin registrar</span>
+                    } @else {
+                      {{ plata(r.monto) }}
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (d.sinFacturar.length > marcables().length) {
+          <p class="oc-suave conc__nota">
+            Las sin registrar son presentes que no se registraron para cobrar: registralas en la
+            pestaña Cobros ("Registrarlas", en Para revisar) para poder facturarlas.
+          </p>
+        }
+      </section>
+    }
+
+    @if (d.otroPeriodo.length) {
+      <section class="oc-tarjeta conc__detalle" aria-labelledby="conc-op">
+        <h3 id="conc-op">Facturadas en otro período ({{ d.otroPeriodo.length }})</h3>
+        <ul class="conc__lista">
+          @for (r of d.otroPeriodo; track r.turnoId) {
+            <li>
+              <span class="oc-mono">{{ diaMes(r.fecha) }}</span>
+              {{ r.paciente.apellido }}, {{ r.paciente.nombre }} ·
+              {{ r.financiador?.nombre ?? 'Particular' }} · facturada en
+              <b>{{ nombreMes(r.periodoFacturacion!) }}</b>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else if (cargando()) {
+    <p class="oc-suave">Cargando…</p>
+  }
+</section>

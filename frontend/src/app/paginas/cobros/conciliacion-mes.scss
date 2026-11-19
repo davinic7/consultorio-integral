@@ -1,0 +1,110 @@
+// Pestaña Conciliación de Cobros.
+
+.conc {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  h2,
+  h3 {
+    margin: 0;
+  }
+
+  h3 {
+    font: var(--oc-t-subtitulo);
+  }
+
+  &__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  &__ayuda {
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+
+  &__filtros,
+  &__lote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8125rem;
+      color: var(--oc-texto-suave);
+    }
+
+    select,
+    input {
+      min-height: 2.25rem;
+      max-width: 100%;
+      padding: 0 0.625rem;
+      border: 1px solid var(--oc-borde);
+      border-radius: var(--oc-radio-chico);
+      background: var(--oc-campo);
+      color: var(--oc-texto);
+      font: inherit;
+    }
+  }
+
+  &__nota {
+    font-size: 0.75rem;
+  }
+
+  &__num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  &__tabla tfoot th,
+  &__tabla tfoot td {
+    font-weight: 600;
+    border-top: 1px solid var(--oc-borde);
+  }
+
+  // Diferencias: ámbar si falta facturar; rojo si falta cobrar.
+  &__dif--aviso {
+    background: var(--oc-aviso-fondo);
+    color: var(--oc-aviso-texto);
+  }
+
+  &__dif--error {
+    background: var(--oc-error-fondo);
+    color: var(--oc-error-texto);
+  }
+
+  &__kpi--aviso {
+    border-color: var(--oc-aviso-borde);
+  }
+
+  &__kpi--error {
+    border-color: var(--oc-error-borde);
+  }
+
+  &__texto-aviso {
+    color: var(--oc-aviso-texto);
+  }
+
+  &__detalle {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  &__lista {
+    margin: 0;
+    padding-left: 1.125rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+  }
+}

@@ -500,7 +500,12 @@ export class FacturacionService {
         if (r.ok) {
           await tx.prestacion.updateMany({
             where: { id: { in: g.prestacionIds }, facturaId: null },
-            data: { facturaId: f.id, facturada: true },
+            // El período de facturación es el mes en que se emite.
+            data: {
+              facturaId: f.id,
+              facturada: true,
+              periodoFacturacion: periodoDe(hoy.slice(0, 7)),
+            },
           });
         }
         return f;

@@ -207,15 +207,27 @@
         }
       </div>
       @if (p.financiador) {
-        <label class="oc-check">
-          <input
-            type="checkbox"
-            [checked]="p.facturada"
-            (change)="alternarFacturada(p)"
-            [disabled]="ocupado()"
-          />
-          Presentada a {{ p.financiador.nombre }}
-        </label>
+        <div class="detalle__presentada">
+          <label class="oc-check">
+            <input
+              type="checkbox"
+              [checked]="p.facturada"
+              (change)="alternarFacturada(p)"
+              [disabled]="ocupado()"
+            />
+            Presentada a {{ p.financiador.nombre }}
+          </label>
+          <label class="detalle__periodo">
+            <span>Período</span>
+            <input
+              type="month"
+              name="periodoFacturacion"
+              [(ngModel)]="periodo"
+              (change)="cambiarPeriodo(p)"
+              [disabled]="ocupado() || !!p.facturaId"
+            />
+          </label>
+        </div>
       }
     }
 

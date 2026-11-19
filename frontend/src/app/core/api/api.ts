@@ -17,6 +17,7 @@ import type {
   CentroPlataforma,
   Plan,
   Conciliacion,
+  ConciliacionMes,
   DatosOrden,
   DatosPago,
   LiquidacionProfesional,
@@ -387,14 +388,26 @@ export class CobrosApi {
       ordenId: string | null;
       token: string | null;
       facturada: boolean;
+      /** "AAAA-MM": se pide al marcarla facturada. */
+      periodoFacturacion: string;
       fechaDeclarada: string | null;
     }>,
   ) {
     return firstValueFrom(this.http.patch<Prestacion>(`${API}/prestaciones/${id}`, datos));
   }
-  facturar(ids: string[], facturada = true) {
+  /** Marca facturadas en un período ("AAAA-MM"), o las desmarca con null. */
+  facturar(ids: string[], periodo: string | null) {
+    const cuerpo = periodo ? { ids, facturada: true, periodo } : { ids, facturada: false };
     return firstValueFrom(
-      this.http.post<{ actualizadas: number }>(`${API}/prestaciones/facturar`, { ids, facturada }),
+      this.http.post<{ actualizadas: number }>(`${API}/prestaciones/facturar`, cuerpo),
+    );
+  }
+  /** Asistidas, facturadas y cobradas del mes (módulo conciliacion). */
+  conciliacionMes(mes: string, filtro: { profesionalId?: string; financiadorId?: string } = {}) {
+    return firstValueFrom(
+      this.http.get<ConciliacionMes>(`${API}/conciliacion`, {
+        params: params({ mes, ...filtro }),
+      }),
     );
   }
   generarFaltantes(mes: string) {

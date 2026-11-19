@@ -89,6 +89,8 @@ export function vistaPrestacion(
     monto: num(p.monto),
     montoManual: p.montoManual,
     facturada: p.facturada,
+    /** Mes en que se facturó o presentó ("AAAA-MM"). */
+    periodoFacturacion: aFechaSolo(p.periodoFacturacion)?.slice(0, 7) ?? null,
     token: p.token,
     fechaDeclarada: aFechaSolo(p.fechaDeclarada),
     facturaId: p.facturaId,

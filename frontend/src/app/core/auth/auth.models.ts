@@ -13,7 +13,8 @@ export type Modulo =
   | 'notas'
   | 'salas'
   | 'dictado'
-  | 'arca_por_profesional';
+  | 'arca_por_profesional'
+  | 'conciliacion';
 
 export interface CentroResumen {
   id: string;

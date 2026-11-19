@@ -96,6 +96,10 @@
           Cargar tokens
         </button>
       }
+      <label class="periodo">
+        Período de presentación
+        <input type="month" name="periodo" [(ngModel)]="periodo" required />
+      </label>
     </div>
 
     @if (verTokens()) {

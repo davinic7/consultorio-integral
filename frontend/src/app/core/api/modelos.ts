@@ -372,6 +372,8 @@ export interface Prestacion {
   monto: number;
   montoManual: boolean;
   facturada: boolean;
+  /** Mes en que se facturó o presentó ("AAAA-MM"); null si no está facturada. */
+  periodoFacturacion: string | null;
   token: string | null;
   /** Fecha que se declara a la obra social. */
   fechaDeclarada: string | null;
@@ -431,6 +433,51 @@ export interface Conciliacion {
     profesional: ProfesionalResumen;
   }[];
   diferencias: Prestacion[];
+}
+
+/** Cantidad de sesiones y su monto. */
+export interface CantidadConciliacion {
+  sesiones: number;
+  monto: number;
+}
+
+/** Una fila de la conciliación: un profesional con una cobertura (null: particular). */
+export interface FilaConciliacion {
+  profesional: ProfesionalResumen;
+  financiador: { id: string; nombre: string; tipo: TipoFinanciador } | null;
+  asistidas: CantidadConciliacion;
+  /** Presentes sin registrar para cobrar (sin monto). */
+  sinRegistrar: number;
+  facturadas: CantidadConciliacion & { otroPeriodo: number };
+  cobradas: CantidadConciliacion;
+  sinFacturar: CantidadConciliacion;
+  /** Facturadas sin terminar de cobrar (monto: el saldo). */
+  sinCobrar: CantidadConciliacion;
+  faltazos: CantidadConciliacion & { cobrado: number };
+}
+
+export interface RenglonConciliacion {
+  prestacionId: string | null;
+  turnoId: string;
+  fecha: string;
+  hora: string;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: ProfesionalResumen;
+  financiador: FilaConciliacion['financiador'];
+  monto: number;
+  sinRegistrar: boolean;
+  periodoFacturacion: string | null;
+}
+
+/** GET /conciliacion: asistidas, facturadas y cobradas del mes (módulo conciliacion). */
+export interface ConciliacionMes {
+  mes: string;
+  filas: FilaConciliacion[];
+  totales: Omit<FilaConciliacion, 'profesional' | 'financiador'>;
+  /** Informativo: lo cobrado con fecha de pago en el mes. */
+  cobradoEnElMes: { pagos: number; monto: number; deOtrosMeses: number };
+  sinFacturar: RenglonConciliacion[];
+  otroPeriodo: RenglonConciliacion[];
 }
 
 export type EstadoLiquidacion = 'borrador' | 'cerrada' | 'pagada';

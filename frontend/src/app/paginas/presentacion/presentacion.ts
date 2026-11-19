@@ -61,7 +61,14 @@ const ESTADO_TOKEN: Record<ResultadoToken['estado'], string> = {
       color: var(--oc-aviso-texto);
       font-size: 0.75rem;
     }
+    .periodo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+    }
     input[type='date'],
+    input[type='month'],
     input.token {
       min-height: 2.25rem;
       padding: 0 0.5rem;
@@ -92,6 +99,8 @@ export class Presentacion implements OnInit {
   protected readonly mes = signal(
     ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha.slice(0, 7),
   );
+  /** Período en que se presentan ("AAAA-MM"); por defecto, el mes actual. */
+  protected periodo = this.mes();
   protected readonly financiadores = signal<Financiador[]>([]);
   protected readonly financiadorId = signal<string>('');
   protected readonly datos = signal<DatosPresentacion | null>(null);
@@ -161,7 +170,13 @@ export class Presentacion implements OnInit {
   }
 
   protected alternarPresentada(s: SesionPresentacion) {
-    return this.hacer(() => this.cobros.facturar([s.prestacionId], !s.presentada));
+    if (!s.presentada && !this.periodo) {
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(() =>
+      this.cobros.facturar([s.prestacionId], s.presentada ? null : this.periodo),
+    );
   }
 
   /** Marca presentadas todas las sesiones de un paciente que tienen fecha a declarar. */
@@ -173,7 +188,11 @@ export class Presentacion implements OnInit {
       this.error.set('Primero completá la fecha a declarar de las sesiones.');
       return;
     }
-    return this.hacer(() => this.cobros.facturar(ids, true));
+    if (!this.periodo) {
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(() => this.cobros.facturar(ids, this.periodo));
   }
 
   protected async probarTokens(guardar: boolean): Promise<void> {
