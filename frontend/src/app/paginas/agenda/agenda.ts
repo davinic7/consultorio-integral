@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  CentroApi,
   mensajeDeError,
   PacientesApi,
   ProfesionalesApi,
@@ -40,11 +41,11 @@ import {
 } from '../../core/fechas';
 import {
   Bloque,
-  HORA_FIN,
-  HORA_INICIO,
   horaAlSoltar,
   horaEnPosicion,
   PX_POR_HORA,
+  RANGO_POR_DEFECTO,
+  type RangoVisible,
   ubicarBloques,
 } from './bloques';
 import { enlaceRecordatorio } from '../../core/recordatorio';
@@ -92,6 +93,7 @@ export class Agenda implements OnInit {
   private readonly salasApi = inject(SalasApi);
   private readonly pacientesApi = inject(PacientesApi);
   private readonly auth = inject(AuthService);
+  private readonly centroApi = inject(CentroApi);
 
   private readonly zona = computed(() => this.auth.sesion()?.centro?.zonaHoraria);
   protected readonly rol = computed(() => this.auth.sesion()?.rol ?? null);
@@ -130,11 +132,28 @@ export class Agenda implements OnInit {
   protected motivoCancelacion = '';
   protected busquedaPaciente = '';
 
-  protected readonly horas = Array.from(
-    { length: HORA_FIN - HORA_INICIO },
-    (_, i) => `${String(HORA_INICIO + i).padStart(2, '0')}:00`,
+  /** Horario visible: el que configuró el centro, o 07:00 a 22:00. */
+  protected readonly rango = computed<RangoVisible>(() => {
+    const a = this.auth.sesion()?.centro?.agenda;
+    return a ? { inicio: a.horaInicio, fin: a.horaFin } : RANGO_POR_DEFECTO;
+  });
+  protected readonly horas = computed(() => {
+    const { inicio, fin } = this.rango();
+    return Array.from(
+      { length: fin - inicio },
+      (_, i) => `${String(inicio + i).padStart(2, '0')}:00`,
+    );
+  });
+  protected readonly altoGrilla = computed(
+    () => (this.rango().fin - this.rango().inicio) * PX_POR_HORA,
   );
-  protected readonly altoGrilla = (HORA_FIN - HORA_INICIO) * PX_POR_HORA;
+  /** Horas para elegir el horario visible (0 a 24). */
+  protected readonly horasDelDia = Array.from({ length: 25 }, (_, i) => i);
+  protected readonly esAdmin = computed(() => this.rol() === 'admin');
+  /** Formulario del horario visible (solo administración). */
+  protected readonly editandoHorario = signal(false);
+  protected horario = { horaInicio: 7, horaFin: 22 };
+  protected readonly errorHorario = signal<string | null>(null);
   protected readonly nombreDia = NOMBRE_DIA;
 
   /** Ficha de profesional de la cuenta logueada (si es profesional). */
@@ -164,7 +183,7 @@ export class Agenda implements OnInit {
         fecha,
         salaId: sala.id,
         esHoy: fecha === hoy,
-        bloques: ubicarBloques(this.itemsDeSala(sala.id, fecha)),
+        bloques: ubicarBloques(this.itemsDeSala(sala.id, fecha), this.rango()),
       }));
     }
     return this.dias().map((fecha) => ({
@@ -177,6 +196,7 @@ export class Agenda implements OnInit {
         this.turnos()
           .filter((t) => t.fecha === fecha)
           .map((t) => ({ hora: t.hora, horaFin: t.horaFin, turno: t })),
+        this.rango(),
       ),
     }));
   });
@@ -270,8 +290,9 @@ export class Agenda implements OnInit {
   protected readonly ahora = signal(ahoraEn(this.zona()));
   protected readonly lineaAhora = computed(() => {
     const m = this.ahora().minutos;
-    if (m < HORA_INICIO * 60 || m > HORA_FIN * 60) return null;
-    return ((m - HORA_INICIO * 60) / 60) * PX_POR_HORA;
+    const { inicio, fin } = this.rango();
+    if (m < inicio * 60 || m > fin * 60) return null;
+    return ((m - inicio * 60) / 60) * PX_POR_HORA;
   });
   private readonly reloj = (() => {
     const id = setInterval(() => this.ahora.set(ahoraEn(this.zona())), 30_000);
@@ -357,8 +378,121 @@ export class Agenda implements OnInit {
     if (!a) return;
     evento.preventDefault();
     const caja = (evento.currentTarget as HTMLElement).getBoundingClientRect();
-    const hora = horaAlSoltar(evento.clientY - caja.top, a.yAgarre);
-    const t = a.turno;
+    await this.moverA(
+      a.turno,
+      col,
+      horaAlSoltar(evento.clientY - caja.top, a.yAgarre, this.rango()),
+    );
+  }
+
+  // ───────── Arrastrar con el dedo ─────────
+  // El arrastre nativo del navegador solo anda con mouse. En pantallas táctiles el
+  // turno se mantiene apretado medio segundo y recién ahí se arrastra; si el dedo se
+  // mueve antes, es un desplazamiento normal de la agenda.
+
+  private tactil: {
+    turno: Turno;
+    yAgarre: number;
+    x0: number;
+    y0: number;
+    activo: boolean;
+    temporizador: ReturnType<typeof setTimeout>;
+    /** Columnas al momento de agarrar (para saber sobre cuál está el dedo). */
+    elementos: HTMLElement[];
+  } | null = null;
+  /** Después de soltar con el dedo, el navegador manda un click: no tiene que abrir el turno. */
+  private ignorarClick = false;
+  protected readonly arrastreTactil = signal<{ id: string; hora: string | null } | null>(null);
+  private readonly alMoverDedo = (e: TouchEvent) => this.moverDedo(e);
+  private readonly alSoltarDedo = (e: TouchEvent) => void this.soltarDedo(e);
+  private readonly limpiarTactil = inject(DestroyRef).onDestroy(() => this.cancelarTactil());
+
+  protected tocarTurno(t: Turno, evento: TouchEvent): void {
+    if (!this.puedeGestionar(t) || evento.touches.length !== 1) return;
+    this.cancelarTactil();
+    const dedo = evento.touches[0];
+    const bloque = evento.currentTarget as HTMLElement;
+    const grilla = bloque.closest('.calendario__grilla');
+    const elementos = grilla
+      ? (Array.from(grilla.querySelectorAll('.calendario__columna')) as HTMLElement[])
+      : [];
+    this.tactil = {
+      turno: t,
+      yAgarre: dedo.clientY - bloque.getBoundingClientRect().top,
+      x0: dedo.clientX,
+      y0: dedo.clientY,
+      activo: false,
+      elementos,
+      temporizador: setTimeout(() => this.activarTactil(), 450),
+    };
+    document.addEventListener('touchmove', this.alMoverDedo, { passive: false });
+    document.addEventListener('touchend', this.alSoltarDedo);
+    document.addEventListener('touchcancel', this.alSoltarDedo);
+  }
+
+  private activarTactil(): void {
+    const a = this.tactil;
+    if (!a) return;
+    a.activo = true;
+    this.arrastreTactil.set({ id: a.turno.id, hora: null });
+    navigator.vibrate?.(15);
+  }
+
+  private moverDedo(evento: TouchEvent): void {
+    const a = this.tactil;
+    const dedo = evento.touches[0];
+    if (!a || !dedo) return;
+    if (!a.activo) {
+      // Se movió antes de tiempo: es un desplazamiento, no un arrastre.
+      if (Math.hypot(dedo.clientX - a.x0, dedo.clientY - a.y0) > 10) this.cancelarTactil();
+      return;
+    }
+    evento.preventDefault();
+    const destino = this.columnaBajo(dedo.clientX, dedo.clientY);
+    this.columnaDestino.set(destino?.col.clave ?? null);
+    this.arrastreTactil.set({ id: a.turno.id, hora: destino?.hora ?? null });
+  }
+
+  private async soltarDedo(evento: TouchEvent): Promise<void> {
+    const a = this.tactil;
+    const dedo = evento.changedTouches[0];
+    this.cancelarTactil();
+    if (!a?.activo || !dedo || evento.type === 'touchcancel') return;
+    this.ignorarClick = true;
+    setTimeout(() => (this.ignorarClick = false), 400);
+    const destino = this.columnaBajo(dedo.clientX, dedo.clientY, a);
+    if (destino) await this.moverA(a.turno, destino.col, destino.hora);
+  }
+
+  /** Columna y hora bajo el dedo, según dónde estaba cada columna al agarrar el turno. */
+  private columnaBajo(
+    x: number,
+    y: number,
+    a = this.tactil,
+  ): { col: Columna; hora: string } | null {
+    if (!a) return null;
+    const cols = this.columnas();
+    for (let i = 0; i < a.elementos.length && i < cols.length; i++) {
+      const caja = a.elementos[i].getBoundingClientRect();
+      if (x >= caja.left && x < caja.right && y >= caja.top && y < caja.bottom) {
+        return { col: cols[i], hora: horaAlSoltar(y - caja.top, a.yAgarre, this.rango()) };
+      }
+    }
+    return null;
+  }
+
+  private cancelarTactil(): void {
+    if (this.tactil) clearTimeout(this.tactil.temporizador);
+    this.tactil = null;
+    this.arrastreTactil.set(null);
+    this.columnaDestino.set(null);
+    document.removeEventListener('touchmove', this.alMoverDedo);
+    document.removeEventListener('touchend', this.alSoltarDedo);
+    document.removeEventListener('touchcancel', this.alSoltarDedo);
+  }
+
+  /** Mueve el turno a la columna y hora elegidas, tras confirmar. */
+  private async moverA(t: Turno, col: Columna, hora: string): Promise<void> {
     const salaId = this.vista() === 'salas' ? col.salaId : (t.sala?.id ?? null);
     if (col.fecha === t.fecha && hora === t.hora && salaId === (t.sala?.id ?? null)) return;
     const sala = salaId ? this.salas().find((s) => s.id === salaId)?.nombre : null;
@@ -379,6 +513,36 @@ export class Agenda implements OnInit {
       this.error.set(mensajeDeError(e, 'No se pudo mover el turno.'));
     }
   }
+
+  // ───────── Horario visible (administración) ─────────
+
+  protected abrirHorario(): void {
+    const { inicio, fin } = this.rango();
+    this.horario = { horaInicio: inicio, horaFin: fin };
+    this.errorHorario.set(null);
+    this.editandoHorario.set(true);
+  }
+
+  protected async guardarHorario(): Promise<void> {
+    const { horaInicio, horaFin } = this.horario;
+    if (horaFin - horaInicio < 2) {
+      this.errorHorario.set('El horario tiene que abarcar al menos 2 horas.');
+      return;
+    }
+    this.errorHorario.set(null);
+    try {
+      const guardado = await this.centroApi.cambiarHorarioAgenda({ horaInicio, horaFin });
+      this.auth.actualizarCentro({ agenda: guardado });
+      this.editandoHorario.set(false);
+      this.aviso.set(
+        `La agenda del centro se ve de ${dosDigitos(guardado.horaInicio)}:00 a ${dosDigitos(guardado.horaFin)}:00.`,
+      );
+    } catch (e) {
+      this.errorHorario.set(mensajeDeError(e, 'No se pudo guardar el horario.'));
+    }
+  }
+
+  protected readonly dosDigitos = dosDigitos;
 
   // ───────── Recordatorios por WhatsApp ─────────
 
@@ -434,7 +598,7 @@ export class Agenda implements OnInit {
 
   protected tocarHueco(col: Columna, evento: MouseEvent): void {
     if (!this.puedeCrear()) return;
-    const hora = horaEnPosicion(evento.offsetY);
+    const hora = horaEnPosicion(evento.offsetY, this.rango());
     this.abrirNuevo(col.fecha, hora, col.salaId);
   }
 
@@ -456,7 +620,7 @@ export class Agenda implements OnInit {
 
   protected verTurno(t: Turno | null, evento: Event): void {
     evento.stopPropagation();
-    if (!t) return;
+    if (!t || this.ignorarClick) return;
     this.seleccionado.set(t);
     this.motivoCancelacion = '';
     this.errorPanel.set(null);
@@ -617,4 +781,8 @@ export class Agenda implements OnInit {
       repetirHasta: '',
     };
   }
+}
+
+function dosDigitos(n: number): string {
+  return String(n).padStart(2, '0');
 }

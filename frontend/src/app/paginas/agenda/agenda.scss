@@ -367,11 +367,23 @@
 /* Arrastrar y soltar */
 .turno[draggable='true'] {
   cursor: grab;
+  // Mantener apretado en el celular arrastra el turno: sin menú ni selección de texto.
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.turno--arrastrando {
+  z-index: 3;
+  box-shadow: 0 0 0 2px var(--oc-acento);
+  opacity: 0.85;
+}
+.turno__destino {
+  font: var(--oc-t-etiqueta);
 }
 .calendario__columna.destino {
   outline: 2px dashed var(--oc-acento);
   outline-offset: -2px;
 }
-.agenda-recordatorios {
+.agenda-recordatorios,
+.agenda-horario {
   margin-bottom: 1rem;
 }

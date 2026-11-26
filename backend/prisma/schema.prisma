@@ -180,6 +180,9 @@ model Centro {
   /// Clave de datos del centro (AES-256) para cifrar notas clínicas, guardada
   /// cifrada con DATOS_CLAVE_MAESTRA. Se crea con la primera nota.
   claveDatos  String?  @map("clave_datos") @db.VarChar(200)
+  /// Horario visible de la agenda (horas enteras, 0 a 24). La base controla inicio < fin.
+  agendaHoraInicio Int @default(7) @map("agenda_hora_inicio") @db.SmallInt
+  agendaHoraFin    Int @default(22) @map("agenda_hora_fin") @db.SmallInt
   creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)

@@ -15,12 +15,19 @@ export type Modulo =
   | 'dictado'
   | 'arca_por_profesional';
 
+export interface HorarioAgenda {
+  horaInicio: number;
+  horaFin: number;
+}
+
 export interface CentroResumen {
   id: string;
   nombre: string;
   slug: string;
   /** Zona horaria IANA del centro (ej. America/Argentina/Catamarca). */
   zonaHoraria?: string;
+  /** Horario visible de la agenda (horas enteras; solo el centro de la sesión). */
+  agenda?: HorarioAgenda;
   /** Plan del centro (solo el centro de la sesión). */
   plan?: { codigo: string; nombre: string };
   /** Módulos que habilita el plan (solo el centro de la sesión). */

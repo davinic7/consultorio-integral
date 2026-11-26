@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { DatosSesion, RespuestaSesion } from './auth.models';
+import type { CentroResumen, DatosSesion, RespuestaSesion } from './auth.models';
 import { MARCA_SESION, TokenStorage } from './token-storage';
 
 const API = `${environment.apiUrl}/auth`;
@@ -100,6 +100,11 @@ export class AuthService {
     this.accessToken = null;
     this.storage.borrar();
     this._sesion.set(null);
+  }
+
+  /** Cambios del centro de la sesión hechos en esta pantalla (sin pedir la sesión de nuevo). */
+  actualizarCentro(cambios: Partial<CentroResumen>): void {
+    this._sesion.update((s) => (s?.centro ? { ...s, centro: { ...s.centro, ...cambios } } : s));
   }
 
   /** Refresh token guardado por una versión anterior de la web: se pasa a cookie. */

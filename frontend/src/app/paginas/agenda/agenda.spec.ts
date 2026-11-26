@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { PacientesApi, ProfesionalesApi, SalasApi, TurnosApi } from '../../core/api/api';
+import { CentroApi, PacientesApi, ProfesionalesApi, SalasApi, TurnosApi } from '../../core/api/api';
 import type { Profesional, Turno } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { hoyEn, sumarDias } from '../../core/fechas';
@@ -49,6 +49,10 @@ describe('Agenda', () => {
   const salas = { listar: vi.fn() };
   const pacientes = { listar: vi.fn(), obtener: vi.fn() };
   let modulos: string[];
+  let rol: string;
+  let agenda: { horaInicio: number; horaFin: number } | undefined;
+  const centroApi = { cambiarHorarioAgenda: vi.fn() };
+  const actualizarCentro = vi.fn();
 
   beforeEach(() => {
     [
@@ -64,6 +68,10 @@ describe('Agenda', () => {
       { id: 's1', nombre: 'Sala 1', descripcion: null, activa: true },
     ]);
     modulos = ['agenda', 'asistencia', 'pacientes', 'salas'];
+    rol = 'recepcion';
+    agenda = undefined;
+    centroApi.cambiarHorarioAgenda.mockReset();
+    actualizarCentro.mockReset();
   });
 
   async function crear() {
@@ -75,14 +83,16 @@ describe('Agenda', () => {
         { provide: ProfesionalesApi, useValue: profesionales },
         { provide: SalasApi, useValue: salas },
         { provide: PacientesApi, useValue: pacientes },
+        { provide: CentroApi, useValue: centroApi },
         {
           provide: AuthService,
           useValue: {
             sesion: () => ({
-              rol: 'recepcion',
+              rol,
               usuario: { id: 'u1' },
-              centro: { nombre: 'Centro Norte', zonaHoraria: ZONA, modulos },
+              centro: { nombre: 'Centro Norte', zonaHoraria: ZONA, modulos, agenda },
             }),
+            actualizarCentro,
           },
         },
       ],
@@ -274,5 +284,112 @@ describe('Agenda', () => {
       'noopener',
     );
     abrir.mockRestore();
+  });
+
+  it('la grilla usa el horario del centro', async () => {
+    agenda = { horaInicio: 9, horaFin: 13 };
+    const { el } = await crear();
+    const horas = Array.from(el.querySelectorAll('.calendario__hora')).map((h) => h.textContent);
+    expect(horas).toEqual(['09:00', '10:00', '11:00', '12:00']);
+    // 10:00 queda una hora debajo del inicio.
+    expect(bloqueDe(el, 'Gil').style.top).toBe('60px');
+  });
+
+  it('administración cambia el horario visible; los demás no ven el botón', async () => {
+    const otro = await crear();
+    expect(otro.el.querySelector('.agenda-horario-btn')).toBeNull();
+    TestBed.resetTestingModule();
+    rol = 'admin';
+    centroApi.cambiarHorarioAgenda.mockResolvedValue({ horaInicio: 8, horaFin: 20 });
+    const { fixture, el } = await crear();
+    (el.querySelector('.agenda-horario-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const [desde, hasta] = Array.from(
+      el.querySelectorAll('.agenda-horario select'),
+    ) as HTMLSelectElement[];
+    desde.value = desde.options[8].value;
+    desde.dispatchEvent(new Event('change'));
+    hasta.value = hasta.options[18].value; // 2 + 18 = 20
+    hasta.dispatchEvent(new Event('change'));
+    (el.querySelector('.agenda-horario') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(centroApi.cambiarHorarioAgenda).toHaveBeenCalledWith({ horaInicio: 8, horaFin: 20 });
+    expect(actualizarCentro).toHaveBeenCalledWith({ agenda: { horaInicio: 8, horaFin: 20 } });
+  });
+
+  /** Toque con un dedo (jsdom no trae TouchEvent). */
+  const toque = (tipo: string, x: number, y: number) =>
+    Object.assign(new Event(tipo, { bubbles: true, cancelable: true }), {
+      touches: tipo === 'touchend' ? [] : [{ clientX: x, clientY: y }],
+      changedTouches: [{ clientX: x, clientY: y }],
+    });
+  /** Las columnas de la grilla, una al lado de la otra, de 100 px de ancho. */
+  const ubicarColumnas = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('.calendario__columna')).forEach((c, i) => {
+      (c as HTMLElement).getBoundingClientRect = () =>
+        ({ left: i * 100, right: (i + 1) * 100, top: 0, bottom: 2000 }) as DOMRect;
+    });
+
+  it('con el dedo: mantener apretado el turno y soltarlo en otra hora lo mueve', async () => {
+    turnos.mover.mockResolvedValue(turno({ hora: '11:00' }));
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      const { fixture, el } = await crear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      ubicarColumnas(el);
+      const bloque = bloqueDe(el, 'Gil');
+      const col = Array.from(el.querySelectorAll('.calendario__columna')).indexOf(
+        bloque.closest('.calendario__columna')!,
+      );
+      const x = col * 100 + 50;
+      bloque.getBoundingClientRect = () => ({ top: 180 }) as DOMRect;
+      bloque.dispatchEvent(toque('touchstart', x, 190));
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      expect(bloque.classList).toContain('turno--arrastrando');
+      const mover = toque('touchmove', x, 250);
+      document.dispatchEvent(mover);
+      // Mientras arrastra, la agenda no se desplaza.
+      expect(mover.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      expect(bloque.textContent).toContain('Soltar a las 11:00');
+      document.dispatchEvent(toque('touchend', x, 250));
+      vi.useRealTimers();
+      await fixture.whenStable();
+      expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('11:00'));
+      expect(turnos.mover).toHaveBeenCalledWith('t1', {
+        fecha: HOY,
+        hora: '11:00',
+        duracionMin: 45,
+        salaId: null,
+      });
+    } finally {
+      vi.useRealTimers();
+      confirmar.mockRestore();
+    }
+  });
+
+  it('con el dedo: si se mueve enseguida es un desplazamiento y no mueve nada', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      const { fixture, el } = await crear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      ubicarColumnas(el);
+      const bloque = bloqueDe(el, 'Gil');
+      bloque.dispatchEvent(toque('touchstart', 50, 190));
+      const mover = toque('touchmove', 50, 260);
+      document.dispatchEvent(mover);
+      expect(mover.defaultPrevented).toBe(false);
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      expect(bloque.classList).not.toContain('turno--arrastrando');
+      document.dispatchEvent(toque('touchend', 50, 260));
+      expect(confirmar).not.toHaveBeenCalled();
+      expect(turnos.mover).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      confirmar.mockRestore();
+    }
   });
 });

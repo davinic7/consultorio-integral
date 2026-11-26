@@ -23,7 +23,50 @@
         Recordar los turnos de mañana
       </button>
     }
+    @if (esAdmin()) {
+      <button
+        type="button"
+        class="oc-btn agenda-horario-btn"
+        (click)="abrirHorario()"
+        [attr.aria-expanded]="editandoHorario()"
+      >
+        Horario {{ dosDigitos(rango().inicio) }}–{{ dosDigitos(rango().fin) }}
+      </button>
+    }
   </div>
+
+  @if (editandoHorario()) {
+    <form class="oc-tarjeta agenda-horario" (ngSubmit)="guardarHorario()" aria-labelledby="hor-t">
+      <h2 id="hor-t">Horario visible de la agenda</h2>
+      <p class="oc-suave">
+        Lo ve todo el centro. Los turnos fuera de este horario siguen existiendo, pero no se
+        dibujan.
+      </p>
+      <div class="form-linea">
+        <label class="oc-campo">
+          Desde
+          <select name="horaInicio" [(ngModel)]="horario.horaInicio">
+            @for (h of horasDelDia.slice(0, 23); track h) {
+              <option [ngValue]="h">{{ dosDigitos(h) }}:00</option>
+            }
+          </select>
+        </label>
+        <label class="oc-campo">
+          Hasta
+          <select name="horaFin" [(ngModel)]="horario.horaFin">
+            @for (h of horasDelDia.slice(2); track h) {
+              <option [ngValue]="h">{{ dosDigitos(h) }}:00</option>
+            }
+          </select>
+        </label>
+        <button type="submit" class="oc-btn oc-btn--primario">Guardar</button>
+        <button type="button" class="oc-btn" (click)="editandoHorario.set(false)">Cancelar</button>
+      </div>
+      @if (errorHorario(); as e) {
+        <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+      }
+    </form>
+  }
 
   @if (recordatorios(); as lista) {
     <section class="oc-tarjeta agenda-recordatorios" aria-labelledby="rec-t">
@@ -167,9 +210,9 @@
           <div class="calendario__titulo" [class.hoy]="col.esHoy">{{ col.titulo }}</div>
         }
       </div>
-      <div class="calendario__grilla" [style.height.px]="altoGrilla">
+      <div class="calendario__grilla" [style.height.px]="altoGrilla()">
         <div class="calendario__horas">
-          @for (h of horas; track h) {
+          @for (h of horas(); track h) {
             <div class="calendario__hora">{{ h }}</div>
           }
         </div>
@@ -211,7 +254,14 @@
                 [style.width.%]="b.ancho"
                 [disabled]="!t"
                 [attr.draggable]="t && puedeGestionar(t) ? 'true' : null"
-                [attr.title]="t && puedeGestionar(t) ? 'Arrastralo para moverlo' : null"
+                [attr.title]="
+                  t && puedeGestionar(t)
+                    ? 'Arrastralo para moverlo (en el celular, mantenelo apretado)'
+                    : null
+                "
+                [class.turno--arrastrando]="t && arrastreTactil()?.id === t.id"
+                (touchstart)="t && tocarTurno(t, $event)"
+                (contextmenu)="arrastreTactil() && $event.preventDefault()"
                 (dragstart)="t && arrastrar(t, $event)"
                 (dragend)="terminarArrastre()"
                 (click)="verTurno(t, $event)"
@@ -231,6 +281,13 @@
                   </span>
                 } @else {
                   <span>Ocupada {{ b.item.hora }}–{{ b.item.horaFin }}</span>
+                }
+                @if (t && arrastreTactil()?.id === t.id) {
+                  <span class="turno__destino" aria-live="polite">
+                    {{
+                      arrastreTactil()?.hora ? 'Soltar a las ' + arrastreTactil()?.hora : 'Movelo'
+                    }}
+                  </span>
                 }
               </button>
             }

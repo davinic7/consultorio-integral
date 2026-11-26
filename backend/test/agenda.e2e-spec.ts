@@ -458,6 +458,61 @@ describe.skipIf(!url)('Agenda y avisos (e2e)', () => {
     });
   });
 
+  describe('horario visible', () => {
+    it('la sesión trae el horario del centro (07 a 22 si nadie lo cambió)', async () => {
+      const res = await http()
+        .post('/api/v1/auth/login')
+        .send({ email: 'recep@a.com', password: CLAVE })
+        .expect(200);
+      expect(res.body.centro.agenda).toEqual({ horaInicio: 7, horaFin: 22 });
+    });
+
+    it('solo administración lo cambia, y solo el de su centro', async () => {
+      await http()
+        .patch('/api/v1/centro/agenda')
+        .set(como('recep@a.com'))
+        .send({ horaInicio: 8, horaFin: 20 })
+        .expect(403);
+      await http()
+        .patch('/api/v1/centro/agenda')
+        .set(como('prof@a.com'))
+        .send({ horaInicio: 8, horaFin: 20 })
+        .expect(403);
+      const res = await http()
+        .patch('/api/v1/centro/agenda')
+        .set(como('admin@a.com'))
+        .send({ horaInicio: 8, horaFin: 20 })
+        .expect(200);
+      expect(res.body).toEqual({ horaInicio: 8, horaFin: 20 });
+      const deA = await http()
+        .get('/api/v1/centro/agenda')
+        .set(como('prof@a.com'))
+        .expect(200);
+      expect(deA.body).toEqual({ horaInicio: 8, horaFin: 20 });
+      const deB = await http()
+        .get('/api/v1/centro/agenda')
+        .set(como('admin@b.com'))
+        .expect(200);
+      expect(deB.body).toEqual({ horaInicio: 7, horaFin: 22 });
+    });
+
+    it('rechaza horarios inválidos', async () => {
+      for (const cuerpo of [
+        { horaInicio: 20, horaFin: 8 },
+        { horaInicio: 10, horaFin: 11 },
+        { horaInicio: -1, horaFin: 10 },
+        { horaInicio: 6, horaFin: 25 },
+        { horaInicio: 7.5, horaFin: 20 },
+      ]) {
+        await http()
+          .patch('/api/v1/centro/agenda')
+          .set(como('admin@a.com'))
+          .send(cuerpo)
+          .expect(400);
+      }
+    });
+  });
+
   describe('aislamiento', () => {
     it('otro centro no ve ni toca los turnos', async () => {
       await http()

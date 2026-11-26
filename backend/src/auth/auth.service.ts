@@ -55,6 +55,8 @@ export interface RespuestaSesion {
     nombre: string;
     slug: string;
     zonaHoraria: string;
+    /** Horario visible de la agenda (horas enteras). */
+    agenda: { horaInicio: number; horaFin: number };
     /** Plan del centro y módulos que habilita. */
     plan: { codigo: string; nombre: string };
     modulos: Modulo[];
@@ -282,6 +284,7 @@ export class AuthService {
       nombre: c.nombre,
       slug: c.slug,
       zonaHoraria: c.zonaHoraria,
+      agenda: { horaInicio: c.agendaHoraInicio, horaFin: c.agendaHoraFin },
       plan: { codigo: c.plan.codigo, nombre: c.plan.nombre },
       modulos: c.plan.modulos.map((m) => m.modulo),
     };

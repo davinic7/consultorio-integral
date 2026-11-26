@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpEventType, HttpParams } from '@angul
 import { inject, Injectable } from '@angular/core';
 import { filter, firstValueFrom, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { Modulo } from '../auth/auth.models';
+import type { HorarioAgenda, Modulo } from '../auth/auth.models';
 import type {
   Aviso,
   ConfigFiscal,
@@ -79,6 +79,16 @@ function params(valores: Record<string, string | number | boolean | undefined>):
     if (v !== undefined && v !== '') p = p.set(k, String(v));
   }
   return p;
+}
+
+/** Configuración del propio centro (la cambia administración). */
+@Injectable({ providedIn: 'root' })
+export class CentroApi {
+  private readonly http = inject(HttpClient);
+
+  cambiarHorarioAgenda(horario: HorarioAgenda) {
+    return firstValueFrom(this.http.patch<HorarioAgenda>(`${API}/centro/agenda`, horario));
+  }
 }
 
 @Injectable({ providedIn: 'root' })

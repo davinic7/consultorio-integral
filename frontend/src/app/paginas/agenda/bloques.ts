@@ -1,9 +1,16 @@
 import { minutos } from '../../core/fechas';
 
-/** Rango visible del calendario. */
+/** Rango visible del calendario si el centro no configuró otro. */
 export const HORA_INICIO = 7;
 export const HORA_FIN = 22;
 export const PX_POR_HORA = 60;
+
+/** Horas visibles de la grilla (enteras; fin exclusivo, 0 a 24). */
+export interface RangoVisible {
+  inicio: number;
+  fin: number;
+}
+export const RANGO_POR_DEFECTO: RangoVisible = { inicio: HORA_INICIO, fin: HORA_FIN };
 
 export interface ConHorario {
   hora: string;
@@ -24,9 +31,12 @@ export interface Bloque<T> {
  * superponen (ej. dos profesionales a la misma hora en la vista semanal),
  * los reparte lado a lado.
  */
-export function ubicarBloques<T extends ConHorario>(items: T[]): Bloque<T>[] {
-  const inicioVisible = HORA_INICIO * 60;
-  const finVisible = HORA_FIN * 60;
+export function ubicarBloques<T extends ConHorario>(
+  items: T[],
+  rango: RangoVisible = RANGO_POR_DEFECTO,
+): Bloque<T>[] {
+  const inicioVisible = rango.inicio * 60;
+  const finVisible = rango.fin * 60;
   const ordenados = [...items].sort((a, b) => minutos(a.hora) - minutos(b.hora));
 
   const bloques: Bloque<T>[] = [];
@@ -71,9 +81,9 @@ export function ubicarBloques<T extends ConHorario>(items: T[]): Bloque<T>[] {
 }
 
 /** Hora "HH:MM" (redondeada a 15 minutos) según la posición vertical en la columna. */
-export function horaEnPosicion(y: number): string {
-  const total = HORA_INICIO * 60 + Math.floor(((y / PX_POR_HORA) * 60) / 15) * 15;
-  const acotado = Math.min(Math.max(total, HORA_INICIO * 60), HORA_FIN * 60 - 15);
+export function horaEnPosicion(y: number, rango: RangoVisible = RANGO_POR_DEFECTO): string {
+  const total = rango.inicio * 60 + Math.floor(((y / PX_POR_HORA) * 60) / 15) * 15;
+  const acotado = Math.min(Math.max(total, rango.inicio * 60), rango.fin * 60 - 15);
   const h = String(Math.floor(acotado / 60)).padStart(2, '0');
   const m = String(acotado % 60).padStart(2, '0');
   return `${h}:${m}`;
@@ -84,6 +94,10 @@ export function horaEnPosicion(y: number): string {
  * puntero menos la distancia desde el borde de arriba del turno donde se lo
  * agarró (así el turno queda donde se ve), redondeada a 15 minutos.
  */
-export function horaAlSoltar(yEnColumna: number, yDesdeArribaDelTurno: number): string {
-  return horaEnPosicion(Math.max(0, yEnColumna - yDesdeArribaDelTurno));
+export function horaAlSoltar(
+  yEnColumna: number,
+  yDesdeArribaDelTurno: number,
+  rango: RangoVisible = RANGO_POR_DEFECTO,
+): string {
+  return horaEnPosicion(Math.max(0, yEnColumna - yDesdeArribaDelTurno), rango);
 }

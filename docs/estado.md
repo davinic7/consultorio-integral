@@ -63,6 +63,11 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **El CUD es un dato del paciente** ([decisiones.md](decisiones.md) §21): ya no es un tipo de obra social. La ficha guarda qué discapacidad acredita, cifrada; la ven administración y los profesionales del paciente, no recepción. Migración `cud_dato_del_paciente` (las obras sociales CUD pasan a obra social, sin borrar nada). Datos demo: Incluir Salud en lugar de CUD.
 - **Avisos de agenda al profesional** (§22): si otra persona le cambia la agenda, se entera él, con qué cambió.
 
+## 26 de noviembre de 2026
+
+- **Horario visible de la agenda por centro**: administración lo cambia desde la agenda (botón «Horario 07–22»), entre 00:00 y 24:00 y de al menos 2 horas. Lo ve todo el centro; los turnos fuera de horario siguen existiendo pero no se dibujan. Viene en la sesión (`centro.agenda`) y se cambia con `PATCH /centro/agenda` (solo admin). Migración `horario_agenda`: los centros quedan en 07 a 22, como antes.
+- **Arrastrar turnos con el dedo**: en pantallas táctiles se mantiene apretado el turno medio segundo (vibra, si el teléfono puede) y se lo suelta en otro día u hora; muestra «Soltar a las HH:MM» mientras se mueve. Si el dedo se mueve antes, es un desplazamiento normal. Con mouse sigue igual. No desplaza la agenda sola al llegar al borde.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
@@ -74,7 +79,6 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Alta de centros por cuenta propia (registro público con plan y cobro del servicio): hoy solo el superadmin crea centros.
 - Obras sociales: leer órdenes y tokens desde fotos (la referencia usaba OCR en el navegador) y planilla de la orden en PDF.
 - Lint del backend: Windows (Control de aplicaciones) bloquea `tsgolint.exe`, el ejecutable de las reglas con tipos. Se corre `oxlint` sin `--type-aware` hasta resolverlo.
-- Agenda: horario visible configurable por centro (hoy 07:00 a 22:00). Arrastrar turnos anda con mouse; en pantallas táctiles se siguen moviendo desde el panel.
 - Avisos: hoy se consultan cada minuto; más adelante, notificaciones push en la app móvil.
 - Cobros: un faltazo sin aviso de un particular no genera cobro (en la referencia PHP sí se cobraba); decidir si se agrega como regla por centro.
 

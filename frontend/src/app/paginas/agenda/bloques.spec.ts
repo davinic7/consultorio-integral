@@ -37,3 +37,21 @@ describe('horaEnPosicion', () => {
     expect(horaEnPosicion(-50)).toBe('07:00');
   });
 });
+
+describe('horario visible del centro', () => {
+  const rango = { inicio: 8, fin: 20 };
+
+  it('ubica los turnos desde la hora de inicio del centro y corta lo que queda afuera', () => {
+    const [b] = ubicarBloques([{ hora: '09:00', horaFin: '10:00' }], rango);
+    expect(b.top).toBe(PX_POR_HORA);
+    const [cortado] = ubicarBloques([{ hora: '19:30', horaFin: '21:00' }], rango);
+    expect(cortado.alto).toBe(PX_POR_HORA / 2);
+    expect(ubicarBloques([{ hora: '07:00', horaFin: '07:45' }], rango)).toEqual([]);
+  });
+
+  it('las horas al tocar o soltar quedan dentro del horario', () => {
+    expect(horaEnPosicion(0, rango)).toBe('08:00');
+    expect(horaEnPosicion(PX_POR_HORA * 50, rango)).toBe('19:45');
+    expect(horaEnPosicion(PX_POR_HORA * 50, { inicio: 0, fin: 24 })).toBe('23:45');
+  });
+});
