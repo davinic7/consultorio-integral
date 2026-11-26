@@ -1,11 +1,14 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { mensajeDeError, OrdenesApi } from '../../core/api/api';
 import type { Orden, Paciente, Prestacion } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
 import { CLASE_COBRO, NOMBRE_AVISO, NOMBRE_COBRO, plata } from '../../core/cobros';
 import { DetalleCobro } from '../cobros/detalle-cobro';
+import { hoyEn } from '../../core/fechas';
+import { leerOrden } from '../../core/ocr/orden';
 
 const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') : '—');
 
@@ -15,7 +18,7 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
  */
 @Component({
   selector: 'app-pagos-paciente',
-  imports: [ReactiveFormsModule, DetalleCobro],
+  imports: [ReactiveFormsModule, RouterLink, DetalleCobro],
   styles: `
     :host {
       display: flex;
@@ -58,6 +61,21 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
     .ordenes .enlace {
       margin-left: auto;
     }
+    .foto {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .foto .ocupado {
+      opacity: 0.6;
+    }
+    /* Completado por el lector: revisar antes de guardar. */
+    .leido input {
+      border-color: var(--oc-aviso-borde);
+      box-shadow: 0 0 0 1px var(--oc-aviso-borde);
+    }
     form {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -93,6 +111,11 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
                         : 'Completa'
                 }}
               </span>
+              <a
+                class="enlace"
+                [routerLink]="['/pacientes', pacienteId(), 'ordenes', o.id, 'planilla']"
+                >Planilla</a
+              >
               @if (gestiona() && !o.usadas) {
                 <button type="button" class="enlace" (click)="borrarOrden(o)">Borrar</button>
               }
@@ -102,22 +125,47 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
           }
         </ul>
         @if (gestiona() && financiador(); as f) {
+          <div class="foto">
+            <label class="oc-btn" [class.ocupado]="leyendo()">
+              {{ leyendo() ? 'Leyendo…' : 'Leer desde una foto' }}
+              <input
+                type="file"
+                accept="image/*"
+                class="visualmente-oculto"
+                (change)="leerFoto($event)"
+                [disabled]="leyendo()"
+              />
+            </label>
+            @if (estadoFoto(); as e) {
+              <span class="oc-suave" role="status">{{ e }}</span>
+            }
+          </div>
           <form [formGroup]="form" (ngSubmit)="crearOrden(f.id)" novalidate>
-            <label class="oc-campo">
+            <label class="oc-campo" [class.leido]="leidos().has('numero')">
               N.º de orden
-              <input formControlName="numero" autocomplete="off" />
+              <input formControlName="numero" autocomplete="off" (input)="revisado('numero')" />
             </label>
-            <label class="oc-campo">
+            <label class="oc-campo" [class.leido]="leidos().has('fechaEmision')">
               Emitida el
-              <input type="date" formControlName="fechaEmision" />
+              <input
+                type="date"
+                formControlName="fechaEmision"
+                (input)="revisado('fechaEmision')"
+              />
             </label>
-            <label class="oc-campo">
+            <label class="oc-campo" [class.leido]="leidos().has('sesiones')">
               Sesiones
-              <input type="number" min="1" max="100" formControlName="sesiones" />
+              <input
+                type="number"
+                min="1"
+                max="100"
+                formControlName="sesiones"
+                (input)="revisado('sesiones')"
+              />
             </label>
-            <label class="oc-campo">
+            <label class="oc-campo" [class.leido]="leidos().has('vence')">
               Vence (opcional)
-              <input type="date" formControlName="vence" />
+              <input type="date" formControlName="vence" (input)="revisado('vence')" />
             </label>
             <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
               Agregar orden
@@ -189,6 +237,9 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
 })
 export class PagosPaciente {
   readonly pacienteId = input.required<string>();
+  /** Para avisar si la foto parece la orden de otra persona. */
+  readonly dni = input<string | null>(null);
+  readonly nroAfiliado = input<string | null>(null);
   readonly financiador = input<Paciente['financiador']>(null);
   readonly prestaciones = input<Prestacion[]>([]);
   readonly ordenes = input<Orden[]>([]);
@@ -205,6 +256,10 @@ export class PagosPaciente {
     () => !!this.financiador()?.requiereOrden || this.ordenes().length > 0,
   );
   protected readonly detalle = signal<Prestacion | null>(null);
+  protected readonly leyendo = signal(false);
+  protected readonly estadoFoto = signal<string | null>(null);
+  /** Campos que completó el lector y nadie tocó todavía. */
+  protected readonly leidos = signal(new Set<string>());
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -242,12 +297,85 @@ export class PagosPaciente {
         ...(v.vence ? { vence: v.vence } : {}),
       });
       this.form.reset({ numero: '', fechaEmision: '', sesiones: 4, vence: '' });
+      this.leidos.set(new Set());
+      this.estadoFoto.set(null);
       this.cambio.emit();
     } catch (e) {
       this.error.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }
+  }
+
+  /**
+   * Lee la foto de la orden en el propio navegador (la foto no se sube) y completa
+   * los campos que encuentra, marcados para revisar.
+   */
+  protected async leerFoto(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const foto = entrada.files?.[0];
+    entrada.value = '';
+    if (!foto || !foto.type.startsWith('image/')) return;
+    this.leyendo.set(true);
+    this.estadoFoto.set('Preparando el lector…');
+    let lector: Awaited<ReturnType<typeof import('../../core/ocr/lector').abrirLector>> | null =
+      null;
+    try {
+      const { abrirLector } = await import('../../core/ocr/lector');
+      lector = await abrirLector('spa');
+      const texto = await lector.leerOrden(foto, (m) => this.estadoFoto.set(m));
+      const r = leerOrden(
+        texto,
+        { dni: this.dni(), nroAfiliado: this.nroAfiliado() },
+        hoyEn(this.auth.sesion()?.centro?.zonaHoraria),
+      );
+      const leidos = new Set<string>();
+      const poner = (campo: 'numero' | 'fechaEmision' | 'sesiones' | 'vence', valor: unknown) => {
+        if (valor === '' || valor == null) return;
+        this.form.controls[campo].setValue(valor as never);
+        leidos.add(campo);
+      };
+      poner('numero', r.numero);
+      poner('fechaEmision', r.fechaEmision);
+      poner('sesiones', r.sesiones);
+      poner('vence', r.vence);
+      this.leidos.set(leidos);
+      const faltan = (
+        [
+          ['numero', 'el número'],
+          ['fechaEmision', 'la fecha'],
+          ['sesiones', 'las sesiones'],
+        ] as const
+      )
+        .filter(([c]) => !leidos.has(c))
+        .map(([, n]) => n);
+      this.estadoFoto.set(
+        !r.esOrden && !leidos.size
+          ? 'No parece una orden. Completá los datos a mano.'
+          : [
+              faltan.length ? `Completá a mano ${faltan.join(', ')}.` : '',
+              r.venceEstimado ? 'El vencimiento se calculó: un mes desde la emisión.' : '',
+              r.esDelPaciente === false ? '⚠ El DNI de la foto no parece el de este paciente.' : '',
+              'Revisá lo marcado antes de guardar.',
+            ]
+              .filter(Boolean)
+              .join(' '),
+      );
+    } catch {
+      this.estadoFoto.set('No se pudo leer la foto. Completá los datos a mano.');
+    } finally {
+      this.leyendo.set(false);
+      await lector?.cerrar().catch(() => undefined);
+    }
+  }
+
+  protected revisado(campo: string): void {
+    if (!this.leidos().has(campo)) return;
+    this.leidos.update((s) => {
+      const otro = new Set(s);
+      otro.delete(campo);
+      return otro;
+    });
   }
 
   protected async borrarOrden(o: Orden): Promise<void> {

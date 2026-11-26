@@ -243,3 +243,12 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 
 - Antes solo se avisaba a administración y recepción cuando un profesional cambiaba su propia agenda. Desde el 19/11/2026, si **otra persona** le crea, mueve, cancela o pasa un turno a un profesional, el aviso le llega a él, con el nombre de quien hizo el cambio y qué cambió (de qué horario, duración o sala a cuál).
 - Si el turno pasa a otro profesional, se enteran los dos. Si solo cambian las observaciones, no se avisa. Nadie recibe aviso por un cambio que hizo él mismo (por ejemplo, un admin que también atiende), y un profesional sin cuenta no recibe nada.
+
+## 23. Órdenes y tokens desde fotos: lectura en el navegador
+
+- Desde el 26/11/2026 la orden de la obra social (Pagos de la ficha → «Leer desde una foto») y los tokens (Presentación → Cargar tokens → «Leer desde capturas») se pueden cargar desde una foto, como en la referencia PHP.
+- **La foto no se sube:** el texto se lee en el propio navegador con Tesseract.js 7 (motor WebAssembly, modelos `spa` y `eng` «best_int» de `@tesseract.js-data`). El motor y los modelos se sirven desde **nuestro servidor** en `/ocr/v7/` (los copia el build de Angular desde `node_modules`, ver `angular.json`); la referencia los bajaba de un CDN, que AGENTS.md no permite. Se configuran todas las rutas (`workerPath`, `corePath`, `langPath`) porque, si falta una, la librería va al CDN. Sin copia en IndexedDB (`cacheMethod: 'none'`): el navegador ya guarda los archivos.
+- Se baja solo al usar la función: unos 4 MB de motor y 2 a 3 MB por idioma, una vez. La carga inicial de la app no cambia.
+- Lo leído completa el formulario marcado en ámbar para revisar; nada se guarda sin que una persona lo confirme. Las reglas (`core/ocr/orden.ts` y `token.ts`) son las de la referencia, pensadas para OSEP; con otras obras sociales leen lo que reconocen y el resto se completa a mano. Si el DNI de la foto no es el del paciente, avisa.
+- **Planilla de la orden** (`/pacientes/:id/ordenes/:ordenId/planilla`): una fila por sesión que cubre la orden, con la fecha declarada y el código de prestación, y las que faltan en blanco, para firmar. Se imprime o se guarda en PDF desde el navegador, como la planilla mensual y el comprobante de liquidación.
+- Al actualizar tesseract.js, cambiar `v7` en `angular.json` y en `core/ocr/lector.ts`: los archivos se sirven con caché de un año.

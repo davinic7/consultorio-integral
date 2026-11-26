@@ -11,6 +11,7 @@ import type {
 import { AuthService } from '../../core/auth/auth.service';
 import { nombreMes, sumarMes } from '../../core/cobros';
 import { ahoraEn } from '../../core/fechas';
+import { leerToken, lineaDeToken } from '../../core/ocr/token';
 
 const ESTADO_TOKEN: Record<ResultadoToken['estado'], string> = {
   ok: 'Listo',
@@ -174,6 +175,57 @@ export class Presentacion implements OnInit {
       return;
     }
     return this.hacer(() => this.cobros.facturar(ids, true));
+  }
+
+  protected readonly leyendo = signal<string | null>(null);
+
+  /**
+   * Lee el token, el afiliado y el DNI de capturas de la credencial virtual, en el
+   * propio navegador (las capturas no se suben), y los suma al texto para revisar.
+   * Las más viejas primero: el primer token va a la primera sesión del mes.
+   */
+  protected async leerCapturas(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const capturas = [...(entrada.files ?? [])]
+      .filter((f) => f.type.startsWith('image/'))
+      .sort((a, b) => a.lastModified - b.lastModified);
+    entrada.value = '';
+    if (!capturas.length) return;
+    this.error.set(null);
+    this.leyendo.set('Preparando el lector…');
+    let lector: Awaited<ReturnType<typeof import('../../core/ocr/lector').abrirLector>> | null =
+      null;
+    const lineas: string[] = [];
+    let sinToken = 0;
+    try {
+      const { abrirLector } = await import('../../core/ocr/lector');
+      lector = await abrirLector('eng');
+      for (const [i, captura] of capturas.entries()) {
+        this.leyendo.set(`Leyendo captura ${i + 1} de ${capturas.length}…`);
+        const { texto, palabras } = await lector.leerCaptura(captura);
+        const linea = lineaDeToken(leerToken(texto, palabras));
+        if (linea) lineas.push(linea);
+        else sinToken++;
+      }
+    } catch {
+      this.error.set('No se pudieron leer las capturas. Podés pegar los tokens a mano.');
+    } finally {
+      this.leyendo.set(null);
+      await lector?.cerrar().catch(() => undefined);
+    }
+    if (lineas.length) {
+      const previo = this.textoTokens.trim();
+      this.textoTokens = (previo ? previo + '\n' : '') + lineas.join('\n');
+      this.resultadoTokens.set(null);
+      await this.probarTokens(false);
+    }
+    if (sinToken) {
+      this.mensaje.set(
+        sinToken === 1
+          ? 'En 1 captura no se encontró el token: cargalo a mano.'
+          : `En ${sinToken} capturas no se encontró el token: cargalos a mano.`,
+      );
+    }
   }
 
   protected async probarTokens(guardar: boolean): Promise<void> {

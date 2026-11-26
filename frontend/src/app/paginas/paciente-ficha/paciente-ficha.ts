@@ -68,7 +68,10 @@ const vacioANull = (s: string) => (s.trim() === '' ? null : s.trim());
 export class PacienteFicha implements OnInit {
   /** Id de la ruta (/pacientes/:id); sin id es un alta. */
   readonly id = input<string>();
-  /** ?pestana=expediente abre directo el Expediente (por ejemplo, desde la píldora del dictado). */
+  /**
+   * ?pestana=expediente abre directo el Expediente (por ejemplo, desde la píldora del
+   * dictado); ?pestana=pagos, los pagos y órdenes (al volver de la planilla de una orden).
+   */
   readonly pestanaPedida = input<string | undefined>(undefined, { alias: 'pestana' });
 
   private readonly api = inject(PacientesApi);
@@ -272,6 +275,8 @@ export class PacienteFicha implements OnInit {
         void this.cargarCobros();
         if (this.pestanaPedida() === 'expediente' && this.escribeNotas()) {
           this.pestana.set('expediente');
+        } else if (this.pestanaPedida() === 'pagos' && this.conCobros()) {
+          this.pestana.set('pagos');
         }
       }
     } catch (e) {

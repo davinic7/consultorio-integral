@@ -67,6 +67,8 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 
 - **Horario visible de la agenda por centro**: administración lo cambia desde la agenda (botón «Horario 07–22»), entre 00:00 y 24:00 y de al menos 2 horas. Lo ve todo el centro; los turnos fuera de horario siguen existiendo pero no se dibujan. Viene en la sesión (`centro.agenda`) y se cambia con `PATCH /centro/agenda` (solo admin). Migración `horario_agenda`: los centros quedan en 07 a 22, como antes.
 - **Arrastrar turnos con el dedo**: en pantallas táctiles se mantiene apretado el turno medio segundo (vibra, si el teléfono puede) y se lo suelta en otro día u hora; muestra «Soltar a las HH:MM» mientras se mueve. Si el dedo se mueve antes, es un desplazamiento normal. Con mouse sigue igual. No desplaza la agenda sola al llegar al borde.
+- **Órdenes y tokens desde fotos** ([decisiones.md](decisiones.md) §23): en Pagos de la ficha, «Leer desde una foto» completa número, emisión, sesiones y vencimiento de la orden; en Presentación → Cargar tokens, «Leer desde capturas» saca el token y el afiliado o DNI de cada captura de la credencial. La lectura es en el navegador y la foto no se sube.
+- **Planilla de la orden**: desde cada orden, «Planilla» abre la hoja para firmar (sesiones con fecha declarada y código), para imprimir o guardar en PDF.
 
 ## Pendientes chicos anotados
 
@@ -77,7 +79,6 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Dictado y planes:** hoy solo Individual Full trae el módulo `dictado` (Centro Full no). Definir si los planes de centro lo incluyen.
 - Precios de los planes: hoy en 0, falta la política comercial.
 - Alta de centros por cuenta propia (registro público con plan y cobro del servicio): hoy solo el superadmin crea centros.
-- Obras sociales: leer órdenes y tokens desde fotos (la referencia usaba OCR en el navegador) y planilla de la orden en PDF.
 - Lint del backend: Windows (Control de aplicaciones) bloquea `tsgolint.exe`, el ejecutable de las reglas con tipos. Se corre `oxlint` sin `--type-aware` hasta resolverlo.
 - Avisos: hoy se consultan cada minuto; más adelante, notificaciones push en la app móvil.
 - Cobros: un faltazo sin aviso de un particular no genera cobro (en la referencia PHP sí se cobraba); decidir si se agrega como regla por centro.

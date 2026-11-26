@@ -200,6 +200,8 @@
       @case ('pagos') {
         <app-pagos-paciente
           [pacienteId]="p.id"
+          [dni]="p.dni"
+          [nroAfiliado]="p.nroAfiliado"
           [financiador]="p.financiador"
           [prestaciones]="prestaciones()"
           [ordenes]="ordenes()"

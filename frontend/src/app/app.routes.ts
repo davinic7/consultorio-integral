@@ -82,7 +82,8 @@ export const routes: Routes = [
         path: 'presentacion',
         canActivate: [rolGuard('admin', 'recepcion'), moduloGuard('obras_sociales')],
         title: 'Presentación a obras sociales · Centro Integral',
-        loadComponent: () => import('./paginas/presentacion/presentacion').then((m) => m.Presentacion),
+        loadComponent: () =>
+          import('./paginas/presentacion/presentacion').then((m) => m.Presentacion),
       },
       {
         path: 'plataforma',
@@ -114,6 +115,13 @@ export const routes: Routes = [
         canActivate: [conCentro],
         title: 'Planilla de asistencia · Centro Integral',
         loadComponent: () => import('./paginas/planilla/planilla').then((m) => m.Planilla),
+      },
+      {
+        path: 'pacientes/:id/ordenes/:ordenId/planilla',
+        canActivate: [conCentro],
+        title: 'Planilla de la orden · Centro Integral',
+        loadComponent: () =>
+          import('./paginas/planilla-orden/planilla-orden').then((m) => m.PlanillaOrden),
       },
       {
         path: 'pacientes/:id',

@@ -103,11 +103,23 @@
         <h2 id="tok-t">Cargar tokens</h2>
         <p class="oc-suave nota">
           Pegá un token por línea, con el n.º de afiliado o el DNI del paciente al lado (por ejemplo
-          <span class="oc-mono">AB12CD 30111222</span>). Cada token va a la primera sesión del mes
-          de ese paciente que no tiene.
+          <span class="oc-mono">AB12CD 30111222</span>), o elegí las capturas de la credencial
+          virtual: se leen en este dispositivo, sin subirlas. Cada token va a la primera sesión del
+          mes de ese paciente que no tiene.
         </p>
         <textarea [(ngModel)]="textoTokens" aria-label="Tokens"></textarea>
         <div class="controles">
+          <label class="oc-btn">
+            {{ leyendo() ?? 'Leer desde capturas' }}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              class="visualmente-oculto"
+              (change)="leerCapturas($event)"
+              [disabled]="!!leyendo() || ocupado()"
+            />
+          </label>
           <button
             type="button"
             class="oc-btn"
