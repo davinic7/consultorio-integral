@@ -4,21 +4,23 @@ import { AcuerdosApi, mensajeDeError } from '../../core/api/api';
 import type { AcuerdoAlquiler, DatosAcuerdo, Profesional } from '../../core/api/modelos';
 import { nombreMes, plata } from '../../core/cobros';
 import { hoyEn } from '../../core/fechas';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 import { AuthService } from '../../core/auth/auth.service';
 
 /** Campos numéricos del formulario (texto vacío = no se usa ese componente). */
 interface FormAcuerdo {
   desde: string;
-  montoFijo: string;
+  montoFijo: number | null;
   porcentaje: string;
-  montoPorSesion: string;
-  montoPorHora: string;
+  montoPorSesion: number | null;
+  montoPorHora: number | null;
   sesionesEquivalentes: string;
   cobraElCentro: boolean;
   nota: string;
 }
 
-const numero = (v: string): number | null => {
+const numero = (v: string | number | null): number | null => {
   const t = String(v ?? '').trim();
   return t === '' ? null : Number(t);
 };
@@ -45,7 +47,7 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
  */
 @Component({
   selector: 'app-acuerdo-profesional',
-  imports: [FormsModule],
+  imports: [FormsModule, CampoFormato, ResultadoAccion],
   styles: `
     .grilla {
       display: grid;
@@ -134,9 +136,7 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
             <label class="oc-campo">
               <span>Cuota fija mensual ($)</span>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                appFormato="monto"
                 name="fijo"
                 [(ngModel)]="form.montoFijo"
                 placeholder="No usa"
@@ -157,9 +157,7 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
             <label class="oc-campo">
               <span>Por sesión atendida ($)</span>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                appFormato="monto"
                 name="ses"
                 [(ngModel)]="form.montoPorSesion"
                 placeholder="No usa"
@@ -168,9 +166,7 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
             <label class="oc-campo">
               <span>Por hora de sala ($)</span>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                appFormato="monto"
                 name="hora"
                 [(ngModel)]="form.montoPorHora"
                 placeholder="No usa"
@@ -201,9 +197,6 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
             Si no, el profesional cobra y factura por su cuenta, y la liquidación muestra solo lo
             que le debe al centro.
           </p>
-          @if (error(); as mensaje) {
-            <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
-          }
           <div class="acciones">
             <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
               Guardar acuerdo
@@ -216,6 +209,7 @@ export function resumenAcuerdo(a: AcuerdoAlquiler): string {
             <button type="button" class="oc-btn oc-btn--chico" (click)="cerrado.emit()">
               Cerrar
             </button>
+            <app-resultado [ok]="guardado()" [error]="error()" />
           </div>
         </form>
       }
@@ -233,6 +227,7 @@ export class AcuerdoProfesional implements OnInit {
   protected readonly cargando = signal(true);
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly guardado = signal<string | null>(null);
   protected readonly editandoMes = signal<string | null>(null);
   protected readonly nombreMes = nombreMes;
   protected readonly resumen = resumenAcuerdo;
@@ -260,10 +255,10 @@ export class AcuerdoProfesional implements OnInit {
     this.editandoMes.set(a.vigenteDesde);
     this.form = {
       desde: a.vigenteDesde,
-      montoFijo: texto(a.montoFijo),
+      montoFijo: a.montoFijo,
       porcentaje: texto(a.porcentaje),
-      montoPorSesion: texto(a.montoPorSesion),
-      montoPorHora: texto(a.montoPorHora),
+      montoPorSesion: a.montoPorSesion,
+      montoPorHora: a.montoPorHora,
       sesionesEquivalentes: texto(a.sesionesEquivalentes),
       cobraElCentro: a.cobraElCentro,
       nota: a.nota ?? '',
@@ -292,6 +287,7 @@ export class AcuerdoProfesional implements OnInit {
       if (anterior && anterior !== this.form.desde)
         await this.api.borrar(this.profesional().id, anterior);
       this.nuevo();
+      this.guardado.set('Acuerdo guardado.');
     });
   }
 
@@ -303,6 +299,7 @@ export class AcuerdoProfesional implements OnInit {
   private async hacer(accion: () => Promise<unknown>): Promise<void> {
     this.ocupado.set(true);
     this.error.set(null);
+    this.guardado.set(null);
     try {
       await accion();
       await this.cargar();
@@ -327,10 +324,10 @@ export class AcuerdoProfesional implements OnInit {
   private vacio(): FormAcuerdo {
     return {
       desde: this.mesActual(),
-      montoFijo: '',
+      montoFijo: null,
       porcentaje: '',
-      montoPorSesion: '',
-      montoPorHora: '',
+      montoPorSesion: null,
+      montoPorHora: null,
       sesionesEquivalentes: '',
       cobraElCentro: true,
       nota: '',

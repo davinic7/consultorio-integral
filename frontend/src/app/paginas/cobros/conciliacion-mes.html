@@ -38,11 +38,13 @@
     sea) y cuántas se cobraron.
   </p>
 
-  @if (error(); as e) {
-    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-  }
-  @if (mensaje(); as m) {
-    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  @if (!enLote()) {
+    @if (error(); as e) {
+      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+    }
+    @if (mensaje(); as m) {
+      <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+    }
   }
 
   @if (datos(); as d) {
@@ -185,6 +187,9 @@
                 Marcar facturadas ({{ seleccion().size }})
               </button>
             </div>
+          }
+          @if (enLote()) {
+            <app-resultado [ok]="mensaje()" [error]="error()" />
           }
         </div>
         <div class="oc-tabla-caja">

@@ -21,6 +21,7 @@ import type {
 import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
 import { nombreMes, plata } from '../../core/cobros';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 import { ahoraEn } from '../../core/fechas';
 
 /**
@@ -31,7 +32,7 @@ import { ahoraEn } from '../../core/fechas';
  */
 @Component({
   selector: 'app-conciliacion-mes',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ResultadoAccion],
   templateUrl: './conciliacion-mes.html',
   styleUrl: './conciliacion-mes.scss',
 })
@@ -62,6 +63,8 @@ export class ConciliacionMesComponente {
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly mensaje = signal<string | null>(null);
+  /** El resultado de «Marcar facturadas» se muestra junto a la tabla de sin facturar. */
+  protected readonly enLote = signal(false);
 
   /** Sesiones sin facturar elegidas para marcar. */
   protected readonly seleccion = signal<Set<string>>(new Set());
@@ -114,7 +117,9 @@ export class ConciliacionMesComponente {
   }
 
   protected async marcarFacturadas(): Promise<void> {
+    this.enLote.set(true);
     if (!this.periodo) {
+      this.mensaje.set(null);
       this.error.set('Elegí el período de facturación.');
       return;
     }
@@ -162,6 +167,7 @@ export class ConciliacionMesComponente {
       this.datos.set(d);
       this.seleccion.set(new Set());
     } catch (e) {
+      this.enLote.set(false);
       this.error.set(mensajeDeError(e, 'No se pudo cargar la conciliación del mes.'));
     } finally {
       this.cargando.set(false);

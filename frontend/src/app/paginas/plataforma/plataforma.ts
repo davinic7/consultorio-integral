@@ -10,6 +10,8 @@ import type { CentroPlataforma, Plan } from '../../core/api/modelos';
 import type { Modulo } from '../../core/auth/auth.models';
 import { MODULOS, NOMBRE_MODULO } from '../../core/auth/modulos';
 import { plata } from '../../core/cobros';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 /** Copia editable de un plan (módulos como conjunto). */
 interface PlanEditable {
@@ -46,7 +48,7 @@ function textoLimite(n: number | null): string {
  */
 @Component({
   selector: 'app-plataforma',
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [ReactiveFormsModule, FormsModule, CampoFormato, ResultadoAccion],
   styles: `
     .grilla {
       display: grid;
@@ -89,11 +91,13 @@ function textoLimite(n: number | null): string {
         <h1>Centros y planes</h1>
       </div>
 
-      @if (error(); as e) {
-        <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-      }
-      @if (mensaje(); as m) {
-        <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+      @if (origen() === null) {
+        @if (error(); as e) {
+          <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+        }
+        @if (mensaje(); as m) {
+          <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+        }
       }
 
       <section class="seccion" aria-labelledby="cen-t">
@@ -208,10 +212,14 @@ function textoLimite(n: number | null): string {
               </label>
             </div>
           }
-          <div>
+          <div class="acciones">
             <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
               Crear centro
             </button>
+            <app-resultado
+              [ok]="origen() === 'centro' && mensaje()"
+              [error]="origen() === 'centro' ? error() : null"
+            />
           </div>
         </form>
       </section>
@@ -242,9 +250,7 @@ function textoLimite(n: number | null): string {
                 <label class="oc-campo">
                   Precio mensual ($)
                   <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                    appFormato="monto"
                     [(ngModel)]="e.precioMensual"
                     [name]="'p' + e.plan.id"
                   />
@@ -288,6 +294,10 @@ function textoLimite(n: number | null): string {
                 <button type="button" class="enlace" (click)="alternarPlan(e.plan)">
                   {{ e.plan.activo ? 'Desactivar' : 'Activar' }}
                 </button>
+                <app-resultado
+                  [ok]="origen() === 'plan:' + e.plan.id && mensaje()"
+                  [error]="origen() === 'plan:' + e.plan.id ? error() : null"
+                />
               </div>
             </article>
           }
@@ -306,16 +316,20 @@ function textoLimite(n: number | null): string {
             </label>
             <label class="oc-campo">
               Precio mensual ($)
-              <input type="number" min="0" step="0.01" formControlName="precioMensual" />
+              <input appFormato="monto" formControlName="precioMensual" />
             </label>
           </div>
           <p class="oc-suave">
             Se crea con Agenda, Asistencia y Pacientes; después se ajustan los módulos.
           </p>
-          <div>
+          <div class="acciones">
             <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
               Crear plan
             </button>
+            <app-resultado
+              [ok]="origen() === 'nuevo-plan' && mensaje()"
+              [error]="origen() === 'nuevo-plan' ? error() : null"
+            />
           </div>
         </form>
       </section>
@@ -332,6 +346,7 @@ export class Plataforma implements OnInit {
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly mensaje = signal<string | null>(null);
+  protected readonly origen = signal<string | null>(null);
   protected readonly modulos = MODULOS;
   protected readonly nombreModulo = NOMBRE_MODULO;
   protected readonly plata = plata;
@@ -379,6 +394,7 @@ export class Plataforma implements OnInit {
           maxUsuarios: limite(e.maxUsuarios),
         }),
       `Plan ${e.nombre} guardado. Los centros lo ven al renovar su sesión.`,
+      'plan:' + e.plan.id,
     );
   }
 
@@ -400,11 +416,13 @@ export class Plataforma implements OnInit {
   protected async crearCentro(): Promise<void> {
     if (this.formCentro.invalid) {
       this.formCentro.markAllAsTouched();
+      this.origen.set('centro');
       this.error.set('Revisá los datos del centro (el identificador va en minúsculas y guiones).');
       return;
     }
     const v = this.formCentro.getRawValue();
     if (v.atiende && (!v.profNombre.trim() || !v.apellido.trim() || !v.disciplina.trim())) {
+      this.origen.set('centro');
       this.error.set('Si el administrador atiende, completá su nombre, apellido y disciplina.');
       return;
     }
@@ -431,6 +449,7 @@ export class Plataforma implements OnInit {
             : {}),
         }),
       `Centro ${v.nombre} creado.`,
+      'centro',
     );
     if (!this.error()) this.formCentro.reset({ plan: v.plan });
   }
@@ -438,6 +457,7 @@ export class Plataforma implements OnInit {
   protected async crearPlan(): Promise<void> {
     if (this.formPlan.invalid) {
       this.formPlan.markAllAsTouched();
+      this.origen.set('nuevo-plan');
       this.error.set('El código va en minúsculas, números y guiones.');
       return;
     }
@@ -451,11 +471,18 @@ export class Plataforma implements OnInit {
           modulos: ['agenda', 'asistencia', 'pacientes'],
         }),
       `Plan ${v.nombre} creado.`,
+      'nuevo-plan',
     );
     if (!this.error()) this.formPlan.reset();
   }
 
-  private async hacer(op: () => Promise<unknown>, ok?: string): Promise<void> {
+  /** `origen`: el formulario junto a cuyo botón se muestra el resultado (null: arriba). */
+  private async hacer(
+    op: () => Promise<unknown>,
+    ok?: string,
+    origen: string | null = null,
+  ): Promise<void> {
+    this.origen.set(origen);
     this.ocupado.set(true);
     this.error.set(null);
     this.mensaje.set(null);

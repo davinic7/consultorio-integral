@@ -15,6 +15,8 @@ import { tieneModulo } from '../../core/auth/modulos';
 import { nombreMes, plata, sumarMes } from '../../core/cobros';
 import { enlaceWhatsApp } from '../../core/contacto';
 import { ahoraEn } from '../../core/fechas';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 type Pestana = 'pendientes' | 'emitidas' | 'datos';
 
@@ -32,9 +34,12 @@ const NOMBRE_MODO: Record<ModoArca, string> = {
  * Emisor: el centro, o cada profesional con su CUIT si el centro lo eligió. En ese
  * caso admin y recepción eligen el profesional, y el profesional ve lo suyo.
  */
+/** Botón junto al que se muestra el resultado; null: arriba de la página. */
+type OrigenMensaje = 'datos' | 'pedido' | 'certificado' | 'probar' | null;
+
 @Component({
   selector: 'app-facturacion',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CampoFormato, ResultadoAccion],
   templateUrl: './facturacion.html',
   styles: `
     .cabecera,
@@ -130,6 +135,8 @@ export class Facturacion {
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly mensaje = signal<string | null>(null);
+  /** Qué botón disparó el último error o mensaje: se muestra a su lado (null: arriba). */
+  protected readonly origen = signal<OrigenMensaje>(null);
   protected readonly csr = signal<string | null>(null);
   protected datos: Partial<ConfigFiscal> = {};
   protected certificado = '';
@@ -192,7 +199,7 @@ export class Facturacion {
       this.centro.update((c) => (c ? { ...c } : c));
       return;
     }
-    return this.hacer(async () => {
+    return this.hacer(null, async () => {
       this.centro.set(await this.api.guardarConfig({ facturaCadaProfesional: valor }));
       this.emisorId.set(null);
       await this.cargarConfig();
@@ -229,7 +236,7 @@ export class Facturacion {
       )
     )
       return;
-    await this.hacer(async () => {
+    await this.hacer(null, async () => {
       const r = await this.api.emitir(this.mes(), ids, this.prof(), this.incluirFaltazos());
       const errores = r.resultados.filter((x) => !x.ok);
       this.mensaje.set(
@@ -254,6 +261,7 @@ export class Facturacion {
       const blob = await this.api.pdf(f.id);
       window.open(URL.createObjectURL(blob), '_blank');
     } catch (e) {
+      this.origen.set(null);
       this.error.set(mensajeDeError(e, 'No se pudo abrir el PDF.'));
     }
   }
@@ -276,19 +284,21 @@ export class Facturacion {
       }
       if (!f.enviada) await this.alternarEnviada(f);
     } catch (e) {
-      if ((e as Error).name !== 'AbortError')
+      if ((e as Error).name !== 'AbortError') {
+        this.origen.set(null);
         this.error.set(mensajeDeError(e, 'No se pudo compartir.'));
+      }
     }
   }
 
   protected alternarEnviada(f: Factura) {
-    return this.hacer(() => this.api.marcarEnviada(f.id, !f.enviada));
+    return this.hacer(null, () => this.api.marcarEnviada(f.id, !f.enviada));
   }
 
   // ───────── Datos fiscales ─────────
 
   protected guardarDatos() {
-    return this.hacer(async () => {
+    return this.hacer('datos', async () => {
       this.config.set(
         await this.api.guardarConfig(
           {
@@ -318,7 +328,7 @@ export class Facturacion {
       )
     )
       return;
-    return this.hacer(async () => {
+    return this.hacer('pedido', async () => {
       const r = await this.api.pedirCertificado(this.prof());
       this.csr.set(r.csr);
       const a = document.createElement('a');
@@ -335,7 +345,7 @@ export class Facturacion {
   }
 
   protected guardarCertificado() {
-    return this.hacer(async () => {
+    return this.hacer('certificado', async () => {
       this.config.set(await this.api.guardarCertificado(this.certificado, this.prof()));
       this.certificado = '';
       this.mensaje.set('Certificado guardado.');
@@ -343,12 +353,15 @@ export class Facturacion {
   }
 
   protected probar() {
-    return this.hacer(async () => this.mensaje.set((await this.api.probar(this.prof())).mensaje));
+    return this.hacer('probar', async () =>
+      this.mensaje.set((await this.api.probar(this.prof())).mensaje),
+    );
   }
 
   // ───────── Internos ─────────
 
-  private async hacer(op: () => Promise<unknown>): Promise<void> {
+  private async hacer(origen: OrigenMensaje, op: () => Promise<unknown>): Promise<void> {
+    this.origen.set(origen);
     this.ocupado.set(true);
     this.error.set(null);
     this.mensaje.set(null);

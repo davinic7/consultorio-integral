@@ -4,10 +4,11 @@ import { mensajeDeError, SalasApi } from '../../core/api/api';
 import type { Sala } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 @Component({
   selector: 'app-salas',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ResultadoAccion],
   templateUrl: './salas.html',
 })
 export class Salas implements OnInit {
@@ -20,6 +21,9 @@ export class Salas implements OnInit {
   protected readonly verInactivas = signal(false);
   protected readonly editando = signal<Sala | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Resultado del formulario, junto a su botón. */
+  protected readonly errorForm = signal<string | null>(null);
+  protected readonly guardado = signal<string | null>(null);
   protected readonly guardando = signal(false);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -57,6 +61,7 @@ export class Salas implements OnInit {
     this.editando.set(null);
     this.form.reset();
     this.error.set(null);
+    this.errorForm.set(null);
   }
 
   protected async guardar(): Promise<void> {
@@ -65,16 +70,18 @@ export class Salas implements OnInit {
       return;
     }
     this.guardando.set(true);
-    this.error.set(null);
+    this.errorForm.set(null);
+    this.guardado.set(null);
     try {
       const datos = this.form.getRawValue();
       const actual = this.editando();
       if (actual) await this.api.actualizar(actual.id, datos);
       else await this.api.crear(datos);
       this.cancelar();
+      this.guardado.set(actual ? 'Cambios guardados.' : 'Sala agregada.');
       await this.cargar();
     } catch (e) {
-      this.error.set(mensajeDeError(e));
+      this.errorForm.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }

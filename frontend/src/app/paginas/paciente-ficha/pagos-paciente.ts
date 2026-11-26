@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
 import { CLASE_COBRO, NOMBRE_AVISO, NOMBRE_COBRO, plata } from '../../core/cobros';
 import { DetalleCobro } from '../cobros/detalle-cobro';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') : '—');
 
@@ -15,7 +16,7 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
  */
 @Component({
   selector: 'app-pagos-paciente',
-  imports: [ReactiveFormsModule, DetalleCobro],
+  imports: [ReactiveFormsModule, DetalleCobro, ResultadoAccion],
   styles: `
     :host {
       display: flex;
@@ -63,6 +64,9 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       align-items: end;
       gap: 0.75rem;
+    }
+    form .acciones {
+      grid-column: 1 / -1;
     }
   `,
   template: `
@@ -119,9 +123,12 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
               Vence (opcional)
               <input type="date" formControlName="vence" />
             </label>
-            <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
-              Agregar orden
-            </button>
+            <div class="acciones">
+              <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
+                Agregar orden
+              </button>
+              <app-resultado [ok]="ordenAgregada()" [error]="errorOrden()" />
+            </div>
           </form>
           <p class="oc-suave nota">
             Sin vencimiento, se calcula con la validez de la obra social. La orden nueva se asigna
@@ -207,6 +214,9 @@ export class PagosPaciente {
   protected readonly detalle = signal<Prestacion | null>(null);
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Resultado del alta de orden, junto a su botón. */
+  protected readonly errorOrden = signal<string | null>(null);
+  protected readonly ordenAgregada = signal<string | null>(null);
 
   protected readonly plata = plata;
   protected readonly nombreCobro = NOMBRE_COBRO;
@@ -226,12 +236,14 @@ export class PagosPaciente {
   protected async crearOrden(financiadorId: string): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set('Completá el número, la fecha de emisión y las sesiones.');
+      this.ordenAgregada.set(null);
+      this.errorOrden.set('Completá el número, la fecha de emisión y las sesiones.');
       return;
     }
     const v = this.form.getRawValue();
     this.guardando.set(true);
-    this.error.set(null);
+    this.errorOrden.set(null);
+    this.ordenAgregada.set(null);
     try {
       await this.api.crear({
         pacienteId: this.pacienteId(),
@@ -242,9 +254,10 @@ export class PagosPaciente {
         ...(v.vence ? { vence: v.vence } : {}),
       });
       this.form.reset({ numero: '', fechaEmision: '', sesiones: 4, vence: '' });
+      this.ordenAgregada.set('Orden agregada.');
       this.cambio.emit();
     } catch (e) {
-      this.error.set(mensajeDeError(e));
+      this.errorOrden.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }

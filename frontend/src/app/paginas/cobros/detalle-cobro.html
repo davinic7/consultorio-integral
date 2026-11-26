@@ -67,6 +67,10 @@
         >
           Anular faltazo
         </button>
+        <app-resultado
+          [ok]="origen() === 'anular' && ok()"
+          [error]="origen() === 'anular' ? error() : null"
+        />
       </form>
     }
     @if (p.avisos.length) {
@@ -148,11 +152,9 @@
               Monto
               <input
                 name="monto"
-                type="number"
-                min="0.01"
-                step="0.01"
+                appFormato="monto"
                 [(ngModel)]="pago.monto"
-                [placeholder]="'Saldo: ' + p.saldo"
+                [placeholder]="'Saldo: ' + plata(p.saldo)"
               />
             </label>
             <label class="oc-campo">
@@ -160,9 +162,15 @@
               <input name="fecha" type="date" [(ngModel)]="pago.fecha" />
             </label>
           </div>
-          <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
-            Registrar
-          </button>
+          <div class="acciones">
+            <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
+              Registrar
+            </button>
+            <app-resultado
+              [ok]="origen() === 'pago' && ok()"
+              [error]="origen() === 'pago' ? error() : null"
+            />
+          </div>
         </form>
       }
 
@@ -176,19 +184,17 @@
             <button type="submit" class="oc-btn oc-btn--chico" [disabled]="ocupado()">
               Guardar
             </button>
+            <app-resultado
+              [ok]="origen() === 'token' && ok()"
+              [error]="origen() === 'token' ? error() : null"
+            />
           </form>
         }
         @if (!p.cerrada) {
           <form class="detalle__en-linea" (ngSubmit)="guardarMonto(p)">
             <label class="oc-campo">
               Monto de la sesión
-              <input
-                name="montoManual"
-                type="number"
-                min="0"
-                step="0.01"
-                [(ngModel)]="montoManual"
-              />
+              <input name="montoManual" appFormato="monto" [(ngModel)]="montoManual" />
             </label>
             <button type="submit" class="oc-btn oc-btn--chico" [disabled]="ocupado()">
               Cambiar
@@ -203,6 +209,10 @@
                 Volver al precio vigente
               </button>
             }
+            <app-resultado
+              [ok]="origen() === 'monto' && ok()"
+              [error]="origen() === 'monto' ? error() : null"
+            />
           </form>
         }
       </div>
@@ -231,8 +241,10 @@
       }
     }
 
-    @if (error(); as e) {
-      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+    @if (origen() === null) {
+      @if (error(); as e) {
+        <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+      }
     }
   }
 </dialog>

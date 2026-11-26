@@ -37,6 +37,8 @@ import { puede } from '../../core/auth/roles';
 import { AsistenciaPaciente } from './asistencia-paciente';
 import { ExpedientePaciente } from './expediente-paciente';
 import { PagosPaciente } from './pagos-paciente';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 type Pestana = 'resumen' | 'sesiones' | 'pagos' | 'expediente' | 'datos';
 
@@ -63,6 +65,8 @@ const vacioANull = (s: string) => (s.trim() === '' ? null : s.trim());
     AsistenciaPaciente,
     ExpedientePaciente,
     PagosPaciente,
+    CampoFormato,
+    ResultadoAccion,
   ],
   templateUrl: './paciente-ficha.html',
   styleUrl: './paciente-ficha.scss',

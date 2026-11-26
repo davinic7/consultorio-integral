@@ -97,11 +97,13 @@
     </div>
   </div>
 
-  @if (error(); as e) {
-    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-  }
-  @if (mensaje(); as m) {
-    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  @if (origen() === null) {
+    @if (error(); as e) {
+      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+    }
+    @if (mensaje(); as m) {
+      <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+    }
   }
 
   <!-- Indicadores -->
@@ -253,6 +255,11 @@
             >
               Desmarcar
             </button>
+          </div>
+        }
+        @if (origen() === 'lote' && (mensaje() || error())) {
+          <div class="acciones">
+            <app-resultado [ok]="mensaje()" [error]="error()" />
           </div>
         }
 

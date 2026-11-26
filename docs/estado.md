@@ -79,6 +79,12 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Tests: 5 unitarios (`conciliacion/reglas.spec.ts`), 8 e2e (`conciliacion.e2e-spec.ts`: totales y diferencias, filtros, alcance del profesional, período obligatorio y borrado al desmarcar, la liquidación no cambia, 403 sin el módulo), el período de ARCA en `facturacion.e2e-spec.ts`, el período obligatorio en `cobros.e2e-spec.ts` y el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend.
 - Pendiente con el centro: si lo cobrado cuenta en el mes en que llega el pago (se decide en la etapa 3). Sale de `etapa-1-mi-jornada` (todavía no está en `main`).
 
+## Carga de datos más intuitiva (20/11/2026)
+
+- **Formato mientras se escribe** (`frontend/src/app/core/formulario/`): directiva `appFormato` para CUIT (20-12345678-6, con dígito verificador), DNI (30.111.222), teléfono (383 412-3456, 11 4123-4567, +54 9 …) y montos (12.500,50). Funciona con `formControlName` y `ngModel`; al formulario llega el valor limpio (dígitos o número), así que la API no cambia. El cursor queda en su lugar, borrar sobre un punto o guion borra el dígito, y en montos el punto del teclado numérico es la coma. Aplicada en la ficha del paciente, Facturación (CUIT), Obras sociales (valor de la sesión), detalle del cobro (pago y monto), acuerdos, faltazos y planes.
+- **Resultado al lado del botón** (`<app-resultado>`): «guardado» en verde (se va solo a los 4 s) o el error en rojo, junto al botón que lo disparó, en la ficha, Facturación (datos fiscales, pedido, certificado, probar), Obras sociales, Profesionales, Salas, Usuarios, órdenes del paciente, detalle del cobro, acuerdos, faltazos, Plataforma, la barra de elegidas en Cobros, la conciliación y Presentación. Los errores de acciones sobre listas siguen arriba de la página.
+- Tests: 8 de frontend (`formato.spec.ts`). Probado en el navegador con la base local.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

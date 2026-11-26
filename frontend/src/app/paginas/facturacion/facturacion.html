@@ -64,11 +64,13 @@
         </p>
       }
     }
-    @if (error(); as e) {
-      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-    }
-    @if (mensaje(); as m) {
-      <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+    @if (origen() === null) {
+      @if (error(); as e) {
+        <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+      }
+      @if (mensaje(); as m) {
+        <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+      }
     }
 
     <div class="oc-pestanas" role="tablist" aria-label="Secciones">
@@ -305,7 +307,11 @@
           </section>
         }
         @if (editaDatos() && config()) {
-          <form class="oc-tarjeta seccion" (ngSubmit)="guardarDatos()">
+          <form
+            class="oc-tarjeta seccion"
+            #fDatos="ngForm"
+            (ngSubmit)="fDatos.valid && guardarDatos()"
+          >
             <h2>
               @if (cadaProfesional()) {
                 Datos fiscales {{ esProfesional() ? 'tuyos' : 'del profesional' }}
@@ -317,10 +323,17 @@
               <label class="oc-campo"
                 >CUIT<input
                   name="cuit"
+                  appFormato="cuit"
                   [(ngModel)]="datos.cuit"
-                  inputmode="numeric"
+                  #cuit="ngModel"
                   placeholder="20-12345678-9"
-              /></label>
+                />
+                @if (cuit.invalid && (cuit.touched || fDatos.submitted)) {
+                  <small class="oc-campo__error"
+                    >El CUIT no es válido: revisá los 11 dígitos.</small
+                  >
+                }
+              </label>
               <label class="oc-campo"
                 >Razón social<input name="razon" [(ngModel)]="datos.razonSocial"
               /></label>
@@ -348,10 +361,20 @@
             <label class="oc-campo"
               >Texto del ítem<input name="item" [(ngModel)]="datos.textoItem"
             /></label>
-            <div>
+            <div class="acciones">
               <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
-                Guardar
+                {{ ocupado() && origen() === 'datos' ? 'Guardando…' : 'Guardar' }}
               </button>
+              <app-resultado
+                [ok]="origen() === 'datos' && mensaje()"
+                [error]="
+                  origen() === 'datos'
+                    ? error()
+                    : fDatos.submitted && fDatos.invalid
+                      ? 'Revisá los datos marcados.'
+                      : null
+                "
+              />
             </div>
           </form>
 
@@ -381,6 +404,10 @@
                 >
                   Generar pedido de certificado
                 </button>
+                <app-resultado
+                  [ok]="origen() === 'pedido' && mensaje()"
+                  [error]="origen() === 'pedido' ? error() : null"
+                />
                 . Se descarga <span class="oc-mono">pedido-arca.csr</span>; la clave privada queda
                 guardada acá, cifrada.
               </li>
@@ -425,6 +452,10 @@
                 >
                   Guardar certificado
                 </button>
+                <app-resultado
+                  [ok]="origen() === 'certificado' && mensaje()"
+                  [error]="origen() === 'certificado' ? error() : null"
+                />
               </li>
               <li>
                 Creá en ARCA un punto de venta "RECE para aplicativo y web services", ponelo arriba
@@ -437,6 +468,10 @@
                 >
                   Probar conexión
                 </button>
+                <app-resultado
+                  [ok]="origen() === 'probar' && mensaje()"
+                  [error]="origen() === 'probar' ? error() : null"
+                />
               </li>
             </ol>
             @if (csr(); as pem) {

@@ -5,6 +5,7 @@ import type { DatosMiembro, Miembro, OpcionesCentro } from '../../core/api/model
 import type { Rol } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { NOMBRE_ROL } from '../../core/auth/roles';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 const ROLES: Rol[] = ['admin', 'recepcion', 'profesional'];
 
@@ -14,7 +15,7 @@ const ROLES: Rol[] = ['admin', 'recepcion', 'profesional'];
  */
 @Component({
   selector: 'app-usuarios',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ResultadoAccion],
   templateUrl: './usuarios.html',
 })
 export class Usuarios implements OnInit {
@@ -30,6 +31,9 @@ export class Usuarios implements OnInit {
   protected readonly verInactivos = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<string | null>(null);
+  /** Resultado del alta, junto al botón «Agregar usuario». */
+  protected readonly errorAlta = signal<string | null>(null);
+  protected readonly avisoAlta = signal<string | null>(null);
   protected readonly guardando = signal(false);
   /** Miembro con una acción en curso, para no repetir clics. */
   protected readonly ocupado = signal<string | null>(null);
@@ -90,20 +94,20 @@ export class Usuarios implements OnInit {
       return;
     }
     this.guardando.set(true);
-    this.error.set(null);
-    this.aviso.set(null);
+    this.errorAlta.set(null);
+    this.avisoAlta.set(null);
     try {
       const { password, ...resto } = this.form.getRawValue();
       const datos: DatosMiembro = { ...resto, password: password || undefined };
       const nuevo = await this.api.crear(datos);
-      this.aviso.set(
+      this.avisoAlta.set(
         `${nuevo.usuario.nombre} ya puede ingresar como ${NOMBRE_ROL[nuevo.rol]}.` +
           (password ? '' : ' Usa la contraseña que ya tenía.'),
       );
       this.form.reset();
       await this.cargar();
     } catch (e) {
-      this.error.set(mensajeDeError(e));
+      this.errorAlta.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }

@@ -295,9 +295,9 @@
       </label>
       <label class="oc-campo">
         DNI
-        <input formControlName="dni" inputmode="numeric" placeholder="Opcional" />
+        <input appFormato="dni" formControlName="dni" placeholder="Opcional" />
         @if (form.controls.dni.touched && form.controls.dni.invalid) {
-          <small class="oc-campo__error">Solo números (puede llevar puntos).</small>
+          <small class="oc-campo__error">Revisá el DNI: de 6 a 10 dígitos.</small>
         }
       </label>
       <label class="oc-campo">
@@ -306,7 +306,7 @@
       </label>
       <label class="oc-campo">
         Teléfono
-        <input type="tel" formControlName="telefono" />
+        <input type="tel" appFormato="telefono" formControlName="telefono" placeholder="383 412-3456" />
       </label>
       <label class="oc-campo">
         Email
@@ -325,7 +325,7 @@
       </label>
       <label class="oc-campo">
         Teléfono
-        <input type="tel" formControlName="responsableTelefono" />
+        <input type="tel" appFormato="telefono" formControlName="responsableTelefono" />
       </label>
     </div>
 
@@ -394,22 +394,18 @@
       </div>
     }
 
-    @if (form.touched && form.invalid) {
-      <small class="oc-campo__error">Revisá los datos marcados.</small>
-    }
-    @if (error(); as mensaje) {
-      <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
-    }
-    @if (guardado()) {
-      <p class="oc-alerta oc-alerta--ok" role="status">Cambios guardados.</p>
-    }
-
     @if (puedeEditar()) {
-      <div>
+      <div class="acciones">
         <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
           {{ guardando() ? 'Guardando…' : esAlta() ? 'Crear paciente' : 'Guardar cambios' }}
         </button>
+        <app-resultado
+          [ok]="guardado() && 'Cambios guardados.'"
+          [error]="error() ?? (form.touched && form.invalid ? 'Revisá los datos marcados.' : null)"
+        />
       </div>
+    } @else if (error(); as mensaje) {
+      <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
     }
   </form>
 </ng-template>

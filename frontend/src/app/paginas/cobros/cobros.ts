@@ -31,6 +31,7 @@ import { descargarExcel } from '../../core/excel';
 import { ahoraEn } from '../../core/fechas';
 import { ConciliacionMesComponente } from './conciliacion-mes';
 import { DetalleCobro } from './detalle-cobro';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 type Seccion = 'cobros' | 'conciliacion' | 'liquidacion';
 type Filtro = 'todos' | 'por_cobrar' | 'cobradas' | 'avisos';
@@ -43,7 +44,7 @@ type Filtro = 'todos' | 'por_cobrar' | 'cobradas' | 'avisos';
  */
 @Component({
   selector: 'app-cobros',
-  imports: [FormsModule, RouterLink, DetalleCobro, ConciliacionMesComponente],
+  imports: [FormsModule, RouterLink, DetalleCobro, ConciliacionMesComponente, ResultadoAccion],
   templateUrl: './cobros.html',
   styleUrl: './cobros.scss',
 })
@@ -83,6 +84,8 @@ export class Cobros {
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly mensaje = signal<string | null>(null);
+  /** Dónde se muestra el resultado: junto a la barra de las elegidas o arriba (null). */
+  protected readonly origen = signal<'lote' | null>(null);
 
   /** Selección para acciones en lote. */
   protected readonly seleccion = signal<Set<string>>(new Set());
@@ -226,7 +229,7 @@ export class Cobros {
 
   protected async cobrarSeleccion(): Promise<void> {
     const ids = [...this.seleccion()];
-    await this.hacer(async () => {
+    await this.hacer('lote', async () => {
       const r = await this.api.pagarLote(ids, this.medioLote());
       this.mensaje.set(
         r.pagos
@@ -238,11 +241,13 @@ export class Cobros {
 
   protected async facturarSeleccion(facturada: boolean): Promise<void> {
     if (facturada && !this.periodoLote) {
+      this.origen.set('lote');
+      this.mensaje.set(null);
       this.error.set('Elegí el período de presentación.');
       return;
     }
     const ids = [...this.seleccion()];
-    await this.hacer(async () => {
+    await this.hacer('lote', async () => {
       const r = await this.api.facturar(ids, facturada ? this.periodoLote : null);
       this.mensaje.set(
         `${r.actualizadas} ${r.actualizadas === 1 ? 'sesión marcada' : 'sesiones marcadas'} como ${facturada ? `presentadas en ${nombreMes(this.periodoLote)}` : 'no presentadas'}.`,
@@ -251,7 +256,7 @@ export class Cobros {
   }
 
   protected async generarFaltantes(): Promise<void> {
-    await this.hacer(async () => {
+    await this.hacer(null, async () => {
       const r = await this.api.generarFaltantes(this.mes());
       this.mensaje.set(
         `Se registraron ${r.creadas} ${r.creadas === 1 ? 'sesión' : 'sesiones'} para cobrar.` +
@@ -264,7 +269,7 @@ export class Cobros {
 
   /** "Cobrar" de la fila: el saldo, hoy, con el medio elegido arriba. */
   protected async cobrarRapido(p: Prestacion): Promise<void> {
-    await this.hacer(() => this.api.pagar(p.id, { medio: this.medioLote() }));
+    await this.hacer(null, () => this.api.pagar(p.id, { medio: this.medioLote() }));
   }
 
   protected abrir(p: Prestacion): void {
@@ -287,20 +292,22 @@ export class Cobros {
   }
 
   protected async generarLiquidacion(l: LiquidacionProfesional): Promise<void> {
-    await this.hacer(() => this.liquidacionesApi.generar(l.profesional.id, this.mes()));
+    await this.hacer(null, () => this.liquidacionesApi.generar(l.profesional.id, this.mes()));
   }
 
   protected async pagarLiquidacion(l: LiquidacionProfesional): Promise<void> {
-    if (l.liquidacion) await this.hacer(() => this.liquidacionesApi.pagar(l.liquidacion!.id));
+    if (l.liquidacion) await this.hacer(null, () => this.liquidacionesApi.pagar(l.liquidacion!.id));
   }
 
   protected async reabrirLiquidacion(l: LiquidacionProfesional): Promise<void> {
-    if (l.liquidacion) await this.hacer(() => this.liquidacionesApi.reabrir(l.liquidacion!.id));
+    if (l.liquidacion)
+      await this.hacer(null, () => this.liquidacionesApi.reabrir(l.liquidacion!.id));
   }
 
   // ───────── Internos ─────────
 
-  private async hacer(op: () => Promise<unknown>): Promise<void> {
+  private async hacer(origen: 'lote' | null, op: () => Promise<unknown>): Promise<void> {
+    this.origen.set(origen);
     this.ocupado.set(true);
     this.error.set(null);
     this.mensaje.set(null);
