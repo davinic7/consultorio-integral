@@ -29,6 +29,31 @@ describe('motores de transcripción', () => {
     });
   });
 
+  it('arma las palabras con los tokens de whisper.cpp (pedazos de palabra)', () => {
+    const r = interpretarWhisper({
+      text: ' Trabajamos praxias linguales con el paciente.',
+      segments: [
+        {
+          words: [
+            { word: ' Trab', probability: 0.99 },
+            { word: 'ajamos', probability: 0.97 },
+            { word: ' prax', probability: 0.9 },
+            { word: 'ias', probability: 0.2 },
+            { word: ' lingu', probability: 0.95 },
+            { word: 'ales', probability: 0.93 },
+            { word: ' con', probability: 0.3 },
+            { word: ' el', probability: 0.99 },
+            { word: ' pac', probability: 0.99 },
+            { word: 'iente', probability: 0.98 },
+            { word: '.', probability: 0.99 },
+          ],
+        },
+      ],
+    });
+    // «praxias» es dudosa por su segundo pedazo; «ias» suelto no aparece.
+    expect(r.dudosas).toEqual(['praxias', 'con']);
+  });
+
   it('sin probabilidades por palabra no hay dudosas; un error del servidor es TR-02', () => {
     expect(interpretarWhisper({ text: 'Hola' })).toEqual({
       texto: 'Hola',

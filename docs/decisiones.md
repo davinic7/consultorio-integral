@@ -206,7 +206,7 @@ Limitaciones conocidas:
 - El celular solo graba y sube el audio; el servidor lo transcribe en memoria y lo descarta. Solo queda el texto, que el profesional revisa y guarda como nota cifrada. Sin señal, la grabación espera en el dispositivo.
 - No se usa el reconocimiento de voz del navegador (Chrome y Safari mandan el audio a Google o Apple).
 - Más adelante, en la app móvil nativa, se puede sumar el reconocimiento del propio teléfono **sin conexión** (solo si el equipo garantiza que es en el dispositivo).
-- Costo: el servicio de Render necesita más memoria que el plan gratis (a confirmar con una prueba).
+- Costo: el servicio de Render necesita más memoria que el plan gratis (a confirmar con una prueba, ver §24).
 
 ## 20. Expediente: nada clínico legible en el dispositivo
 
@@ -252,3 +252,10 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 - Lo leído completa el formulario marcado en ámbar para revisar; nada se guarda sin que una persona lo confirme. Las reglas (`core/ocr/orden.ts` y `token.ts`) son las de la referencia, pensadas para OSEP; con otras obras sociales leen lo que reconocen y el resto se completa a mano. Si el DNI de la foto no es el del paciente, avisa.
 - **Planilla de la orden** (`/pacientes/:id/ordenes/:ordenId/planilla`): una fila por sesión que cubre la orden, con la fecha declarada y el código de prestación, y las que faltan en blanco, para firmar. Se imprime o se guarda en PDF desde el navegador, como la planilla mensual y el comprobante de liquidación.
 - Al actualizar tesseract.js, cambiar `v7` en `angular.json` y en `core/ocr/lector.ts`: los archivos se sirven con caché de un año.
+
+## 24. Dictado: el servicio de transcripción (paso 4)
+
+- **Qué quedó hecho (26/11/2026):** la imagen del servicio (`whisper/Dockerfile`: whisper.cpp `v1.9.1`, compilado sin depender de la CPU de la máquina que lo construye, con el modelo adentro y su suma SHA1 verificada), el servicio privado en `render.yaml` (comentado), el script de medición y la guía [dictado-whisper.md](dictado-whisper.md).
+- **Revisado contra el código de whisper-server 1.9.1:** el audio se lee en memoria si no se usa `--convert`; el texto y el contexto que manda la API no van a sus registros si no se usa `-pr`; sin `-nlp` detecta el idioma en cada pedido aunque se le diga `es`, por eso se arranca con `-nlp`. Lo que su `verbose_json` llama «words» son tokens (pedazos de palabra): la API los vuelve a juntar para marcar las palabras dudosas.
+- `WHISPER_URL` acepta `host:puerto` sin `http://`, que es lo que Render da para un servicio privado.
+- **Falta decidir, con una medición:** el modelo (en la imagen quedó `large-v3-turbo-q5_0`; la alternativa es `small`) y el plan de Render. El servicio privado no existe en el plan gratis, así que activarlo es un costo mensual. No se pudo medir desde la sesión de Claude Code que hizo este paso: el entorno no permitía bajar el modelo ni compilar whisper.cpp. Cuando se mida, anotar acá los tiempos, la memoria y la elección.

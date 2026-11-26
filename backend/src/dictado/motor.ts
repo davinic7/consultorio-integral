@@ -123,6 +123,10 @@ const MARCAS = /\[[^\]]*\]/g;
 /**
  * Respuesta `verbose_json` de whisper.cpp → texto y palabras dudosas. Si la versión
  * del servidor no informa la probabilidad de cada palabra, no hay dudosas.
+ *
+ * Lo que whisper.cpp llama «words» son tokens: pedazos de palabra (« prax», «ias»).
+ * Un token que empieza con espacio abre una palabra nueva; los demás se pegan a la
+ * anterior. La seguridad de la palabra es la del token menos seguro.
  */
 export function interpretarWhisper(
   json: object,
@@ -143,22 +147,37 @@ export function interpretarWhisper(
           .map((s) => (typeof s.text === 'string' ? s.text : ''))
           .join(' ');
   const texto = crudo.replace(MARCAS, ' ').replace(/\s+/g, ' ').trim();
-  const dudosas: string[] = [];
+  const palabras: { texto: string; seguridad: number }[] = [];
   for (const s of segmentos) {
+    let actual: { texto: string; seguridad: number } | null = null;
     for (const p of Array.isArray(s.words) ? s.words : []) {
       if (typeof p.word !== 'string' || typeof p.probability !== 'number')
         continue;
-      const palabra = p.word
-        .replace(MARCAS, '')
-        .trim()
-        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-      if (
-        palabra.length >= 3 &&
-        p.probability < umbral &&
-        !dudosas.includes(palabra)
-      ) {
-        dudosas.push(palabra);
+      const pedazo = p.word.replace(MARCAS, '');
+      if (!pedazo.trim()) {
+        actual = null;
+        continue;
       }
+      if (!actual || /^\s/.test(pedazo)) {
+        actual = { texto: pedazo, seguridad: p.probability };
+        palabras.push(actual);
+      } else {
+        actual.texto += pedazo;
+        actual.seguridad = Math.min(actual.seguridad, p.probability);
+      }
+    }
+  }
+  const dudosas: string[] = [];
+  for (const { texto: crudoPalabra, seguridad } of palabras) {
+    const palabra = crudoPalabra
+      .trim()
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    if (
+      palabra.length >= 3 &&
+      seguridad < umbral &&
+      !dudosas.includes(palabra)
+    ) {
+      dudosas.push(palabra);
     }
   }
   return { texto, dudosas: dudosas.slice(0, 8) };

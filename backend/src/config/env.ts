@@ -35,8 +35,16 @@ export const envSchema = z.object({
   /**
    * Dirección del servicio de transcripción propio (whisper.cpp server) en la red
    * privada, por ejemplo http://whisper:8080. Obligatoria con DICTADO_MOTOR=whisper.
+   * Acepta también «host:puerto» sin http:// (así la da Render para un servicio
+   * privado, ver docs/dictado-whisper.md).
    */
-  WHISPER_URL: z.string().url().optional(),
+  WHISPER_URL: z.preprocess(
+    (v) =>
+      typeof v === 'string' && v && !/^[a-z]+:\/\//i.test(v)
+        ? `http://${v}`
+        : v,
+    z.string().url().optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -36,6 +36,34 @@ services:
         value: "true"
       - key: DEMO_PASSWORD
         sync: false
+      # Dictado con el servicio propio de transcripción (docs/dictado-whisper.md).
+      # Descomentar junto con el servicio centro-integral-whisper de abajo.
+      # - key: DICTADO_MOTOR
+      #   value: whisper
+      # - key: WHISPER_URL
+      #   fromService:
+      #     type: pserv
+      #     name: centro-integral-whisper
+      #     property: hostport
+
+  # Transcripción del dictado: whisper.cpp con el modelo adentro, en la red privada
+  # (no se publica a internet). Un servicio privado no existe en el plan gratis:
+  # descomentarlo suma un costo mensual. Plan y modelo: docs/dictado-whisper.md.
+  # - type: pserv
+  #   name: centro-integral-whisper
+  #   runtime: docker
+  #   plan: standard
+  #   region: virginia
+  #   dockerfilePath: ./whisper/Dockerfile
+  #   dockerContext: ./whisper
+  #   # Solo cambia al tocar whisper/ (versión o modelo): no se reconstruye con cada push.
+  #   buildFilter:
+  #     paths:
+  #       - whisper/**
+  #   envVars:
+  #     # Núcleos del plan (standard: 1; pro: 2).
+  #     - key: WHISPER_HILOS
+  #       value: "1"
 
 databases:
   - name: centro-integral-db

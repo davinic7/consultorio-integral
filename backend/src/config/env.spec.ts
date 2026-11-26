@@ -27,4 +27,16 @@ describe('validateEnv', () => {
       /JWT_SECRET/,
     );
   });
+
+  it('WHISPER_URL acepta «host:puerto» de la red privada de Render', () => {
+    expect(
+      validateEnv({ ...BASE, WHISPER_URL: 'centro-integral-whisper:10000' })
+        .WHISPER_URL,
+    ).toBe('http://centro-integral-whisper:10000');
+    expect(
+      validateEnv({ ...BASE, WHISPER_URL: 'http://127.0.0.1:8080' })
+        .WHISPER_URL,
+    ).toBe('http://127.0.0.1:8080');
+    expect(validateEnv(BASE).WHISPER_URL).toBeUndefined();
+  });
 });
