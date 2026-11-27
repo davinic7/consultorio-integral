@@ -259,3 +259,13 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 - **Revisado contra el código de whisper-server 1.9.1:** el audio se lee en memoria si no se usa `--convert`; el texto y el contexto que manda la API no van a sus registros si no se usa `-pr`; sin `-nlp` detecta el idioma en cada pedido aunque se le diga `es`, por eso se arranca con `-nlp`. Lo que su `verbose_json` llama «words» son tokens (pedazos de palabra): la API los vuelve a juntar para marcar las palabras dudosas.
 - `WHISPER_URL` acepta `host:puerto` sin `http://`, que es lo que Render da para un servicio privado.
 - **Falta decidir, con una medición:** el modelo (en la imagen quedó `large-v3-turbo-q5_0`; la alternativa es `small`) y el plan de Render. El servicio privado no existe en el plan gratis, así que activarlo es un costo mensual. No se pudo medir desde la sesión de Claude Code que hizo este paso: el entorno no permitía bajar el modelo ni compilar whisper.cpp. Cuando se mida, anotar acá los tiempos, la memoria y la elección.
+
+## 25. Registro público de centros, prueba y pago manual
+
+Decisión del responsable del proyecto (27/11/2026).
+
+- **Registro** (`/registro`, `POST /registro`): quien quiere usar el sistema da de alta su centro o consultorio, elige uno de los planes activos y entra en el momento como administrador. Si tilda «Atiendo pacientes», se le crea su ficha de profesional. El identificador del centro sale del nombre (`consultorio-nandu`, o `-2`, `-3` si ya existe). Si el email ya tiene cuenta, hace falta su contraseña: si no, cualquiera podría sumarle un centro a otra persona.
+- **Prueba:** `REGISTRO_DIAS_PRUEBA` días (14 por defecto). Se guarda como `pago_hasta` del centro.
+- **Cobro manual:** el pago se coordina por fuera (sin pasarelas ni servicios externos). El superadmin extiende «Pago hasta» desde Centros y planes (fecha, «+1 mes» o «Sin vencimiento»). Los centros creados antes y los que da de alta el superadmin no tienen vencimiento.
+- **Vencido = solo lectura:** el día siguiente a `pago_hasta` (en la zona del centro), la API rechaza todo lo que cambia datos (403) salvo la sesión; se puede ver todo, así las historias clínicas nunca quedan de rehén. La web avisa en la parte de arriba desde 7 días antes (solo a administración) y, vencido, a todos.
+- **Cerrado por defecto:** `REGISTRO_PUBLICO=false`. Abrirlo cuando estén los precios de los planes (hoy en 0). Límite de 5 registros por hora por IP (`REGISTRO_LIMITE_POR_HORA`). No hay verificación del email: para eso haría falta un servicio de correo (externo).

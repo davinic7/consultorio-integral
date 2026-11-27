@@ -535,6 +535,10 @@ export interface CentroPlataforma {
   nombre: string;
   slug: string;
   activo: boolean;
+  /** Hasta qué día está pago o dura la prueba (null: sin vencimiento). */
+  pagoHasta: string | null;
+  /** Se dio de alta solo, desde el registro público. */
+  registroPublico: boolean;
   creadoEn: string;
   plan: { codigo: string; nombre: string };
   _count: { miembros: number };

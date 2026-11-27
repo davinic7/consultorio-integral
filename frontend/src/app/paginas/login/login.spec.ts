@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RegistroApi } from '../../core/api/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { Login } from './login';
 
@@ -11,7 +12,16 @@ describe('Login', () => {
     login.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { login } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { login } },
+        {
+          provide: RegistroApi,
+          useValue: {
+            oferta: () => Promise.resolve({ abierto: false, diasPrueba: 0, planes: [] }),
+          },
+        },
+      ],
     }).compileComponents();
   });
 

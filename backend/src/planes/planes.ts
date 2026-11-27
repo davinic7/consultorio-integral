@@ -15,7 +15,8 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { SoloSuperadmin } from '../auth/decoradores.js';
-import { idParam } from '../common/comunes.js';
+import { aFechaSolo, fechaSolo, idParam } from '../common/comunes.js';
+import { pagoVencido } from '../common/pago.js';
 import { ApiBodyZod } from '../common/zod.js';
 import { Modulo, Prisma } from '../generated/prisma/client.js';
 import type { ClienteDeCentro } from '../prisma/centro.js';
@@ -121,21 +122,45 @@ const CACHE_MS = 30_000;
 export class ModulosCentro {
   private readonly cache = new Map<
     string,
-    { modulos: Set<Modulo>; hasta: number }
+    {
+      modulos: Set<Modulo>;
+      pagoHasta: string | null;
+      zona: string;
+      hasta: number;
+    }
   >();
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async de(centroId: string): Promise<Set<Modulo>> {
+  private async leer(centroId: string) {
     const c = this.cache.get(centroId);
-    if (c && c.hasta > Date.now()) return c.modulos;
+    if (c && c.hasta > Date.now()) return c;
     const centro = await this.prisma.centro.findUnique({
       where: { id: centroId },
-      select: { plan: { select: { modulos: { select: { modulo: true } } } } },
+      select: {
+        pagoHasta: true,
+        zonaHoraria: true,
+        plan: { select: { modulos: { select: { modulo: true } } } },
+      },
     });
-    const modulos = new Set(centro?.plan.modulos.map((m) => m.modulo) ?? []);
-    this.cache.set(centroId, { modulos, hasta: Date.now() + CACHE_MS });
-    return modulos;
+    const nuevo = {
+      modulos: new Set(centro?.plan.modulos.map((m) => m.modulo) ?? []),
+      pagoHasta: aFechaSolo(centro?.pagoHasta ?? null),
+      zona: centro?.zonaHoraria ?? 'America/Argentina/Catamarca',
+      hasta: Date.now() + CACHE_MS,
+    };
+    this.cache.set(centroId, nuevo);
+    return nuevo;
+  }
+
+  async de(centroId: string): Promise<Set<Modulo>> {
+    return (await this.leer(centroId)).modulos;
+  }
+
+  /** Venció el pago (o la prueba): el centro queda en solo lectura. */
+  async vencido(centroId: string): Promise<boolean> {
+    const c = await this.leer(centroId);
+    return pagoVencido(c.pagoHasta, c.zona);
   }
 
   olvidar(): void {
@@ -175,6 +200,8 @@ export const actualizarCentroSchema = z
     /** Código del plan. */
     plan: z.string().trim().min(1).max(30),
     activo: z.boolean(),
+    /** Hasta qué día está pago (o dura la prueba). null: sin vencimiento. */
+    pagoHasta: fechaSolo.nullable(),
   })
   .partial()
   .refine((d) => Object.keys(d).length > 0, 'sin cambios');
@@ -270,6 +297,7 @@ export class PlanesService {
     const data: Prisma.CentroUncheckedUpdateInput = {};
     if (dto.nombre !== undefined) data.nombre = dto.nombre;
     if (dto.activo !== undefined) data.activo = dto.activo;
+    if (dto.pagoHasta !== undefined) data.pagoHasta = dto.pagoHasta;
     if (dto.plan !== undefined) {
       const plan = await this.prisma.plan.findUnique({
         where: { codigo: dto.plan },
@@ -289,11 +317,13 @@ export class PlanesService {
         nombre: true,
         slug: true,
         activo: true,
+        pagoHasta: true,
+        registroPublico: true,
         plan: { select: { codigo: true, nombre: true } },
       },
     });
     this.modulos.olvidar();
-    return centro;
+    return { ...centro, pagoHasta: aFechaSolo(centro.pagoHasta) };
   }
 }
 

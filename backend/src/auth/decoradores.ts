@@ -18,6 +18,13 @@ export const Publico = () => SetMetadata(CLAVE_PUBLICO, true);
 /** Exige un centro elegido y alguno de estos roles en él. */
 export const Roles = (...roles: Rol[]) => SetMetadata(CLAVE_ROLES, roles);
 
+/**
+ * Ruta que sigue andando aunque el centro tenga el pago vencido (por ejemplo, la
+ * sesión). El resto de los pedidos que cambian algo se bloquean: solo lectura.
+ */
+export const CLAVE_CON_PAGO_VENCIDO = 'auth:con-pago-vencido';
+export const ConPagoVencido = () => SetMetadata(CLAVE_CON_PAGO_VENCIDO, true);
+
 /** Solo el superadministrador de la plataforma. */
 export const SoloSuperadmin = () => SetMetadata(CLAVE_SUPERADMIN, true);
 

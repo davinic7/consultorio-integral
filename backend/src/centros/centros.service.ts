@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { hashPassword } from '../auth/password.js';
+import { aFechaSolo } from '../common/comunes.js';
 import { email, passwordNueva } from '../common/zod.js';
 import { Prisma, Rol } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -46,22 +47,32 @@ export type CrearCentroDto = z.infer<typeof crearCentroSchema>;
 export class CentrosService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listar() {
-    return this.prisma.centro.findMany({
+  async listar() {
+    const centros = await this.prisma.centro.findMany({
       select: {
         id: true,
         nombre: true,
         slug: true,
         activo: true,
+        pagoHasta: true,
+        registroPublico: true,
         creadoEn: true,
         plan: { select: { codigo: true, nombre: true } },
         _count: { select: { miembros: true } },
       },
       orderBy: { nombre: 'asc' },
     });
+    return centros.map((c) => ({ ...c, pagoHasta: aFechaSolo(c.pagoHasta) }));
   }
 
-  async crear(dto: CrearCentroDto) {
+  /**
+   * @param extra Para el registro público: hasta cuándo dura la prueba y la marca
+   * de que se registró solo.
+   */
+  async crear(
+    dto: CrearCentroDto,
+    extra: { pagoHasta?: Date; registroPublico?: boolean } = {},
+  ) {
     const plan = await this.prisma.plan.findUnique({
       where: { codigo: dto.plan },
     });
@@ -71,7 +82,13 @@ export class CentrosService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const centro = await tx.centro.create({
-          data: { nombre: dto.nombre, slug: dto.slug, planId: plan.id },
+          data: {
+            nombre: dto.nombre,
+            slug: dto.slug,
+            planId: plan.id,
+            pagoHasta: extra.pagoHasta ?? null,
+            registroPublico: extra.registroPublico ?? false,
+          },
         });
         let admin = await tx.usuario.findUnique({
           where: { email: dto.admin.email },

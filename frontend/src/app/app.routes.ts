@@ -18,6 +18,12 @@ export const routes: Routes = [
     loadComponent: () => import('./paginas/login/login').then((m) => m.Login),
   },
   {
+    path: 'registro',
+    canActivate: [invitadoGuard],
+    title: 'Registrá tu centro · Centro Integral',
+    loadComponent: () => import('./paginas/registro/registro').then((m) => m.Registro),
+  },
+  {
     path: 'elegir-centro',
     canActivate: [conSesionGuard],
     title: 'Elegir centro · Centro Integral',

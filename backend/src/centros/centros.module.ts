@@ -9,5 +9,6 @@ import {
 @Module({
   controllers: [CentrosController, ConfigCentroController],
   providers: [CentrosService, ConfigCentroService],
+  exports: [CentrosService],
 })
 export class CentrosModule {}

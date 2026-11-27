@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpEventType, HttpParams } from '@angul
 import { inject, Injectable } from '@angular/core';
 import { filter, firstValueFrom, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { HorarioAgenda, Modulo } from '../auth/auth.models';
+import type { HorarioAgenda, Modulo, OfertaRegistro } from '../auth/auth.models';
 import type {
   Aviso,
   ConfigFiscal,
@@ -79,6 +79,16 @@ function params(valores: Record<string, string | number | boolean | undefined>):
     if (v !== undefined && v !== '') p = p.set(k, String(v));
   }
   return p;
+}
+
+/** Registro público: si está abierto, los planes que se pueden elegir. */
+@Injectable({ providedIn: 'root' })
+export class RegistroApi {
+  private readonly http = inject(HttpClient);
+
+  oferta() {
+    return firstValueFrom(this.http.get<OfertaRegistro>(`${API}/registro/planes`));
+  }
 }
 
 /** Configuración del propio centro (la cambia administración). */
@@ -562,7 +572,10 @@ export class PlataformaApi {
   }) {
     return firstValueFrom(this.http.post<{ id: string }>(`${API}/centros`, datos));
   }
-  actualizarCentro(id: string, datos: { nombre?: string; plan?: string; activo?: boolean }) {
+  actualizarCentro(
+    id: string,
+    datos: { nombre?: string; plan?: string; activo?: boolean; pagoHasta?: string | null },
+  ) {
     return firstValueFrom(this.http.patch<unknown>(`${API}/centros/${id}`, datos));
   }
   planes() {

@@ -6,6 +6,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
+import { aFechaSolo } from '../common/comunes.js';
+import { pagoVencido } from '../common/pago.js';
 import type { Env } from '../config/env.js';
 import type {
   Centro,
@@ -57,6 +59,10 @@ export interface RespuestaSesion {
     zonaHoraria: string;
     /** Horario visible de la agenda (horas enteras). */
     agenda: { horaInicio: number; horaFin: number };
+    /** Hasta qué día está pago el servicio o dura la prueba (null: sin vencimiento). */
+    pagoHasta: string | null;
+    /** Venció: el centro está en solo lectura. */
+    vencido: boolean;
     /** Plan del centro y módulos que habilita. */
     plan: { codigo: string; nombre: string };
     modulos: Modulo[];
@@ -285,6 +291,8 @@ export class AuthService {
       slug: c.slug,
       zonaHoraria: c.zonaHoraria,
       agenda: { horaInicio: c.agendaHoraInicio, horaFin: c.agendaHoraFin },
+      pagoHasta: aFechaSolo(c.pagoHasta),
+      vencido: pagoVencido(aFechaSolo(c.pagoHasta), c.zonaHoraria),
       plan: { codigo: c.plan.codigo, nombre: c.plan.nombre },
       modulos: c.plan.modulos.map((m) => m.modulo),
     };

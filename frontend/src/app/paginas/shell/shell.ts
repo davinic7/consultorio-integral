@@ -21,6 +21,7 @@ import { AvisosService } from '../../core/avisos.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
 import { Isotipo, SelloDavinic } from '../../core/marca/marca';
 import { TemaService } from '../../core/tema.service';
+import { hoyEn } from '../../core/fechas';
 import { ICONOS, type Icono } from './iconos';
 import { PildoraDictado } from './pildora-dictado';
 
@@ -136,6 +137,33 @@ export class Shell {
       return rol ? [...items, MENU_PLATAFORMA[1]!] : MENU_PLATAFORMA;
     return items;
   });
+  /**
+   * Aviso de la prueba o el pago: desde 7 días antes de vencer y, vencido, siempre
+   * (el centro queda en solo lectura).
+   */
+  protected readonly avisoPago = computed(() => {
+    const centro = this.auth.sesion()?.centro;
+    if (!centro?.pagoHasta) return null;
+    const fecha = centro.pagoHasta.split('-').reverse().join('/');
+    const admin = this.auth.sesion()?.rol === 'admin';
+    if (centro.vencido) {
+      return {
+        vencido: true,
+        texto: admin
+          ? `El período de prueba o el pago venció el ${fecha}: el centro está en solo lectura. Para seguir cargando datos, regularizá el pago.`
+          : `El centro está en solo lectura desde el ${fecha}. Consultá con quien lo administra.`,
+      };
+    }
+    const dias = diasEntre(hoyEn(centro.zonaHoraria), centro.pagoHasta);
+    if (!admin || dias > 7) return null;
+    return {
+      vencido: false,
+      texto:
+        dias === 0
+          ? 'Hoy es el último día del período de prueba o del pago. Mañana el centro queda en solo lectura.'
+          : `Quedan ${dias} ${dias === 1 ? 'día' : 'días'} del período de prueba o del pago (hasta el ${fecha}). Después, el centro queda en solo lectura.`,
+    };
+  });
   protected readonly menuAbajo = computed(() => this.menu().filter((m) => m.abajo));
   protected readonly menuMas = computed(() => this.menu().filter((m) => !m.abajo));
   protected readonly variosCentros = computed(() => (this.auth.sesion()?.centros.length ?? 0) > 1);
@@ -229,4 +257,9 @@ export class Shell {
       this.hora.set('');
     }
   }
+}
+
+/** Días de `desde` a `hasta` (fechas AAAA-MM-DD). */
+function diasEntre(desde: string, hasta: string): number {
+  return Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
 }

@@ -36,6 +36,10 @@ services:
         value: "true"
       - key: DEMO_PASSWORD
         sync: false
+      # Registro público de centros con días de prueba (docs/decisiones.md §25).
+      # Abrirlo ("true") cuando estén definidos los precios de los planes.
+      - key: REGISTRO_PUBLICO
+        value: "false"
       # Dictado con el servicio propio de transcripción (docs/dictado-whisper.md).
       # Descomentar junto con el servicio centro-integral-whisper de abajo.
       # - key: DICTADO_MOTOR

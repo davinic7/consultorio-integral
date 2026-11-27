@@ -71,6 +71,10 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Dictado, paso 4** ([decisiones.md](decisiones.md) §24): imagen de whisper.cpp con el modelo (`whisper/`), servicio privado en `render.yaml` comentado (es pago), script `backend/scripts/medir-whisper.ts` y guía [dictado-whisper.md](dictado-whisper.md). La API ahora arma las palabras dudosas con los tokens de whisper.cpp y acepta `WHISPER_URL` como `host:puerto`. Falta medir y elegir modelo y plan.
 - **Planilla de la orden**: desde cada orden, «Planilla» abre la hoja para firmar (sesiones con fecha declarada y código), para imprimir o guardar en PDF.
 
+## 27 de noviembre de 2026
+
+- **Registro público de centros** ([decisiones.md](decisiones.md) §25): `/registro` con los planes activos, 14 días de prueba y entrada inmediata. El superadmin extiende «Pago hasta» en Centros y planes; vencido, el centro queda en solo lectura con un aviso arriba. Cerrado hasta poner `REGISTRO_PUBLICO=true` (en `render.yaml` quedó en `false`). Migración `registro_y_pago`.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
@@ -79,7 +83,6 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Expediente con dictado** (etapa 4): transcripción en el propio servidor ([decisiones.md](decisiones.md) §19 y §20). Diseño en [diseno/expediente-dictado.md](diseno/expediente-dictado.md). Hecho el paso 2: la pestaña Expediente (línea de tiempo por mes, búsqueda y filtros, leer y editar, privada o compartida, sesión vinculada, guía de estructura) con borradores en el servidor que vencen a los 30 días (migración `expediente`). Hecho el paso 3: grabación en el navegador (WAV de 16 kHz cifrado con la clave pública de cada persona), cola sin señal en el teléfono, API del dictado con motor simulado, el texto directo al borrador y la píldora de la barra superior (migración `claves_dictado`). Paso 4: el servicio propio está listo para publicar (`whisper/Dockerfile`, guía en [dictado-whisper.md](dictado-whisper.md)); falta medir `small` contra `large-v3-turbo` y elegir el plan de Render, que es pago ([decisiones.md](decisiones.md) §24). Detalles del lienzo que quedaron para después: [diseno/expediente-dictado.md](diseno/expediente-dictado.md), «Cómo quedó hecho».
 - **Dictado y planes:** hoy solo Individual Full trae el módulo `dictado` (Centro Full no). Definir si los planes de centro lo incluyen.
 - Precios de los planes: hoy en 0, falta la política comercial.
-- Alta de centros por cuenta propia (registro público con plan y cobro del servicio): hoy solo el superadmin crea centros.
 - Lint del backend: Windows (Control de aplicaciones) bloquea `tsgolint.exe`, el ejecutable de las reglas con tipos. Se corre `oxlint` sin `--type-aware` hasta resolverlo.
 - Avisos: hoy se consultan cada minuto; más adelante, notificaciones push en la app móvil.
 - Cobros: un faltazo sin aviso de un particular no genera cobro (en la referencia PHP sí se cobraba); decidir si se agrega como regla por centro.

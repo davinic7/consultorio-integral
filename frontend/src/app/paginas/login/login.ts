@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { RegistroApi } from '../../core/api/api';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { TokenStorage } from '../../core/auth/token-storage';
@@ -11,7 +12,7 @@ import { TemaService } from '../../core/tema.service';
 /** Ingreso (Órbita Cian): marca con la órbita a la izquierda y formulario a la derecha. */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Isotipo, SelloDavinic],
+  imports: [ReactiveFormsModule, RouterLink, Isotipo, SelloDavinic],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -30,6 +31,15 @@ export class Login {
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly verClave = signal(false);
+  /** El registro público está abierto: se ofrece crear un centro. */
+  protected readonly registroAbierto = signal(false);
+
+  constructor() {
+    inject(RegistroApi)
+      .oferta()
+      .then((o) => this.registroAbierto.set(o.abierto))
+      .catch(() => undefined);
+  }
 
   protected async entrar(): Promise<void> {
     if (this.form.invalid) {

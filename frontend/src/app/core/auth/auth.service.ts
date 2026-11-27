@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { CentroResumen, DatosSesion, RespuestaSesion } from './auth.models';
+import type { CentroResumen, DatosRegistro, DatosSesion, RespuestaSesion } from './auth.models';
 import { MARCA_SESION, TokenStorage } from './token-storage';
 
 const API = `${environment.apiUrl}/auth`;
@@ -36,6 +36,18 @@ export class AuthService {
       this.http.post<RespuestaSesion>(
         `${API}/login`,
         { email, password, centroId, recordar: this.storage.recuerda() },
+        WEB,
+      ),
+    );
+    return this.aplicar(r);
+  }
+
+  /** Registro público: crea el centro y entra en el momento. */
+  async registrar(datos: DatosRegistro): Promise<DatosSesion> {
+    const r = await firstValueFrom(
+      this.http.post<RespuestaSesion>(
+        `${environment.apiUrl}/registro`,
+        { ...datos, recordar: this.storage.recuerda() },
         WEB,
       ),
     );

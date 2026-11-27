@@ -10,6 +10,7 @@ import type { CentroPlataforma, Plan } from '../../core/api/modelos';
 import type { Modulo } from '../../core/auth/auth.models';
 import { MODULOS, NOMBRE_MODULO } from '../../core/auth/modulos';
 import { plata } from '../../core/cobros';
+import { hoyEn } from '../../core/fechas';
 
 /** Copia editable de un plan (módulos como conjunto). */
 interface PlanEditable {
@@ -48,6 +49,24 @@ function textoLimite(n: number | null): string {
   selector: 'app-plataforma',
   imports: [ReactiveFormsModule, FormsModule],
   styles: `
+    .pago {
+      display: grid;
+      gap: 0.25rem;
+      justify-items: start;
+    }
+    .pago input {
+      min-height: 2.25rem;
+      padding: 0 0.5rem;
+      border: 1px solid var(--oc-borde);
+      border-radius: var(--oc-radio-chico);
+      background: var(--oc-campo);
+      color: var(--oc-texto);
+      font: inherit;
+    }
+    .pago__acciones {
+      display: flex;
+      gap: 0.75rem;
+    }
     .grilla {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -106,6 +125,7 @@ function textoLimite(n: number | null): string {
                 <th>Identificador</th>
                 <th>Plan</th>
                 <th>Personas</th>
+                <th>Pago hasta</th>
                 <th>Estado</th>
               </tr>
             </thead>
@@ -128,6 +148,27 @@ function textoLimite(n: number | null): string {
                     </select>
                   </td>
                   <td class="oc-mono">{{ c._count.miembros }}</td>
+                  <td class="pago">
+                    <input
+                      type="date"
+                      [attr.aria-label]="'Pago hasta de ' + c.nombre"
+                      [value]="c.pagoHasta ?? ''"
+                      (change)="cambiarPago(c, $any($event.target).value || null)"
+                    />
+                    <span class="pago__acciones">
+                      <button type="button" class="enlace" (click)="sumarMes(c)">+1 mes</button>
+                      @if (c.pagoHasta) {
+                        <button type="button" class="enlace" (click)="cambiarPago(c, null)">
+                          Sin vencimiento
+                        </button>
+                      }
+                    </span>
+                    @if (c.pagoHasta && c.pagoHasta < hoy()) {
+                      <span class="oc-estado oc-estado--error">Vencido · solo lectura</span>
+                    } @else if (c.registroPublico && c.pagoHasta) {
+                      <span class="oc-estado oc-estado--aviso">Se registró solo</span>
+                    }
+                  </td>
                   <td>
                     <button type="button" class="enlace" (click)="alternarCentro(c)">
                       {{ c.activo ? 'Activo · dar de baja' : 'De baja · reactivar' }}
@@ -136,7 +177,7 @@ function textoLimite(n: number | null): string {
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="oc-suave">Todavía no hay centros.</td>
+                  <td colspan="6" class="oc-suave">Todavía no hay centros.</td>
                 </tr>
               }
             </tbody>
@@ -393,6 +434,24 @@ export class Plataforma implements OnInit {
     );
   }
 
+  /** Hoy en Argentina (la plataforma no tiene centro elegido). */
+  protected readonly hoy = signal(hoyEn('America/Argentina/Catamarca'));
+
+  protected cambiarPago(c: CentroPlataforma, pagoHasta: string | null) {
+    return this.hacer(
+      () => this.api.actualizarCentro(c.id, { pagoHasta }),
+      pagoHasta
+        ? `${c.nombre}: pago hasta el ${pagoHasta.split('-').reverse().join('/')}.`
+        : `${c.nombre}: sin vencimiento.`,
+    );
+  }
+
+  /** Suma un mes desde el vencimiento, o desde hoy si ya venció o no tenía. */
+  protected sumarMes(c: CentroPlataforma) {
+    const desde = c.pagoHasta && c.pagoHasta >= this.hoy() ? c.pagoHasta : this.hoy();
+    return this.cambiarPago(c, sumarMes(desde));
+  }
+
   protected alternarCentro(c: CentroPlataforma) {
     return this.hacer(() => this.api.actualizarCentro(c.id, { activo: !c.activo }));
   }
@@ -490,4 +549,12 @@ export class Plataforma implements OnInit {
       this.error.set(mensajeDeError(e, 'No se pudieron cargar los centros y planes.'));
     }
   }
+}
+
+/** "2026-01-31" + 1 mes → "2026-02-28" (si el mes siguiente es más corto, su último día). */
+export function sumarMes(fecha: string): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
+  const destino = new Date(Date.UTC(a, m, Math.min(d, ultimo)));
+  return destino.toISOString().slice(0, 10);
 }

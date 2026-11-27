@@ -6,6 +6,7 @@ import { AsistenciaModule } from './asistencia/asistencia.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AvisosModule } from './avisos/avisos.js';
 import { CentrosModule } from './centros/centros.module.js';
+import { RegistroModule } from './registro/registro.js';
 import { CobrosModule } from './cobros/cobros.module.js';
 import { validateEnv } from './config/env.js';
 import { DictadoModule } from './dictado/dictado.js';
@@ -33,6 +34,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     AuthModule,
     UsuariosModule,
     CentrosModule,
+    RegistroModule,
     SalasModule,
     ProfesionalesModule,
     FinanciadoresModule,

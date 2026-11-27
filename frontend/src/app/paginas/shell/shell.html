@@ -54,7 +54,11 @@
           <app-isotipo [tam]="30" />
         </a>
 
-        <form class="oc-buscador" role="search" (submit)="$event.preventDefault(); buscar(buscador.value)">
+        <form
+          class="oc-buscador"
+          role="search"
+          (submit)="$event.preventDefault(); buscar(buscador.value)"
+        >
           <svg
             aria-hidden="true"
             width="16"
@@ -172,6 +176,16 @@
       </header>
 
       <div class="shell-contenido">
+        @if (avisoPago(); as a) {
+          <p
+            class="oc-alerta shell-pago"
+            [class.oc-alerta--error]="a.vencido"
+            [class.oc-alerta--aviso]="!a.vencido"
+            role="status"
+          >
+            {{ a.texto }}
+          </p>
+        }
         <router-outlet />
       </div>
     </div>
@@ -268,4 +282,3 @@
     </div>
   </div>
 }
-

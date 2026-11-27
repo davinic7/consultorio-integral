@@ -15,7 +15,18 @@ import {
   NOMBRE_MODULO,
 } from '../planes/planes.js';
 import type { PayloadToken } from './auth.types.js';
-import { CLAVE_PUBLICO, CLAVE_ROLES, CLAVE_SUPERADMIN } from './decoradores.js';
+import {
+  CLAVE_CON_PAGO_VENCIDO,
+  CLAVE_PUBLICO,
+  CLAVE_ROLES,
+  CLAVE_SUPERADMIN,
+} from './decoradores.js';
+
+/** Métodos que no cambian nada: siguen andando con el pago vencido. */
+const SOLO_LECTURA = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export const PAGO_VENCIDO =
+  'El período de prueba o el pago del centro venció: el centro está en solo lectura. Para seguir cargando datos, regularizá el pago.';
 
 /**
  * Guard global: toda ruta exige un access token válido salvo @Publico().
@@ -85,6 +96,18 @@ export class AuthGuard implements CanActivate {
           `El plan del centro no incluye ${NOMBRE_MODULO[falta]}`,
         );
       }
+    }
+    if (
+      payload.cid &&
+      !payload.sa &&
+      !SOLO_LECTURA.has(req.method) &&
+      !this.reflector.getAllAndOverride<boolean>(
+        CLAVE_CON_PAGO_VENCIDO,
+        destino,
+      ) &&
+      (await this.modulos.vencido(payload.cid))
+    ) {
+      throw new ForbiddenException(PAGO_VENCIDO);
     }
     return true;
   }

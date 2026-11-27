@@ -38,6 +38,16 @@ export const envSchema = z.object({
    * Acepta también «host:puerto» sin http:// (así la da Render para un servicio
    * privado, ver docs/dictado-whisper.md).
    */
+  /**
+   * Registro público de centros (/registro): cualquiera da de alta su centro con
+   * días de prueba. Cerrado por defecto (docs/decisiones.md §25).
+   */
+  REGISTRO_PUBLICO: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Días de prueba de un centro que se registra solo. */
+  REGISTRO_DIAS_PRUEBA: z.coerce.number().int().min(1).max(365).default(14),
   WHISPER_URL: z.preprocess(
     (v) =>
       typeof v === 'string' && v && !/^[a-z]+:\/\//i.test(v)

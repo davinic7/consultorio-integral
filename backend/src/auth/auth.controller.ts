@@ -27,7 +27,7 @@ import {
 import { AuthService, type RespuestaSesion } from './auth.service.js';
 import type { UsuarioAutenticado } from './auth.types.js';
 import { borrarCookie, refreshDe, responderSesion } from './cookie-sesion.js';
-import { Publico, UsuarioActual } from './decoradores.js';
+import { ConPagoVencido, Publico, UsuarioActual } from './decoradores.js';
 
 /** Límite de intentos de login por IP y por minuto (configurable para tests). */
 const LIMITE_LOGIN = Number(process.env.LOGIN_LIMITE_POR_MIN ?? 10);
@@ -39,6 +39,7 @@ const LIMITE_LOGIN = Number(process.env.LOGIN_LIMITE_POR_MIN ?? 10);
   description:
     'La web manda "cookie": el refresh token viaja en una cookie httpOnly y no en el cuerpo.',
 })
+@ConPagoVencido()
 @Controller('auth')
 export class AuthController {
   constructor(

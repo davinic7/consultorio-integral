@@ -1,0 +1,128 @@
+<main class="login registro">
+  <section class="login__lado-form registro__lado">
+    <div class="login__form registro__form">
+      <div class="oc-marca registro__logo">
+        <app-isotipo [tam]="32" />
+        <span><b>Centro</b>&ngsp;<span>Integral</span></span>
+      </div>
+
+      @if (cargando()) {
+        <p class="oc-suave">Cargando…</p>
+      } @else if (!oferta()?.abierto) {
+        <h1 class="login__titulo">El registro está cerrado</h1>
+        <p class="oc-suave">
+          Por ahora los centros se dan de alta a pedido. Si ya tenés usuario, ingresá.
+        </p>
+        <a routerLink="/login" class="oc-btn oc-btn--primario">Ir a ingresar</a>
+      } @else if (oferta(); as o) {
+        <form [formGroup]="form" (ngSubmit)="registrar()" novalidate class="registro__campos">
+          <div>
+            <h1 class="login__titulo">Registrá tu centro</h1>
+            <p class="oc-suave login__ayuda">
+              Probalo {{ o.diasPrueba }} días. Después, para seguir cargando datos, coordinás el
+              pago con nosotros; mientras tanto, todo lo cargado se puede seguir viendo.
+            </p>
+          </div>
+
+          <label class="oc-campo">
+            Nombre del centro o consultorio
+            <input formControlName="centro" autocomplete="organization" />
+            @if (form.controls.centro.touched && form.controls.centro.invalid) {
+              <small class="oc-campo__error">Escribí el nombre.</small>
+            }
+          </label>
+
+          <fieldset class="registro__planes">
+            <legend>Plan</legend>
+            @for (p of o.planes; track p.codigo) {
+              <label class="registro__plan" [class.elegido]="form.controls.plan.value === p.codigo">
+                <input type="radio" formControlName="plan" [value]="p.codigo" />
+                <span class="registro__plan-nombre">{{ p.nombre }}</span>
+                <span class="oc-mono">
+                  {{ p.precioMensual ? plata(p.precioMensual) + ' por mes' : 'Precio a convenir' }}
+                </span>
+              </label>
+            }
+          </fieldset>
+          @if (plan(); as p) {
+            <p class="oc-suave registro__detalle">
+              Incluye: {{ modulos(p) }}.
+              @for (
+                l of [
+                  limite(p.maxProfesionales, 'profesional', 'profesionales'),
+                  limite(p.maxSalas, 'sala', 'salas'),
+                  limite(p.maxUsuarios, 'persona con acceso', 'personas con acceso'),
+                ];
+                track $index
+              ) {
+                @if (l) {
+                  {{ l }}.
+                }
+              }
+            </p>
+          }
+
+          <label class="oc-campo">
+            Tu nombre y apellido
+            <input formControlName="nombre" autocomplete="name" />
+            @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+              <small class="oc-campo__error">Escribí tu nombre.</small>
+            }
+          </label>
+          <label class="oc-campo">
+            Correo
+            <input type="email" formControlName="email" autocomplete="email" inputmode="email" />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <small class="oc-campo__error">Ingresá un email válido.</small>
+            }
+          </label>
+          <label class="oc-campo">
+            Contraseña
+            <input type="password" formControlName="password" autocomplete="new-password" />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <small class="oc-campo__error">Al menos 10 caracteres.</small>
+            } @else {
+              <small class="oc-suave">
+                Al menos 10 caracteres. Si tu correo ya tiene cuenta, usá esa contraseña.
+              </small>
+            }
+          </label>
+
+          <label class="oc-check">
+            <input type="checkbox" formControlName="atiende" />
+            Atiendo pacientes (tengo agenda propia)
+          </label>
+          @if (form.controls.atiende.value) {
+            <div class="registro__profesional">
+              <label class="oc-campo">
+                Apellido
+                <input formControlName="apellido" autocomplete="family-name" />
+              </label>
+              <label class="oc-campo">
+                Disciplina
+                <input formControlName="disciplina" placeholder="Psicología, Fonoaudiología…" />
+              </label>
+              <label class="oc-campo">
+                Matrícula (opcional)
+                <input formControlName="matricula" />
+              </label>
+            </div>
+          }
+
+          @if (error(); as e) {
+            <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+          }
+
+          <button
+            type="submit"
+            class="oc-btn oc-btn--primario login__entrar"
+            [disabled]="enviando()"
+          >
+            {{ enviando() ? 'Creando tu centro…' : 'Crear mi centro y entrar' }}
+          </button>
+          <p class="oc-suave login__pie">¿Ya tenés usuario? <a routerLink="/login">Ingresá</a>.</p>
+        </form>
+      }
+    </div>
+  </section>
+</main>

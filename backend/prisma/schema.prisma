@@ -183,6 +183,11 @@ model Centro {
   /// Horario visible de la agenda (horas enteras, 0 a 24). La base controla inicio < fin.
   agendaHoraInicio Int @default(7) @map("agenda_hora_inicio") @db.SmallInt
   agendaHoraFin    Int @default(22) @map("agenda_hora_fin") @db.SmallInt
+  /// Hasta qué día está pago el servicio (o la prueba). null: sin vencimiento.
+  /// Vencido, el centro queda en solo lectura. Lo extiende el superadmin al cobrar.
+  pagoHasta       DateTime? @map("pago_hasta") @db.Date
+  /// Se dio de alta solo, desde el registro público.
+  registroPublico Boolean   @default(false) @map("registro_publico")
   creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
