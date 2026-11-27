@@ -136,7 +136,7 @@
         <button
           type="button"
           role="tab"
-          [attr.aria-selected]="pestana() === x.id"
+          [attr.aria-selected]="pestanaActiva() === x.id"
           (click)="elegirPestana(x.id)"
         >
           {{ x.texto }}
@@ -144,7 +144,7 @@
       }
     </div>
 
-    @switch (pestana()) {
+    @switch (pestanaActiva()) {
       @case ('resumen') {
         <div class="ficha__resumen">
           <section class="oc-tarjeta" aria-labelledby="dat-t">

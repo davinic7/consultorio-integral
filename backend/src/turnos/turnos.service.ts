@@ -115,10 +115,24 @@ export function describirCambios(
   return cambios;
 }
 
+function textoDeError(e: unknown): string {
+  return `${(e as Error)?.message ?? ''} ${JSON.stringify((e as { meta?: unknown })?.meta ?? '')}`;
+}
+
 /** La base rechazó por superposición (EXCLUDE turnos_*_sin_superposicion). */
-function esSuperposicion(e: unknown): boolean {
-  const texto = `${(e as Error)?.message ?? ''} ${JSON.stringify((e as { meta?: unknown })?.meta ?? '')}`;
+export function esSuperposicion(e: unknown): boolean {
+  const texto = textoDeError(e);
   return texto.includes('sin_superposicion') || texto.includes('23P01');
+}
+
+/**
+ * Bloqueo mutuo (40P01). Con una restricción EXCLUDE, dos altas simultáneas que se
+ * superponen pueden verse una a la otra sin confirmar y esperarse entre sí:
+ * PostgreSQL corta una de las dos. Al reintentarla, ya choca con la confirmada.
+ */
+export function esBloqueoMutuo(e: unknown): boolean {
+  const texto = textoDeError(e);
+  return texto.includes('40P01') || /deadlock detected/i.test(texto);
 }
 
 @Injectable()
@@ -538,22 +552,24 @@ export class TurnosService {
         continue;
       }
       try {
-        const t = await db.turno.create({
-          data: sinCentro<Prisma.TurnoUncheckedCreateInput>({
-            pacienteId: dto.pacienteId,
-            profesionalId: dto.profesionalId,
-            salaId,
-            inicio,
-            fin,
-            recurrenciaId: recurrencia.id,
-            observaciones: dto.observaciones ?? null,
-            creadoPorId: a.usuarioId,
+        const t = await this.guardar(() =>
+          db.turno.create({
+            data: sinCentro<Prisma.TurnoUncheckedCreateInput>({
+              pacienteId: dto.pacienteId,
+              profesionalId: dto.profesionalId,
+              salaId,
+              inicio,
+              fin,
+              recurrenciaId: recurrencia.id,
+              observaciones: dto.observaciones ?? null,
+              creadoPorId: a.usuarioId,
+            }),
+            include: INCLUDE,
           }),
-          include: INCLUDE,
-        });
+        );
         creados.push(vista(t, a.zona));
       } catch (e) {
-        if (!esSuperposicion(e)) throw e;
+        if (!(e instanceof ConflictException)) throw e;
         conflictos.push({
           fecha,
           motivo: 'El horario se superpone con otro turno',
@@ -832,13 +848,17 @@ export class TurnosService {
 
   /** Guarda y traduce el rechazo de la base por superposición (dos pedidos a la vez). */
   private async guardar<T>(op: () => Promise<T>): Promise<T> {
-    try {
-      return await op();
-    } catch (e) {
-      if (esSuperposicion(e)) {
-        throw new ConflictException('El horario se superpone con otro turno');
+    for (let intento = 1; ; intento++) {
+      try {
+        return await op();
+      } catch (e) {
+        if (esSuperposicion(e)) {
+          throw new ConflictException('El horario se superpone con otro turno');
+        }
+        // Una sola vez: el reintento ya ve el turno confirmado (y responde 409).
+        if (esBloqueoMutuo(e) && intento === 1) continue;
+        throw e;
       }
-      throw e;
     }
   }
 

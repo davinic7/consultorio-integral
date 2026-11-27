@@ -20,7 +20,12 @@ import {
   rangoDeFechas,
   sumarDias,
 } from '../common/tiempo.js';
-import { EstadoAsistencia, Modulo, Prisma, Rol } from '../generated/prisma/client.js';
+import {
+  EstadoAsistencia,
+  Modulo,
+  Prisma,
+  Rol,
+} from '../generated/prisma/client.js';
 import type { ClienteDeCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -41,9 +46,7 @@ export const historialSchema = z
 
 export const planillaSchema = z.object({
   /** Mes en formato AAAA-MM. */
-  mes: z
-    .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'formato AAAA-MM'),
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'formato AAAA-MM'),
   profesionalId: z.uuid().optional(),
 });
 
@@ -216,7 +219,13 @@ export class AsistenciaService {
       },
     });
     if (!paciente) throw new NotFoundException('Paciente no encontrado');
-    return { db, zona: centro.zonaHoraria, filtroProfesional, paciente, centro };
+    return {
+      db,
+      zona: centro.zonaHoraria,
+      filtroProfesional,
+      paciente,
+      centro,
+    };
   }
 }
 

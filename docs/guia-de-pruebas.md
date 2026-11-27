@@ -399,7 +399,7 @@ cd frontend && npx ng test --watch=false
 
 Los e2e usan la base `centro_integral_test` (`TEST_DATABASE_URL`), que se vacía en cada corrida: nunca tocan los datos de desarrollo.
 
-Lint: `npm run lint` en cada carpeta. En esta PC, Windows (Control de aplicaciones) bloquea el ejecutable de las reglas con tipos del lint del backend; mientras tanto: `npx oxlint --ignore-pattern "src/generated/**" src/ test/`.
+Lint: `npm run lint` en cada carpeta. En una PC con Windows donde el Control de aplicaciones bloquea `tsgolint.exe` (el ejecutable de las reglas con tipos del backend), usar `npm run lint:sin-tipos` en `backend`: son las mismas reglas salvo las que necesitan los tipos. El lint completo se corre en Linux (por ejemplo, en una sesión de Claude Code en la nube); el 27/11/2026 pasó limpio.
 
 ---
 

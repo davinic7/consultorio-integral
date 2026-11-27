@@ -18,6 +18,9 @@ import {
  * edición y quién la ve. Las de otros profesionales se marcan "solo lectura".
  */
 @Component({
+  // Atributo sobre <li> a propósito: la línea de tiempo es una lista (<ol>) y cada
+  // evolución tiene que ser su <li> para que el lector de pantalla la anuncie así.
+  // eslint-disable-next-line @angular-eslint/component-selector
   selector: 'li[appEvolucion]',
   imports: [FormsModule],
   templateUrl: './evolucion-expediente.html',
@@ -38,7 +41,8 @@ export class EvolucionExpediente {
   /** La evolución cambió (texto o quién la ve). */
   readonly cambio = output<Nota>();
   readonly aviso = output<string>();
-  readonly error = output<string>();
+  /** Algo falló (el mensaje se puede mostrar). */
+  readonly fallo = output<string>();
 
   private readonly api = inject(NotasApi);
 
@@ -79,7 +83,7 @@ export class EvolucionExpediente {
 
   protected async guardar(): Promise<void> {
     if (estaVacio(this.textoEdicion())) {
-      this.error.emit('La evolución no puede quedar vacía.');
+      this.fallo.emit('La evolución no puede quedar vacía.');
       return;
     }
     this.guardando.set(true);
@@ -91,7 +95,7 @@ export class EvolucionExpediente {
       this.cambio.emit(nueva);
       this.aviso.emit('Cambios guardados. Queda registrada la fecha de la edición.');
     } catch (e) {
-      this.error.emit(mensajeDeError(e, 'No se pudieron guardar los cambios.'));
+      this.fallo.emit(mensajeDeError(e, 'No se pudieron guardar los cambios.'));
     } finally {
       this.guardando.set(false);
     }
@@ -107,7 +111,7 @@ export class EvolucionExpediente {
           : 'Ahora es privada: la ves solo vos.',
       );
     } catch (e) {
-      this.error.emit(mensajeDeError(e, 'No se pudo cambiar quién la ve.'));
+      this.fallo.emit(mensajeDeError(e, 'No se pudo cambiar quién la ve.'));
     }
   }
 }

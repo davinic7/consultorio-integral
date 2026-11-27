@@ -17,4 +17,4 @@ npm run start:dev         # http://localhost:3000/api/v1
 - Datos de un centro: siempre `prisma.paraCentro(centroId)` (ver `src/prisma/centro.ts` y docs/decisiones.md §7)
 - Primer superadmin: `npm run crear-superadmin -- email@dominio.com "Nombre"`
 - Auth: `POST /api/v1/auth/login`, `/refresh`, `/logout`, `/centro`; `GET /api/v1/auth/yo`
-- Lint: `npm run lint` (oxlint)
+- Lint: `npm run lint` (oxlint, con las reglas que usan los tipos); en Windows con `tsgolint.exe` bloqueado, `npm run lint:sin-tipos`

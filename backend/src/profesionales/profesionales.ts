@@ -86,7 +86,7 @@ export class ProfesionalesService {
     return lista.map((p) => vista(p));
   }
 
-  async obtener(centroId: string, id: string, quien: UsuarioAutenticado) {
+  async obtener(centroId: string, id: string) {
     const p = await this.prisma
       .paraCentro(centroId)
       .profesional.findUnique({ where: { id } });
@@ -94,11 +94,7 @@ export class ProfesionalesService {
     return vista(p);
   }
 
-  async crear(
-    centroId: string,
-    dto: CrearProfesionalDto,
-    quien: UsuarioAutenticado,
-  ) {
+  async crear(centroId: string, dto: CrearProfesionalDto) {
     if (dto.usuarioId) await this.validarUsuario(centroId, dto.usuarioId);
     // Nace activo: cuenta para el límite del plan.
     await this.limites.exigirLugar(centroId, 'profesionales');
@@ -112,7 +108,6 @@ export class ProfesionalesService {
     centroId: string,
     id: string,
     dto: ActualizarProfesionalDto,
-    quien: UsuarioAutenticado,
   ) {
     if (dto.usuarioId) await this.validarUsuario(centroId, dto.usuarioId);
     if (dto.activo === true) {
@@ -187,10 +182,9 @@ export class ProfesionalesController {
   @Roles(Rol.admin, Rol.recepcion, Rol.profesional)
   obtener(
     @CentroActual() centroId: string,
-    @UsuarioActual() quien: UsuarioAutenticado,
     @Param('id', { schema: idParam }) id: string,
   ) {
-    return this.profesionales.obtener(centroId, id, quien);
+    return this.profesionales.obtener(centroId, id);
   }
 
   @Post()
@@ -198,10 +192,9 @@ export class ProfesionalesController {
   @ApiBodyZod(crearProfesionalSchema)
   crear(
     @CentroActual() centroId: string,
-    @UsuarioActual() quien: UsuarioAutenticado,
     @Body({ schema: crearProfesionalSchema }) dto: CrearProfesionalDto,
   ) {
-    return this.profesionales.crear(centroId, dto, quien);
+    return this.profesionales.crear(centroId, dto);
   }
 
   @Patch(':id')
@@ -209,12 +202,11 @@ export class ProfesionalesController {
   @ApiBodyZod(actualizarProfesionalSchema)
   actualizar(
     @CentroActual() centroId: string,
-    @UsuarioActual() quien: UsuarioAutenticado,
     @Param('id', { schema: idParam }) id: string,
     @Body({ schema: actualizarProfesionalSchema })
     dto: ActualizarProfesionalDto,
   ) {
-    return this.profesionales.actualizar(centroId, id, dto, quien);
+    return this.profesionales.actualizar(centroId, id, dto);
   }
 }
 

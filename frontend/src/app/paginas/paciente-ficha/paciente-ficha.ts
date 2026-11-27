@@ -72,7 +72,7 @@ export class PacienteFicha implements OnInit {
    * ?pestana=expediente abre directo el Expediente (por ejemplo, desde la píldora del
    * dictado); ?pestana=pagos, los pagos y órdenes (al volver de la planilla de una orden).
    */
-  readonly pestanaPedida = input<string | undefined>(undefined, { alias: 'pestana' });
+  readonly pestana = input<string>();
 
   private readonly api = inject(PacientesApi);
   private readonly profesionalesApi = inject(ProfesionalesApi);
@@ -119,7 +119,7 @@ export class PacienteFicha implements OnInit {
   protected readonly historial = signal<HistorialAsistencia | null>(null);
   protected readonly prestaciones = signal<Prestacion[]>([]);
   protected readonly ordenes = signal<Orden[]>([]);
-  protected readonly pestana = signal<Pestana>('resumen');
+  protected readonly pestanaActiva = signal<Pestana>('resumen');
   protected readonly pestanas = computed(() => {
     const p: { id: Pestana; texto: string }[] = [
       { id: 'resumen', texto: 'Resumen' },
@@ -236,7 +236,7 @@ export class PacienteFicha implements OnInit {
   }
 
   protected elegirPestana(p: Pestana): void {
-    this.pestana.set(p);
+    this.pestanaActiva.set(p);
     this.guardado.set(false);
   }
 
@@ -273,10 +273,10 @@ export class PacienteFicha implements OnInit {
         this.mostrar(paciente);
         void this.cargarHistorial(paciente.id);
         void this.cargarCobros();
-        if (this.pestanaPedida() === 'expediente' && this.escribeNotas()) {
-          this.pestana.set('expediente');
-        } else if (this.pestanaPedida() === 'pagos' && this.conCobros()) {
-          this.pestana.set('pagos');
+        if (this.pestana() === 'expediente' && this.escribeNotas()) {
+          this.pestanaActiva.set('expediente');
+        } else if (this.pestana() === 'pagos' && this.conCobros()) {
+          this.pestanaActiva.set('pagos');
         }
       }
     } catch (e) {
