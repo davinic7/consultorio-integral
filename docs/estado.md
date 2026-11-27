@@ -86,7 +86,6 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Precios de los planes: hoy en 0, falta la política comercial.
 - Lint del backend: Windows (Control de aplicaciones) bloquea `tsgolint.exe`, el ejecutable de las reglas con tipos. Se corre `oxlint` sin `--type-aware` hasta resolverlo.
 - Avisos: hoy se consultan cada minuto; más adelante, notificaciones push en la app móvil.
-- Cobros: un faltazo sin aviso de un particular no genera cobro (en la referencia PHP sí se cobraba); decidir si se agrega como regla por centro.
 
 ## Desarrollo sin PostgreSQL instalado
 
