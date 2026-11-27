@@ -148,6 +148,11 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   );
 
   constructor() {
+    // La píldora o la tarjeta del expediente piden volver al dictado en curso.
+    effect(() => {
+      if (!this.dictado.pedidoDeVolver()) return;
+      untracked(() => this.volverAlDictado());
+    });
     // Cuando termina un dictado de este paciente, su texto ya está en el borrador.
     effect(() => {
       const r = this.dictado.resultado();
@@ -205,8 +210,22 @@ export class PanelEvolucion implements OnInit, OnDestroy {
     this.enfocar('texto-evolucion');
   }
 
+  /** Vuelve a mostrar el dictado en curso de este paciente (después de achicarlo). */
+  volverAlDictado(): void {
+    if (this.dictado.paciente()?.id === this.pacienteId() && this.dictado.ocupado()) {
+      this.modo.set('dictar');
+    }
+  }
+
   /** Abre el dictado. Lo que haya escrito se guarda antes, para no pisarlo. */
   async dictar(): Promise<void> {
+    const otro = this.dictado.paciente();
+    if (this.dictado.ocupado() && otro && otro.id !== this.pacienteId()) {
+      this.aviso.emit(
+        `Hay un dictado en curso de ${otro.nombre || 'otro paciente'}: terminalo antes de empezar otro.`,
+      );
+      return;
+    }
     if (this.pendiente) await this.guardarBorrador();
     const turno =
       this.modo() === 'escribir'
@@ -367,6 +386,14 @@ export class PanelEvolucion implements OnInit, OnDestroy {
     }
     this.modo.set('inicio');
     if (this.borrador()) this.aviso.emit('El borrador quedó guardado: lo seguís cuando quieras.');
+  }
+
+  /** Achicar: el panel se cierra y la grabación sigue; se vuelve con la tarjeta o la píldora. */
+  protected achicar(): void {
+    this.modo.set('inicio');
+    this.aviso.emit(
+      'El dictado sigue grabando. Volvés con la tarjeta de arriba o con la píldora de la barra.',
+    );
   }
 
   /** Desde el dictado: vuelve al expediente; lo que esté en curso sigue solo. */

@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { mensajeDeError, NotasApi } from '../../core/api/api';
 import type { BorradorNota, Nota, SesionesNota } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
-import { DictadoService } from '../../core/dictado/dictado.service';
+import { DictadoService, MAX_INTENTOS } from '../../core/dictado/dictado.service';
+import { mmss } from './dictado-panel';
 import {
   AUTORES,
   agruparPorMes,
@@ -39,7 +40,7 @@ export class ExpedientePaciente implements OnInit {
 
   private readonly api = inject(NotasApi);
   private readonly auth = inject(AuthService);
-  private readonly dictado = inject(DictadoService);
+  protected readonly dictado = inject(DictadoService);
 
   /** Dictar y Escribir con el mismo peso, si el plan y el servidor permiten dictar. */
   protected readonly puedeDictar = computed(
@@ -86,6 +87,62 @@ export class ExpedientePaciente implements OnInit {
     const total = `${lista.length} ${lista.length === 1 ? 'evolución' : 'evoluciones'}`;
     return `${total} · ${mias} ${mias === 1 ? 'tuya' : 'tuyas'} · ${lista.length - mias} del equipo`;
   });
+
+  /** Dictado de este paciente en curso con el panel cerrado: tarjeta para volver. */
+  protected readonly dictadoEnCurso = computed(() => {
+    const d = this.dictado;
+    const fase = d.fase();
+    if (this.modo() !== 'inicio' || !d.ocupado() || d.paciente()?.id !== this.pacienteId()) {
+      return null;
+    }
+    if (fase === 'grabando' || fase === 'pausado') {
+      return {
+        vivo: fase === 'grabando',
+        titulo: fase === 'grabando' ? 'Grabando' : 'Dictado en pausa',
+        detalle: mmss(d.segundos()),
+        porcentaje: null,
+      };
+    }
+    const t = d.trabajo();
+    const porcentaje =
+      fase === 'enviando'
+        ? Math.round(d.subida() * 100)
+        : t?.duracionSeg
+          ? Math.round((t.procesadoSeg / t.duracionSeg) * 100)
+          : 0;
+    return {
+      vivo: false,
+      titulo: 'Borrador en camino',
+      detalle:
+        fase === 'enviando' ? 'Mandando la grabación, cifrada' : 'Convirtiendo la voz en texto',
+      porcentaje,
+    };
+  });
+
+  /** Grabaciones de este paciente que el servidor no pudo transcribir. */
+  protected readonly conError = computed(() =>
+    this.dictado
+      .pendientes()
+      .filter((p) => p.pacienteId === this.pacienteId() && p.intentos >= MAX_INTENTOS)
+      .map((p) => ({
+        id: p.id,
+        detalle: `${fechaYHora(p.creadoEn, this.zona(), this.hoy())} · ${mmss(p.duracionSeg)} de audio`,
+      })),
+  );
+
+  protected volverAlDictado(): void {
+    this.dictado.volverAlPanel();
+  }
+
+  protected reintentarGrabacion(id: string): void {
+    void this.dictado.reintentarGuardada(id);
+  }
+
+  protected descartarGrabacion(id: string): void {
+    if (confirm('¿Descartar esta grabación? No se va a poder transcribir.')) {
+      void this.dictado.descartarGuardada(id);
+    }
+  }
 
   protected readonly resumenBorrador = computed(() => {
     const b = this.borrador();

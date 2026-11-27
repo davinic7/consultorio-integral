@@ -1,5 +1,20 @@
-import { Component, computed, inject, input, output } from '@angular/core';
-import { AVISO_SEGUNDOS, DictadoService, MAX_SEGUNDOS } from '../../core/dictado/dictado.service';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  AVISO_SEGUNDOS,
+  DictadoService,
+  MAX_INTENTOS,
+  MAX_SEGUNDOS,
+} from '../../core/dictado/dictado.service';
 import { local } from '../../core/expediente';
 
 /** "02:47" */
@@ -33,6 +48,41 @@ export class DictadoPanel {
   readonly volver = output<void>();
   /** Pidió descartar lo que está grabando: lo confirma el panel. */
   readonly descartar = output<void>();
+  /** Achicar: el panel se cierra y la grabación sigue (la píldora y la tarjeta vuelven). */
+  readonly achicar = output<void>();
+
+  /** Vista de la grabación: tiene el foco para los atajos de teclado. */
+  private readonly vistaGrabacion = viewChild<ElementRef<HTMLElement>>('grabacion');
+
+  constructor() {
+    // Al empezar a grabar, el foco va a la vista de la grabación: así Espacio, Enter y
+    // Esc funcionan sin tocar nada más (y el lector de pantalla anuncia «Grabando»).
+    effect(() => {
+      const el = this.vistaGrabacion()?.nativeElement;
+      if (el && untracked(() => this.d.fase() === 'grabando')) el.focus({ preventScroll: true });
+    });
+  }
+
+  /**
+   * Atajos con el foco en la grabación (no en un botón ni en un campo, que usan
+   * Espacio y Enter para lo suyo): Espacio pausa o reanuda, Enter termina y Esc
+   * pide confirmar el descarte.
+   */
+  protected atajo(e: KeyboardEvent): void {
+    const objetivo = e.target as HTMLElement | null;
+    if (objetivo?.closest('button, input, textarea, select, a')) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (this.d.fase() === 'grabando') this.d.pausar();
+      else this.d.reanudar();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      void this.d.terminar();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.descartar.emit();
+    }
+  }
 
   protected readonly d = inject(DictadoService);
   protected readonly maximo = mmss(MAX_SEGUNDOS);
@@ -70,7 +120,7 @@ export class DictadoPanel {
       id: p.id,
       quien: p.pacienteId === this.d.paciente()?.id ? this.d.paciente()!.nombre : 'Otro paciente',
       detalle: `${local(p.creadoEn, this.zona()).hora} · ${mmss(p.duracionSeg)} de audio`,
-      error: p.intentos >= 3,
+      error: p.intentos >= MAX_INTENTOS,
     })),
   );
 }

@@ -25,6 +25,8 @@ function dictadoFalso() {
     terminar: vi.fn(),
     reintentar: vi.fn(),
     descartarPendiente: vi.fn(),
+    reintentarGuardada: vi.fn(),
+    descartarGuardada: vi.fn(),
   };
 }
 
@@ -158,5 +160,60 @@ describe('Panel de dictado', () => {
     expect(el.textContent).toContain('Código TR-02');
     boton('Reintentar')!.click();
     expect(d.reintentar).toHaveBeenCalled();
+  });
+
+  it('grabando: Achicar avisa al panel; la grabación sigue', () => {
+    d.fase.set('grabando');
+    const { fixture, boton } = crear();
+    const achicar = vi.fn();
+    fixture.componentInstance.achicar.subscribe(achicar);
+    boton('Achicar')!.click();
+    expect(achicar).toHaveBeenCalled();
+    expect(d.terminar).not.toHaveBeenCalled();
+    expect(d.pausar).not.toHaveBeenCalled();
+  });
+
+  it('atajos: Espacio pausa o reanuda, Enter termina, Esc pide descartar', () => {
+    d.fase.set('grabando');
+    const { fixture, el } = crear();
+    const descartar = vi.fn();
+    fixture.componentInstance.descartar.subscribe(descartar);
+    const vista = el.querySelector('.dic--grabando') as HTMLElement;
+    // Al empezar a grabar, el foco queda en la grabación.
+    expect(document.activeElement).toBe(vista);
+    const tecla = (key: string, en: HTMLElement = vista) => {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      en.dispatchEvent(e);
+      return e;
+    };
+    expect(tecla(' ').defaultPrevented).toBe(true);
+    expect(d.pausar).toHaveBeenCalledTimes(1);
+    d.fase.set('pausado');
+    fixture.detectChanges();
+    tecla(' ');
+    expect(d.reanudar).toHaveBeenCalledTimes(1);
+    tecla('Enter');
+    expect(d.terminar).toHaveBeenCalledTimes(1);
+    tecla('Escape');
+    expect(descartar).toHaveBeenCalledTimes(1);
+    // Con el foco en un botón, Espacio y Enter son del botón.
+    const boton = vista.querySelector('button') as HTMLButtonElement;
+    expect(tecla('Enter', boton).defaultPrevented).toBe(false);
+    expect(d.terminar).toHaveBeenCalledTimes(1);
+  });
+
+  it('en espera: una grabación con error se puede reintentar o descartar', () => {
+    d.fase.set('sin_conexion');
+    d.pendientes.set([pendiente('a', 'p1'), { ...pendiente('b', 'p1'), intentos: 3 }]);
+    const { el, boton } = crear();
+    expect(el.querySelectorAll('.dic__cola-acciones')).toHaveLength(1);
+    boton('Reintentar')!.click();
+    expect(d.reintentarGuardada).toHaveBeenCalledWith('b');
+    (
+      Array.from(el.querySelectorAll('.dic__cola-acciones button')).find((b) =>
+        b.textContent?.includes('Descartar'),
+      ) as HTMLButtonElement
+    ).click();
+    expect(d.descartarGuardada).toHaveBeenCalledWith('b');
   });
 });

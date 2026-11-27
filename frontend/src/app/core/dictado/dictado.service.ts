@@ -35,7 +35,7 @@ export const MAX_SEGUNDOS = 600;
 export const AVISO_SEGUNDOS = 540;
 const MIN_SEGUNDOS = 0.5;
 /** Fallas del servidor antes de dejar de reintentar solo (los cortes de señal no cuentan). */
-const MAX_INTENTOS = 3;
+export const MAX_INTENTOS = 3;
 /** Después de un corte, se vuelve a probar cada tanto: la señal puede volver sin aviso. */
 const REINTENTO_MS = 30_000;
 const CLAVE_EXPLICADO = 'ci-dictado-explicado';
@@ -142,6 +142,8 @@ export class DictadoService {
   readonly resultado = signal<ResultadoDictado | null>(null);
   /** null: todavía no se preguntó al servidor. */
   readonly disponible = signal<boolean | null>(null);
+  /** Cambia cuando alguien pide volver al dictado en curso (la píldora o la tarjeta). */
+  readonly pedidoDeVolver = signal(0);
 
   readonly casiLimite = computed(() => this.segundos() >= AVISO_SEGUNDOS);
   readonly ocupado = computed(() =>
@@ -353,6 +355,29 @@ export class DictadoService {
     this.limpiarError();
     this.fase.set('enviando');
     await this.enviar(p, true);
+  }
+
+  /** Pide abrir el panel del dictado en curso (si su ficha ya está abierta, se abre ahí). */
+  volverAlPanel(): void {
+    this.pedidoDeVolver.update((n) => n + 1);
+  }
+
+  /** Una grabación guardada que falló varias veces: se vuelve a probar desde cero. */
+  async reintentarGuardada(id: string): Promise<void> {
+    const s = this.sesionActual();
+    if (!s) return;
+    const p = (await listarPendientes(s.centroId, s.usuarioId)).find((x) => x.id === id);
+    if (!p) return void this.refrescarPendientes();
+    p.intentos = 0;
+    await guardarPendiente(p);
+    await this.procesarCola();
+  }
+
+  /** Borra del dispositivo una grabación guardada (la persona decide no transcribirla). */
+  async descartarGuardada(id: string): Promise<void> {
+    if (id === this.enCurso) return this.descartarPendiente();
+    await borrarPendiente(id);
+    await this.refrescarPendientes();
   }
 
   /** Borra del dispositivo la grabación del error en pantalla. */

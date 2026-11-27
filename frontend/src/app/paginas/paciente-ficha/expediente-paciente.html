@@ -98,6 +98,65 @@
       <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
     }
 
+    @if (dictadoEnCurso(); as c) {
+      <article
+        class="exp__en-camino"
+        [class.exp__en-camino--vivo]="c.vivo"
+        aria-labelledby="exp-en-camino"
+      >
+        <div class="exp__borrador-cabecera">
+          <h3 id="exp-en-camino" class="exp__en-camino-titulo">
+            <span class="exp__punto" aria-hidden="true"></span>{{ c.titulo }}
+          </h3>
+          <span class="oc-mono">
+            {{ c.porcentaje === null ? c.detalle : c.porcentaje + ' %' }}
+          </span>
+        </div>
+        @if (c.porcentaje !== null) {
+          <p class="oc-suave exp__resumen">{{ c.detalle }}. Aparece en el borrador al terminar.</p>
+          <div
+            class="exp__progreso"
+            role="progressbar"
+            aria-label="Avance del dictado"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="c.porcentaje"
+          >
+            <span [style.width.%]="c.porcentaje"></span>
+          </div>
+        }
+        <div>
+          <button type="button" class="oc-btn oc-btn--chico" (click)="volverAlDictado()">
+            Ver el dictado
+          </button>
+        </div>
+      </article>
+    }
+
+    @for (g of conError(); track g.id) {
+      <article class="exp__con-error" aria-label="Grabación sin transcribir">
+        <div class="exp__borrador-cabecera">
+          <h3>No se pudo transcribir una grabación</h3>
+          <span class="oc-mono oc-suave">{{ g.detalle }}</span>
+        </div>
+        <p class="exp__resumen">
+          Sigue guardada en este dispositivo, cifrada. Podés volver a probar o descartarla.
+        </p>
+        <div class="exp__botones-chicos">
+          <button type="button" class="oc-btn oc-btn--chico" (click)="reintentarGrabacion(g.id)">
+            Reintentar
+          </button>
+          <button
+            type="button"
+            class="oc-btn oc-btn--chico oc-btn--fantasma"
+            (click)="descartarGrabacion(g.id)"
+          >
+            Descartar
+          </button>
+        </div>
+      </article>
+    }
+
     @if (borrador() && modo() === 'inicio') {
       <article class="exp__borrador" aria-labelledby="exp-borrador">
         <div class="exp__borrador-cabecera">

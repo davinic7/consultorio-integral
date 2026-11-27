@@ -1,3 +1,4 @@
+import { DictadoService } from '../../core/dictado/dictado.service';
 import { TestBed } from '@angular/core/testing';
 import { NotasApi } from '../../core/api/api';
 import type { Nota } from '../../core/api/modelos';
@@ -209,5 +210,87 @@ describe('Expediente del paciente', () => {
     expect(el.querySelector('.pan__opcion[aria-pressed="true"]')?.textContent).toContain(
       'Compartida',
     );
+  });
+
+  it('con el dictado achicado muestra la tarjeta para volver, y el avance al transcribir', async () => {
+    api.listar.mockResolvedValue([PROPIA]);
+    const d = TestBed.inject(DictadoService);
+    const volver = vi.spyOn(d, 'volverAlPanel');
+    const { fixture, el } = await crear();
+    // Empezó a dictar y achicó: el panel está cerrado y la grabación sigue.
+    d.paciente.set({ id: 'pac-1', nombre: 'Lucía' });
+    d.fase.set('grabando');
+    d.segundos.set(167);
+    fixture.detectChanges();
+    const tarjeta = () => el.querySelector('.exp__en-camino') as HTMLElement | null;
+    expect(tarjeta()?.textContent).toContain('Grabando');
+    expect(tarjeta()?.textContent).toContain('02:47');
+    (tarjeta()!.querySelector('button') as HTMLButtonElement).click();
+    expect(volver).toHaveBeenCalled();
+    // «Ver el dictado» abre el panel: la tarjeta deja lugar al dictado.
+    await refrescar(fixture);
+    expect(tarjeta()).toBeNull();
+    expect(el.querySelector('app-dictado-panel')).not.toBeNull();
+    // Lo vuelve a achicar.
+    (
+      Array.from(el.querySelectorAll('app-dictado-panel button')).find((b) =>
+        b.textContent?.includes('Achicar'),
+      ) as HTMLButtonElement
+    ).click();
+    await refrescar(fixture);
+    expect(tarjeta()?.textContent).toContain('Grabando');
+
+    d.fase.set('transcribiendo');
+    d.trabajo.set({
+      id: 't1',
+      estado: 'transcribiendo',
+      duracionSeg: 100,
+      procesadoSeg: 62,
+      antes: 0,
+      dudosas: [],
+      sinTexto: false,
+    } as never);
+    fixture.detectChanges();
+    expect(tarjeta()?.textContent).toContain('Borrador en camino');
+    expect(tarjeta()?.textContent).toContain('62 %');
+
+    // De otro paciente, no se muestra acá.
+    d.paciente.set({ id: 'otro', nombre: 'Juan' });
+    fixture.detectChanges();
+    expect(tarjeta()).toBeNull();
+    d.fase.set('inactivo');
+  });
+
+  it('una grabación que no se pudo transcribir se reintenta o se descarta desde la línea de tiempo', async () => {
+    api.listar.mockResolvedValue([PROPIA]);
+    const d = TestBed.inject(DictadoService);
+    const reintentar = vi.spyOn(d, 'reintentarGuardada').mockResolvedValue();
+    const descartar = vi.spyOn(d, 'descartarGuardada').mockResolvedValue();
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const base = {
+      centroId: 'c1',
+      usuarioId: 'u1',
+      turnoId: null,
+      duracionSeg: 90,
+      creadoEn: '2026-11-12T14:05:00Z',
+      versionClave: 1,
+      paquete: new ArrayBuffer(0),
+    };
+    d.pendientes.set([
+      { ...base, id: 'g1', pacienteId: 'pac-1', intentos: 3 },
+      { ...base, id: 'g2', pacienteId: 'pac-1', intentos: 1 },
+      { ...base, id: 'g3', pacienteId: 'otro', intentos: 3 },
+    ]);
+    const { el } = await crear();
+    const tarjetas = el.querySelectorAll('.exp__con-error');
+    expect(tarjetas).toHaveLength(1);
+    expect(tarjetas[0].textContent).toContain('01:30 de audio');
+    const botones = tarjetas[0].querySelectorAll('button');
+    (botones[0] as HTMLButtonElement).click();
+    expect(reintentar).toHaveBeenCalledWith('g1');
+    (botones[1] as HTMLButtonElement).click();
+    expect(descartar).toHaveBeenCalledWith('g1');
+    confirmar.mockRestore();
+    d.pendientes.set([]);
   });
 });

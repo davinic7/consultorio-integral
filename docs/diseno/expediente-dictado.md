@@ -90,11 +90,13 @@ Mientras graba o transcribe, en escritorio la barra superior muestra una píldor
 - **Frontend:** `core/dictado/` (grabación, WAV de 16 kHz, cifrado con WebCrypto, cola en IndexedDB y el servicio global `DictadoService`), `paginas/paciente-ficha/dictado-panel.*` (los estados del dictado) y `paginas/shell/pildora-dictado.ts` (la píldora de la barra superior, también en el celular). El dictado sigue aunque se cambie de pantalla; la píldora lleva de vuelta a `/pacientes/:id?pestana=expediente`.
 - **Backend:** `src/dictado/` (claves, paquete cifrado, WAV, cola de trabajos y motores) y `NotasService.sumarAlBorrador`. El texto va directo al borrador del servidor: la consulta del trabajo nunca devuelve texto.
 - **Para desarrollar:** sin `DICTADO_MOTOR`, el motor simulado devuelve «Texto de prueba del dictado: N segundos de audio.» después de 0,7 s. Hoy solo el plan Individual Full trae el módulo `dictado`; para probarlo en Centro Demo hay que sumárselo al plan desde la pantalla de planes del superadmin.
-- **Diferencias con el lienzo, para más adelante:**
-  - No hay botón «Achicar» al grabar: se puede ir a otra pantalla y la grabación sigue, con la píldora para volver.
-  - Mientras transcribe no está la tarjeta punteada «Borrador en camino» en la línea de tiempo ni la barra flotante del celular: el avance se ve en la píldora.
-  - Faltan los atajos de teclado del panel (Espacio, Enter, Esc) y la disposición horizontal del teléfono girado (la grabación no se corta, pero se ve en columna).
-  - En la lista «En espera», una grabación que falló 3 veces en el servidor queda con «ERROR» y no se puede reintentar ni descartar desde ahí: solo se borra al cerrar sesión.
+- **Lo que quedaba del lienzo (hecho el 27/11/2026):**
+  - **Achicar** mientras graba: el panel se cierra y la grabación sigue. En la línea de tiempo aparece una tarjeta «Grabando · 02:47» con «Ver el dictado»; la píldora de la barra también lleva de vuelta (`DictadoService.volverAlPanel`), aunque la ficha ya esté abierta.
+  - **Borrador en camino:** mientras se manda o se transcribe, la misma tarjeta muestra el porcentaje y una barra de avance. No hay barra flotante aparte en el celular: la píldora está siempre visible arriba.
+  - **Atajos de teclado:** al empezar a grabar, el foco va a la grabación; ahí Espacio pausa o reanuda, Enter termina y Esc pide confirmar el descarte. Con el foco en un botón o un campo, esas teclas son del botón. En pantallas táctiles no se muestra la ayuda de los atajos.
+  - **Teléfono girado** (horizontal y de menos de 32 rem de alto): anillo y tiempo a la izquierda, controles en columna a la derecha, sin las barras de nivel.
+  - **Grabaciones con error:** una grabación que falló 3 veces en el servidor se puede reintentar (vuelve a contar desde cero) o descartar desde la lista «En espera» y desde una tarjeta en la línea de tiempo del paciente.
+- Detalle que queda: si se cambia de paciente con un dictado en curso, «Dictar» avisa que hay uno de otro paciente en vez de abrir un segundo dictado.
 
 ## Orden de implementación
 

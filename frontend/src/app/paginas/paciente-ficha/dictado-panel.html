@@ -88,7 +88,34 @@
     </div>
   </div>
 } @else if (enGrabacion()) {
-  <div class="dic dic--grabando" [class.dic--vivo]="grabando()">
+  <div
+    #grabacion
+    class="dic dic--grabando"
+    [class.dic--vivo]="grabando()"
+    tabindex="-1"
+    aria-label="Dictado. Espacio pausa o reanuda, Enter termina, Escape descarta."
+    (keydown)="atajo($event)"
+  >
+    <button
+      type="button"
+      class="dic__achicar oc-btn oc-btn--fantasma oc-btn--chico"
+      (click)="achicar.emit()"
+    >
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+      </svg>
+      Achicar
+    </button>
     <p class="dic__franja" role="status">
       @if (grabando()) {
         <span class="dic__punto" aria-hidden="true"></span>GRABANDO
@@ -160,6 +187,9 @@
         otro.
       </p>
     }
+    <p class="oc-mono oc-suave dic__atajos" aria-hidden="true">
+      Espacio pausa · Enter termina · Esc descarta
+    </p>
     <div class="dic__controles">
       <button type="button" class="dic__control" (click)="descartar.emit()">
         <span class="dic__circulo dic__circulo--peligro" aria-hidden="true">
@@ -282,6 +312,16 @@
           <span class="dic__cola-quien">{{ p.quien }}</span>
           <span class="oc-suave">{{ p.detalle }}</span>
           <span class="oc-mono dic__cola-estado">{{ p.error ? 'ERROR' : 'ESPERA' }}</span>
+          @if (p.error) {
+            <span class="dic__cola-acciones">
+              <button type="button" class="enlace" (click)="d.reintentarGuardada(p.id)">
+                Reintentar
+              </button>
+              <button type="button" class="enlace dic__peligro" (click)="d.descartarGuardada(p.id)">
+                Descartar
+              </button>
+            </span>
+          }
         </li>
       }
     </ul>

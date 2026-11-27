@@ -20,6 +20,7 @@ import { mmss } from '../paciente-ficha/dictado-panel';
           [class.pil--aviso]="v.aviso"
           [routerLink]="['/pacientes', v.pacienteId]"
           [queryParams]="{ pestana: 'expediente' }"
+          (click)="d.volverAlPanel()"
           [attr.aria-label]="v.etiqueta"
           [title]="v.etiqueta"
         >
@@ -83,7 +84,7 @@ import { mmss } from '../paciente-ficha/dictado-panel';
   `,
 })
 export class PildoraDictado {
-  private readonly d = inject(DictadoService);
+  protected readonly d = inject(DictadoService);
 
   protected readonly vista = computed(() => {
     const fase = this.d.fase();

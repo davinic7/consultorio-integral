@@ -328,6 +328,77 @@
     font-size: 0.6875rem;
     color: var(--oc-aviso-texto);
   }
+
+  &__cola-acciones {
+    display: flex;
+    gap: 1rem;
+  }
+
+  // ───────── Grabando: achicar, atajos y teléfono girado ─────────
+
+  &--grabando {
+    position: relative;
+
+    &:focus-visible {
+      outline: 3px solid var(--oc-acento);
+      outline-offset: 4px;
+      border-radius: var(--oc-radio);
+    }
+  }
+
+  &__achicar {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  &__atajos {
+    margin: 0;
+    text-align: center;
+    font-size: 0.6875rem;
+
+    @media (pointer: coarse) {
+      display: none;
+    }
+  }
+}
+
+// Teléfono girado: anillo y tiempo a la izquierda, controles en columna a la derecha.
+@media (orientation: landscape) and (max-height: 32rem) {
+  .dic--grabando {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'franja franja' 'anillo controles' 'reloj controles';
+    align-items: center;
+    column-gap: 1.5rem;
+
+    > .oc-alerta {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .dic__franja {
+    grid-area: franja;
+  }
+
+  .dic__anillo {
+    grid-area: anillo;
+  }
+
+  .dic__reloj {
+    grid-area: reloj;
+  }
+
+  .dic__controles {
+    grid-area: controles;
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .dic__barras,
+  .dic__atajos {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

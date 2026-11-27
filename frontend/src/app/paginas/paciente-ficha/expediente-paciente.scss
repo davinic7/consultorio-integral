@@ -83,7 +83,9 @@ h2 {
     font-size: 0.78125rem;
   }
 
-  &__borrador {
+  &__borrador,
+  &__en-camino,
+  &__con-error {
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
@@ -199,4 +201,64 @@ h2 {
     min-height: 3.5rem;
     font-size: 0.9375rem;
   }
+}
+
+// Dictado en curso con el panel cerrado, y grabaciones que no se pudieron transcribir.
+.exp__en-camino--vivo {
+  border-style: solid;
+  border-color: var(--oc-acento);
+}
+
+.exp__en-camino-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.exp__punto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--oc-acento);
+}
+
+.exp__en-camino--vivo .exp__punto {
+  animation: titila 1.4s ease-in-out infinite;
+}
+
+@keyframes titila {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp__en-camino--vivo .exp__punto {
+    animation: none;
+  }
+}
+
+.exp__progreso {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--oc-pista);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--oc-acento);
+    transition: width 600ms ease;
+  }
+}
+
+.exp__con-error {
+  border-color: var(--oc-error-borde);
+  background: var(--oc-error-fondo);
+}
+
+.exp__botones-chicos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
