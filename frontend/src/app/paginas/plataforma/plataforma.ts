@@ -12,6 +12,7 @@ import { MODULOS, NOMBRE_MODULO } from '../../core/auth/modulos';
 import { plata } from '../../core/cobros';
 import { CampoFormato } from '../../core/formulario/campo-formato';
 import { ResultadoAccion } from '../../core/formulario/resultado-accion';
+import { PlataformaArca } from './plataforma-arca';
 
 /** Copia editable de un plan (módulos como conjunto). */
 interface PlanEditable {
@@ -48,7 +49,7 @@ function textoLimite(n: number | null): string {
  */
 @Component({
   selector: 'app-plataforma',
-  imports: [ReactiveFormsModule, FormsModule, CampoFormato, ResultadoAccion],
+  imports: [ReactiveFormsModule, FormsModule, CampoFormato, ResultadoAccion, PlataformaArca],
   styles: `
     .grilla {
       display: grid;
@@ -333,6 +334,8 @@ function textoLimite(n: number | null): string {
           </div>
         </form>
       </section>
+
+      <app-plataforma-arca />
     </main>
   `,
 })

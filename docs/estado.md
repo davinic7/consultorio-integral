@@ -85,6 +85,14 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Resultado al lado del botón** (`<app-resultado>`): «guardado» en verde (se va solo a los 4 s) o el error en rojo, junto al botón que lo disparó, en la ficha, Facturación (datos fiscales, pedido, certificado, probar), Obras sociales, Profesionales, Salas, Usuarios, órdenes del paciente, detalle del cobro, acuerdos, faltazos, Plataforma, la barra de elegidas en Cobros, la conciliación y Presentación. Los errores de acciones sobre listas siguen arriba de la página.
 - Tests: 8 de frontend (`formato.spec.ts`). Probado en el navegador con la base local.
 
+## ARCA por delegación (26/11/2026)
+
+- Un emisor puede elegir en **Facturación → Datos fiscales → Conexión con ARCA** facturar «delegando en el sistema» en vez de usar su propio certificado: en ARCA delega «Facturación electrónica» en el CUIT de la plataforma, y la pantalla le muestra ese CUIT y el nombre del certificado. Los que ya usaban certificado propio siguen igual.
+- **Plataforma → Facturación ARCA por delegación** (superadmin): CUIT y alias del sistema, pedido de certificado con la clave generada y cifrada en el servidor, certificado y prueba, por ambiente; y la lista de delegaciones de los centros para aprobar o quitar cada CUIT. Sin aprobación no se factura (ver por qué en [decisiones.md](decisiones.md) §24). API `/plataforma/arca`.
+- Migración `arca_delegacion` (con `vuelta-atras.sql`): `config_fiscal.conexion` y `delegacion_cuit`, y la tabla global `proveedor_arca`. Guía: [arca-paso-a-paso.md](arca-paso-a-paso.md), «Facturar por delegación».
+- Tests: 7 e2e (`arca-delegacion.e2e-spec.ts`: solo superadmin, clave cifrada y certificado que corresponde, aprobación, factura con el CUIT del centro y el ticket compartido, cambio de CUIT, otro centro con un CUIT ajeno, sin certificado de producción), 1 unitario del cifrado de la plataforma y 1 de frontend.
+- Falta: probarlo de punta a punta en homologación con un certificado real del sistema, y consultar con un contador antes de usarlo en producción.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

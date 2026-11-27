@@ -137,6 +137,41 @@ export class CifradoService {
     );
   }
 
+  /**
+   * Dato sensible de la plataforma, que no es de ningún centro (ej. la clave
+   * privada del certificado de ARCA para facturar por delegación). Usa una clave
+   * derivada de la maestra, distinta de las de los centros.
+   */
+  cifrarPlataforma(texto: string, contexto: string): string {
+    return cifrarAes(
+      Buffer.from(texto, 'utf8'),
+      this.clavePlataforma(),
+      `${contexto}|plataforma`,
+    );
+  }
+
+  descifrarPlataforma(dato: string, contexto: string): string | null {
+    return (
+      descifrarAes(
+        dato,
+        this.clavePlataforma(),
+        `${contexto}|plataforma`,
+      )?.toString('utf8') ?? null
+    );
+  }
+
+  private clavePlataforma(): Buffer {
+    return Buffer.from(
+      hkdfSync(
+        'sha256',
+        this.maestra,
+        Buffer.alloc(0),
+        'centro-integral/datos-plataforma/v1',
+        32,
+      ),
+    );
+  }
+
   /** Clave de datos del centro; la crea la primera vez. */
   private async claveDeCentro(centroId: string): Promise<Buffer> {
     const enCache = this.cache.get(centroId);

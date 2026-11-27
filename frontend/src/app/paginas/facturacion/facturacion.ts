@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FacturacionApi, mensajeDeError } from '../../core/api/api';
 import type {
+  ConexionArca,
   ConfigFiscal,
   EmisorProfesional,
   Factura,
@@ -16,6 +17,7 @@ import { nombreMes, plata, sumarMes } from '../../core/cobros';
 import { enlaceWhatsApp } from '../../core/contacto';
 import { ahoraEn } from '../../core/fechas';
 import { CampoFormato } from '../../core/formulario/campo-formato';
+import { formatearCuit } from '../../core/formulario/formato';
 import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 type Pestana = 'pendientes' | 'emitidas' | 'datos';
@@ -35,13 +37,24 @@ const NOMBRE_MODO: Record<ModoArca, string> = {
  * caso admin y recepción eligen el profesional, y el profesional ve lo suyo.
  */
 /** Botón junto al que se muestra el resultado; null: arriba de la página. */
-type OrigenMensaje = 'datos' | 'pedido' | 'certificado' | 'probar' | null;
+type OrigenMensaje = 'datos' | 'conexion' | 'pedido' | 'certificado' | 'probar' | null;
 
 @Component({
   selector: 'app-facturacion',
   imports: [FormsModule, RouterLink, CampoFormato, ResultadoAccion],
   templateUrl: './facturacion.html',
   styles: `
+    .conexion {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin: 0 0 0.75rem;
+      padding: 0;
+      border: 0;
+    }
+    .conexion .oc-check {
+      align-items: flex-start;
+    }
     .cabecera,
     .fila {
       display: flex;
@@ -129,6 +142,14 @@ export class Facturacion {
   protected readonly mes = signal(sumarMes(this.hoy().slice(0, 7), -1));
   protected readonly pestana = signal<Pestana>('pendientes');
   protected readonly config = signal<ConfigFiscal | null>(null);
+  /** CUIT y certificado del sistema para delegar, en el ambiente elegido (producción u homologación). */
+  protected readonly plataformaDelModo = computed(() => {
+    const c = this.config();
+    const vacio = { cuit: null, alias: null, listo: false };
+    if (!c?.plataforma) return vacio;
+    return c.plataforma[c.modo === 'produccion' ? 'produccion' : 'homologacion'];
+  });
+  protected readonly formatoCuit = (c: string | null) => (c ? formatearCuit(c) : '—');
   protected readonly pendientes = signal<PendienteFactura[]>([]);
   protected readonly facturas = signal<Factura[]>([]);
   protected readonly elegidos = signal<Set<string>>(new Set());
@@ -316,6 +337,19 @@ export class Facturacion {
       if (this.cadaProfesional() && !this.esProfesional())
         this.emisores.set(await this.api.emisores());
       this.mensaje.set('Datos fiscales guardados.');
+    });
+  }
+
+  /** Certificado propio o delegación en el sistema: se guarda al elegirlo. */
+  protected elegirConexion(conexion: ConexionArca) {
+    return this.hacer('conexion', async () => {
+      this.config.set(await this.api.guardarConfig({ conexion }, this.prof()));
+      this.datos.conexion = conexion;
+      this.mensaje.set(
+        conexion === 'delegacion'
+          ? 'Listo: seguí los pasos de abajo para delegar en ARCA.'
+          : 'Listo: se usa tu propio certificado.',
+      );
     });
   }
 

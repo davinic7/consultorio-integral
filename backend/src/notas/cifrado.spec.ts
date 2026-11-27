@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { cifrarAes, claveMaestra, descifrarAes } from './cifrado.js';
+import {
+  CifradoService,
+  cifrarAes,
+  claveMaestra,
+  descifrarAes,
+} from './cifrado.js';
 
 describe('cifrado AES-256-GCM', () => {
   const clave = randomBytes(32);
@@ -42,5 +47,36 @@ describe('cifrado AES-256-GCM', () => {
     expect(a.equals(claveMaestra('otra-clave-maestra-de-prueba-12345'))).toBe(
       false,
     );
+  });
+});
+
+describe('datos de la plataforma', () => {
+  const servicio = (maestra: string) =>
+    new CifradoService(
+      { get: () => maestra } as unknown as ConstructorParameters<
+        typeof CifradoService
+      >[0],
+      {} as ConstructorParameters<typeof CifradoService>[1],
+    );
+
+  it('cifra con una clave propia, atada al contexto y a la clave maestra', () => {
+    const s = servicio('una-clave-maestra-de-prueba-123456');
+    const dato = s.cifrarPlataforma('clave privada', 'arca:homologacion');
+    expect(dato).toMatch(/^v1:/);
+    expect(s.descifrarPlataforma(dato, 'arca:homologacion')).toBe(
+      'clave privada',
+    );
+    expect(s.descifrarPlataforma(dato, 'arca:produccion')).toBeNull();
+    expect(
+      servicio('otra-clave-maestra-de-prueba-12345').descifrarPlataforma(
+        dato,
+        'arca:homologacion',
+      ),
+    ).toBeNull();
+    // No es la clave maestra misma.
+    const maestra = claveMaestra('una-clave-maestra-de-prueba-123456');
+    expect(
+      descifrarAes(dato, maestra, 'arca:homologacion|plataforma'),
+    ).toBeNull();
   });
 });

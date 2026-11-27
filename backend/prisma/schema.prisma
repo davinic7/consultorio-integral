@@ -128,6 +128,16 @@ enum ModoArca {
   @@map("modo_arca")
 }
 
+/// Cómo se conecta un emisor con ARCA (docs/decisiones.md §24).
+enum ConexionArca {
+  /// Certificado del propio emisor, generado y cargado en Facturación.
+  certificado_propio
+  /// El emisor delegó el servicio de factura electrónica en el CUIT de la plataforma.
+  delegacion
+
+  @@map("conexion_arca")
+}
+
 enum EstadoFactura {
   emitida
   rechazada
@@ -778,6 +788,11 @@ model ConfigFiscal {
   ticketModo             ModoArca? @map("ticket_modo")
   /// Solo en la fila del centro: cada profesional factura sus sesiones con sus datos.
   facturaCadaProfesional Boolean   @default(false) @map("factura_cada_profesional")
+  /// Con qué certificado se conecta a ARCA: el propio o el de la plataforma (delegación).
+  conexion               ConexionArca @default(certificado_propio)
+  /// CUIT que el superadmin aprobó para facturar por delegación. Si el CUIT de
+  /// arriba cambia, deja de coincidir y la delegación queda sin aprobar.
+  delegacionCuit         String?   @map("delegacion_cuit") @db.VarChar(11)
 
   centro      Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   profesional Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Cascade)
@@ -788,6 +803,26 @@ model ConfigFiscal {
   /// asegura un índice parcial en la migración.
   @@unique([centroId, profesionalId])
   @@map("config_fiscal")
+}
+
+/// Certificado de ARCA de la plataforma, para facturar por delegación (tabla global,
+/// una fila por ambiente). La clave privada se genera en el servidor y queda cifrada.
+/// El ticket de WSAA es uno solo para todos los emisores que delegaron.
+model ProveedorArca {
+  modo             ModoArca  @id
+  /// CUIT del titular del certificado (quien recibe las delegaciones).
+  cuit             String?   @db.VarChar(11)
+  /// Nombre del certificado en ARCA ("computador fiscal"), para la guía de los centros.
+  alias            String?   @db.VarChar(60)
+  clavePrivada     String?   @map("clave_privada")
+  certificado      String?
+  certificadoVence DateTime? @map("certificado_vence") @db.Timestamptz(3)
+  ticketToken      String?   @map("ticket_token")
+  ticketSign       String?   @map("ticket_sign")
+  ticketVence      DateTime? @map("ticket_vence") @db.Timestamptz(3)
+  actualizado      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("proveedor_arca")
 }
 
 /// Factura C (monotributo) a un paciente particular por las sesiones de un mes.

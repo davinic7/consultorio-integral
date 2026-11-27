@@ -607,6 +607,40 @@ export interface CentroPlataforma {
 // ───────── Facturación ARCA ─────────
 
 export type ModoArca = 'simulado' | 'homologacion' | 'produccion';
+/** Certificado propio del emisor, o delegación en el CUIT de la plataforma. */
+export type ConexionArca = 'certificado_propio' | 'delegacion';
+export type ModoArcaReal = Exclude<ModoArca, 'simulado'>;
+
+/** A quién delegar en ARCA, por ambiente (nada secreto). */
+export interface PlataformaArcaPublica {
+  cuit: string | null;
+  alias: string | null;
+  /** La plataforma tiene su certificado cargado y vigente. */
+  listo: boolean;
+}
+
+/** Certificado de la plataforma en un ambiente (superadmin). */
+export interface ProveedorArca {
+  modo: ModoArcaReal;
+  cuit: string | null;
+  alias: string | null;
+  tieneClave: boolean;
+  tieneCertificado: boolean;
+  certificadoVence: string | null;
+}
+
+/** Emisor que eligió facturar por delegación (superadmin). */
+export interface DelegacionArca {
+  centroId: string;
+  centro: string;
+  configId: string;
+  /** null: el centro; si no, "Apellido, Nombre" del profesional. */
+  emisor: string | null;
+  cuit: string | null;
+  razonSocial: string | null;
+  modo: ModoArca;
+  aprobada: boolean;
+}
 
 export interface ConfigFiscal {
   /** null: datos del centro. */
@@ -623,6 +657,10 @@ export interface ConfigFiscal {
   tieneClave: boolean;
   tieneCertificado: boolean;
   certificadoVence: string | null;
+  conexion: ConexionArca;
+  /** El superadmin aprobó la delegación para el CUIT cargado. */
+  delegacionAprobada: boolean;
+  plataforma: Record<ModoArcaReal, PlataformaArcaPublica>;
 }
 
 // ───────── Reportes ─────────

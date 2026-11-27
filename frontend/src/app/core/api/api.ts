@@ -8,6 +8,9 @@ import type {
   Jornada,
   OpcionesCentro,
   ConfigFiscal,
+  DelegacionArca,
+  ModoArcaReal,
+  ProveedorArca,
   EmisorProfesional,
   Factura,
   PendienteFactura,
@@ -613,6 +616,42 @@ export class PlataformaApi {
   ) {
     return firstValueFrom(this.http.patch<Plan>(`${API}/planes/${id}`, datos));
   }
+
+  // ARCA por delegación: certificado de la plataforma y aprobación de cada CUIT.
+  arca() {
+    return firstValueFrom(this.http.get<ProveedorArca[]>(`${API}/plataforma/arca`));
+  }
+  guardarArca(modo: ModoArcaReal, datos: { cuit: string; alias?: string | null }) {
+    return firstValueFrom(this.http.put<ProveedorArca[]>(`${API}/plataforma/arca/${modo}`, datos));
+  }
+  pedirCertificadoArca(modo: ModoArcaReal) {
+    return firstValueFrom(
+      this.http.post<{ csr: string }>(`${API}/plataforma/arca/${modo}/pedido-certificado`, {}),
+    );
+  }
+  guardarCertificadoArca(modo: ModoArcaReal, certificado: string) {
+    return firstValueFrom(
+      this.http.put<ProveedorArca[]>(`${API}/plataforma/arca/${modo}/certificado`, {
+        certificado,
+      }),
+    );
+  }
+  probarArca(modo: ModoArcaReal) {
+    return firstValueFrom(
+      this.http.post<{ ok: boolean; mensaje: string }>(`${API}/plataforma/arca/${modo}/probar`, {}),
+    );
+  }
+  delegaciones() {
+    return firstValueFrom(this.http.get<DelegacionArca[]>(`${API}/plataforma/arca/delegaciones`));
+  }
+  aprobarDelegacion(d: DelegacionArca, aprobada: boolean) {
+    return firstValueFrom(
+      this.http.put<DelegacionArca[]>(
+        `${API}/plataforma/arca/delegaciones/${d.centroId}/${d.configId}`,
+        { aprobada },
+      ),
+    );
+  }
 }
 
 /** Factura electrónica C con ARCA. */
@@ -633,7 +672,15 @@ export class FacturacionApi {
   }
   guardarConfig(
     datos: Partial<
-      Omit<ConfigFiscal, 'profesionalId' | 'tieneClave' | 'tieneCertificado' | 'certificadoVence'>
+      Omit<
+        ConfigFiscal,
+        | 'profesionalId'
+        | 'tieneClave'
+        | 'tieneCertificado'
+        | 'certificadoVence'
+        | 'delegacionAprobada'
+        | 'plataforma'
+      >
     >,
     profesionalId?: string,
   ) {

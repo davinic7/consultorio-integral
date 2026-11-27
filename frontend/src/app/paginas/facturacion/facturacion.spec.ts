@@ -21,6 +21,12 @@ function config(extra: Partial<ConfigFiscal> = {}): ConfigFiscal {
     tieneClave: false,
     tieneCertificado: false,
     certificadoVence: null,
+    conexion: 'certificado_propio',
+    delegacionAprobada: false,
+    plataforma: {
+      homologacion: { cuit: '20111111112', alias: 'centrointegral', listo: true },
+      produccion: { cuit: null, alias: null, listo: false },
+    },
     ...extra,
   };
 }
@@ -95,6 +101,24 @@ describe('Facturacion', () => {
     expect(api.emisores).not.toHaveBeenCalled();
     expect(api.pendientes).toHaveBeenCalledWith(expect.any(String), undefined, false);
     expect(el.textContent).toContain('con tu propio CUIT');
+  });
+
+  it('por delegación muestra a quién delegar y que falta la aprobación', async () => {
+    api.config.mockResolvedValue(
+      config({ conexion: 'delegacion', cuit: '20123456786', modo: 'homologacion' }),
+    );
+    const el = await crear('admin');
+    const pestana = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Datos fiscales'),
+    );
+    expect(pestana).toBeTruthy();
+    pestana!.click();
+    await new Promise((r) => setTimeout(r));
+    const texto = el.textContent ?? '';
+    expect(texto).toContain('Conexión con ARCA');
+    expect(texto).toContain('Falta la aprobación');
+    expect(texto).toContain('20-11111111-2');
+    expect(texto).toContain('centrointegral');
   });
 
   it('si factura el centro, al profesional le explica que no le corresponde', async () => {
