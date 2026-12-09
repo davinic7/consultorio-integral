@@ -375,6 +375,18 @@ export class PanelEvolucion implements OnInit, OnDestroy {
     this.modo.set('inicio');
   }
 
+  /** Achicar mientras graba: el panel se cierra y la grabación sigue (tarjeta y píldora). */
+  protected achicar(): void {
+    this.modo.set('inicio');
+  }
+
+  /** Vuelve a abrir el dictado en curso (desde la tarjeta «en camino»). */
+  verDictado(): void {
+    if (this.dictado.paciente()?.id === this.pacienteId() && this.dictado.ocupado()) {
+      this.modo.set('dictar');
+    }
+  }
+
   protected pedirDescarte(): void {
     this.confirmar.set('descartar');
     this.enfocar('confirmar-seguir');

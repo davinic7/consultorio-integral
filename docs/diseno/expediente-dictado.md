@@ -90,11 +90,12 @@ Mientras graba o transcribe, en escritorio la barra superior muestra una píldor
 - **Frontend:** `core/dictado/` (grabación, WAV de 16 kHz, cifrado con WebCrypto, cola en IndexedDB y el servicio global `DictadoService`), `paginas/paciente-ficha/dictado-panel.*` (los estados del dictado) y `paginas/shell/pildora-dictado.ts` (la píldora de la barra superior, también en el celular). El dictado sigue aunque se cambie de pantalla; la píldora lleva de vuelta a `/pacientes/:id?pestana=expediente`.
 - **Backend:** `src/dictado/` (claves, paquete cifrado, WAV, cola de trabajos y motores) y `NotasService.sumarAlBorrador`. El texto va directo al borrador del servidor: la consulta del trabajo nunca devuelve texto.
 - **Para desarrollar:** sin `DICTADO_MOTOR`, el motor simulado devuelve «Texto de prueba del dictado: N segundos de audio.» después de 0,7 s. Hoy solo el plan Individual Full trae el módulo `dictado`; para probarlo en Centro Demo hay que sumárselo al plan desde la pantalla de planes del superadmin.
-- **Diferencias con el lienzo, para más adelante:**
-  - No hay botón «Achicar» al grabar: se puede ir a otra pantalla y la grabación sigue, con la píldora para volver.
-  - Mientras transcribe no está la tarjeta punteada «Borrador en camino» en la línea de tiempo ni la barra flotante del celular: el avance se ve en la píldora.
-  - Faltan los atajos de teclado del panel (Espacio, Enter, Esc) y la disposición horizontal del teléfono girado (la grabación no se corta, pero se ve en columna).
-  - En la lista «En espera», una grabación que falló 3 veces en el servidor queda con «ERROR» y no se puede reintentar ni descartar desde ahí: solo se borra al cerrar sesión.
+- **Detalles del lienzo (hechos el 26/11):**
+  - **Achicar** al grabar: cierra el panel y la grabación sigue. En la línea de tiempo queda una tarjeta punteada («Grabando el dictado» con el tiempo, o «Borrador en camino» con el porcentaje al subir y transcribir) con «Ver» para volver al panel. Fuera de la ficha, la píldora.
+  - **Atajos**, con el foco en el panel (pasa solo al empezar a grabar): Espacio pausa o reanuda, Enter termina y Esc pide confirmar la salida. Sobre un botón, Espacio y Enter hacen lo del botón. En pantallas táctiles no se muestra la ayuda de los atajos.
+  - **Teléfono girado** (horizontal y de poca altura): anillo y tiempo a la izquierda, controles en columna a la derecha.
+  - **En espera:** una grabación que falló 3 veces se puede reintentar (vuelve a la cola con los intentos en cero) o descartar desde la lista. La lista también aparece en «Tocá para empezar» si hay algo pendiente.
+- **Diferencia que queda:** no hay barra flotante aparte en el celular; la tarjeta de la línea de tiempo y la píldora (que también está en el celular) cumplen ese papel.
 
 ## Orden de implementación
 
@@ -103,4 +104,4 @@ Cada paso en su propio commit, con `npm test` y `npm run test:e2e` en `backend`,
 1. Esta guía y los tableros de referencia (hecho).
 2. **Expediente sin dictado:** migración (origen y fecha de edición), sesiones para vincular, y la pestaña nueva en lugar de `notas-paciente.ts` (hecho).
 3. **Grabación en el navegador y API del dictado** con un motor simulado para desarrollar: todos los estados, la cola sin señal y los límites. Suma su caso a `aislamiento-centros.e2e-spec.ts` (hecho).
-4. **Whisper de verdad** (falta): el servicio propio, la medición de memoria y tiempo para elegir el plan de Render, y la decisión del modelo en `decisiones.md`.
+4. **Whisper de verdad** (falta): el servicio propio, la medición de memoria y tiempo para elegir el plan de Render, y la decisión del modelo en `decisiones.md`. Preparado: la imagen del servicio y la medición, en [whisper/README.md](../../whisper/README.md).

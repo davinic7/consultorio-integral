@@ -87,6 +87,35 @@ export class ExpedientePaciente implements OnInit {
     return `${total} · ${mias} ${mias === 1 ? 'tuya' : 'tuyas'} · ${lista.length - mias} del equipo`;
   });
 
+  /**
+   * Dictado de este paciente en curso con el panel cerrado (achicado o volviendo al
+   * expediente): la tarjeta punteada de la línea de tiempo.
+   */
+  protected readonly enCamino = computed(() => {
+    const fase = this.dictado.fase();
+    if (this.modo() !== 'inicio' || this.dictado.paciente()?.id !== this.pacienteId()) return null;
+    if (fase === 'grabando' || fase === 'pausado') {
+      const s = this.dictado.segundos();
+      const tiempo = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      return {
+        titulo: fase === 'grabando' ? 'Grabando el dictado' : 'Dictado en pausa',
+        detalle: tiempo,
+        vivo: fase === 'grabando',
+        avance: null,
+      };
+    }
+    if (fase === 'enviando' || fase === 'transcribiendo') {
+      const avance = this.dictado.avance();
+      return {
+        titulo: 'Borrador en camino',
+        detalle: fase === 'enviando' ? `Subiendo · ${avance} %` : `Pasando a texto · ${avance} %`,
+        vivo: false,
+        avance,
+      };
+    }
+    return null;
+  });
+
   protected readonly resumenBorrador = computed(() => {
     const b = this.borrador();
     return b ? resumen(b.texto) || 'Sin texto todavía' : '';

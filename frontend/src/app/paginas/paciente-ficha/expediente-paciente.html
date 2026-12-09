@@ -98,6 +98,36 @@
       <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
     }
 
+    @if (enCamino(); as c) {
+      <article class="exp__en-camino" [class.exp__en-camino--vivo]="c.vivo" aria-live="polite">
+        <div class="exp__borrador-cabecera">
+          <h3>
+            @if (c.vivo) {
+              <span class="exp__punto" aria-hidden="true"></span>
+            }
+            {{ c.titulo }}
+          </h3>
+          <span class="oc-mono oc-suave">{{ c.detalle }}</span>
+        </div>
+        @if (c.avance !== null) {
+          <div
+            class="exp__en-camino-barra"
+            role="progressbar"
+            aria-label="Avance del dictado"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="c.avance"
+          >
+            <span [style.width.%]="c.avance"></span>
+          </div>
+          <p class="oc-suave exp__resumen">El texto aparece en el borrador apenas esté listo.</p>
+        }
+        <div>
+          <button type="button" class="oc-btn oc-btn--chico" (click)="panel.verDictado()">Ver</button>
+        </div>
+      </article>
+    }
+
     @if (borrador() && modo() === 'inicio') {
       <article class="exp__borrador" aria-labelledby="exp-borrador">
         <div class="exp__borrador-cabecera">

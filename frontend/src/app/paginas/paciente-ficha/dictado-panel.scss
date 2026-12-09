@@ -328,6 +328,117 @@
     font-size: 0.6875rem;
     color: var(--oc-aviso-texto);
   }
+
+  &__cola li.dic__cola-item--error {
+    border-color: var(--oc-aviso-borde);
+  }
+
+  &__cola-acciones {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    > .oc-suave {
+      flex: 1 1 12rem;
+    }
+  }
+
+  &__pendientes {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    text-align: left;
+  }
+
+  &__achicar {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  // Los atajos solo sirven con teclado: en pantallas táctiles no se muestran.
+  &__atajos {
+    text-align: center;
+
+    @media (hover: none) {
+      display: none;
+    }
+  }
+}
+
+:host {
+  display: block;
+  border-radius: var(--oc-radio);
+
+  &:focus-visible {
+    // 3 px, #67E8F9 en oscuro y #0E7490 en claro (guía del dictado, accesibilidad).
+    outline: 3px solid var(--oc-acento-texto);
+    outline-offset: 4px;
+  }
+}
+
+// Teléfono girado: anillo y tiempo a la izquierda, controles en columna a la derecha.
+@media (orientation: landscape) and (max-height: 32rem) {
+  .dic--grabando {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'franja franja achicar'
+      'anillo reloj controles'
+      'anillo barras controles'
+      'aviso aviso aviso';
+    align-items: center;
+    column-gap: 1.5rem;
+    row-gap: 0.5rem;
+  }
+
+  .dic__franja {
+    grid-area: franja;
+    justify-self: start;
+  }
+
+  .dic__achicar {
+    grid-area: achicar;
+    justify-self: end;
+  }
+
+  .dic__anillo {
+    grid-area: anillo;
+    width: 10rem;
+    height: 10rem;
+  }
+
+  .dic__reloj {
+    grid-area: reloj;
+    align-items: flex-start;
+  }
+
+  .dic__tiempo {
+    font-size: 2.75rem;
+  }
+
+  .dic__barras {
+    grid-area: barras;
+    align-self: start;
+    justify-self: start;
+  }
+
+  .dic__controles {
+    grid-area: controles;
+    grid-template-columns: none;
+    grid-auto-flow: row;
+    gap: 0.75rem;
+  }
+
+  .dic--grabando > .oc-alerta,
+  .dic__atajos {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

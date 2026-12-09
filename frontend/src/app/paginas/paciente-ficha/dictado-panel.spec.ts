@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { TrabajoDictado } from '../../core/api/modelos';
 import type { Pendiente } from '../../core/dictado/cola';
 import { DictadoService, type FaseDictado } from '../../core/dictado/dictado.service';
-import { DictadoPanel, mmss } from './dictado-panel';
+import { atajo, DictadoPanel, mmss } from './dictado-panel';
 
 /** Servicio de dictado falso: cada test fija el estado que quiere ver. */
 function dictadoFalso() {
@@ -25,6 +25,8 @@ function dictadoFalso() {
     terminar: vi.fn(),
     reintentar: vi.fn(),
     descartarPendiente: vi.fn(),
+    reintentarEnCola: vi.fn(),
+    descartarEnCola: vi.fn(),
   };
 }
 
@@ -158,5 +160,58 @@ describe('Panel de dictado', () => {
     expect(el.textContent).toContain('Código TR-02');
     boton('Reintentar')!.click();
     expect(d.reintentar).toHaveBeenCalled();
+  });
+
+  it('atajos de teclado: Espacio pausa o reanuda, Enter termina, Esc sale', () => {
+    expect(atajo(' ', 'grabando', 'APP-DICTADO-PANEL')).toBe('pausar');
+    expect(atajo(' ', 'pausado', 'DIV')).toBe('reanudar');
+    expect(atajo('Enter', 'grabando', 'DIV')).toBe('terminar');
+    expect(atajo('Escape', 'pausado', 'BUTTON')).toBe('salir');
+    // Sobre un botón, Espacio y Enter ya lo activan: el atajo no se suma.
+    expect(atajo(' ', 'grabando', 'BUTTON')).toBeNull();
+    expect(atajo('Enter', 'grabando', 'BUTTON')).toBeNull();
+    // Fuera de la grabación no hacen nada.
+    expect(atajo(' ', 'listo', 'DIV')).toBeNull();
+    expect(atajo('Escape', 'transcribiendo', 'DIV')).toBeNull();
+  });
+
+  it('con el foco en el panel, las teclas manejan la grabación', () => {
+    d.fase.set('grabando');
+    const { fixture, el } = crear();
+    const descartar = vi.fn();
+    fixture.componentInstance.descartar.subscribe(descartar);
+    const tecla = (key: string) =>
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    tecla(' ');
+    tecla('Enter');
+    tecla('Escape');
+    expect(d.pausar).toHaveBeenCalledTimes(1);
+    expect(d.terminar).toHaveBeenCalledTimes(1);
+    expect(descartar).toHaveBeenCalledTimes(1);
+  });
+
+  it('Achicar avisa para cerrar el panel sin cortar la grabación', () => {
+    d.fase.set('grabando');
+    const { fixture, boton } = crear();
+    const achicar = vi.fn();
+    fixture.componentInstance.achicar.subscribe(achicar);
+    boton('Achicar')!.click();
+    expect(achicar).toHaveBeenCalled();
+    expect(d.terminar).not.toHaveBeenCalled();
+  });
+
+  it('una grabación que falló 3 veces se puede reintentar o descartar desde la lista', () => {
+    d.fase.set('listo');
+    d.pendientes.set([{ ...pendiente('a', 'p1'), intentos: 3 }, pendiente('b', 'p1')]);
+    const { el, boton } = crear();
+    const filas = el.querySelectorAll('.dic__cola li');
+    expect(filas.length).toBe(2);
+    expect(filas[0].textContent).toContain('ERROR');
+    expect(filas[0].textContent).toContain('después de 3 intentos');
+    expect(filas[1].querySelector('button')).toBeNull();
+    boton('Reintentar')!.click();
+    expect(d.reintentarEnCola).toHaveBeenCalledWith('a');
+    (filas[0].querySelectorAll('button')[1] as HTMLButtonElement).click();
+    expect(d.descartarEnCola).toHaveBeenCalledWith('a');
   });
 });
