@@ -104,34 +104,58 @@ export function armarWav(muestras: Int16Array): Uint8Array<ArrayBuffer> {
 
 /**
  * Parte el audio en pedazos de hasta `maxSegundos` (Whisper trabaja en ventanas
- * de 30 s), cortando en el momento más silencioso de los últimos `ventanaSegundos`
- * de cada pedazo para no partir una palabra. Devuelve vistas, sin copiar.
+ * de 30 s), cortando en una pausa de los últimos `ventanaSegundos` de cada pedazo
+ * para no partir una palabra. Devuelve vistas, sin copiar.
+ *
+ * La pausa es el tramo de `pausaMs` con menos energía, y dentro de él se corta en
+ * el cuadro de 20 ms más silencioso. Buscar solo el cuadro más silencioso no
+ * alcanza: el cierre de una consonante (la «c» de «articulatorias») también dura
+ * unos 20 a 80 ms de silencio, y ahí se partía la palabra.
  */
 export function partir(
   muestras: Int16Array,
   maxSegundos = 28,
-  ventanaSegundos = 4,
+  ventanaSegundos = 6,
+  pausaMs = 300,
 ): Int16Array[] {
   const max = maxSegundos * FRECUENCIA;
-  const ventana = Math.min(ventanaSegundos * FRECUENCIA, max);
   const cuadro = FRECUENCIA / 50; // 20 ms
+  const cuadrosVentana = Math.floor(
+    Math.min(ventanaSegundos * FRECUENCIA, max) / cuadro,
+  );
+  const cuadrosPausa = Math.max(
+    1,
+    Math.min(Math.round(pausaMs / 20), cuadrosVentana),
+  );
   const partes: Int16Array[] = [];
   let inicio = 0;
   while (muestras.length - inicio > max) {
-    let corte = inicio + max;
-    let menor = Number.POSITIVE_INFINITY;
-    for (
-      let c = inicio + max - ventana;
-      c + cuadro <= inicio + max;
-      c += cuadro
-    ) {
+    // Energía de cada cuadro de la ventana, del más viejo al más nuevo.
+    const desde = inicio + max - cuadrosVentana * cuadro;
+    const energias = new Float64Array(cuadrosVentana);
+    for (let k = 0; k < cuadrosVentana; k++) {
       let energia = 0;
+      const c = desde + k * cuadro;
       for (let i = c; i < c + cuadro; i++) energia += muestras[i] * muestras[i];
-      if (energia < menor) {
-        menor = energia;
-        corte = c + cuadro / 2;
+      energias[k] = energia;
+    }
+    // El tramo de `cuadrosPausa` cuadros seguidos con menos energía…
+    let suma = 0;
+    for (let k = 0; k < cuadrosPausa; k++) suma += energias[k];
+    let menorSuma = suma;
+    let mejorTramo = 0;
+    for (let k = cuadrosPausa; k < cuadrosVentana; k++) {
+      suma += energias[k] - energias[k - cuadrosPausa];
+      if (suma < menorSuma) {
+        menorSuma = suma;
+        mejorTramo = k - cuadrosPausa + 1;
       }
     }
+    // …y dentro de él, el cuadro más silencioso.
+    let mejorCuadro = mejorTramo;
+    for (let k = mejorTramo; k < mejorTramo + cuadrosPausa; k++)
+      if (energias[k] < energias[mejorCuadro]) mejorCuadro = k;
+    const corte = desde + mejorCuadro * cuadro + cuadro / 2;
     partes.push(muestras.subarray(inicio, corte));
     inicio = corte;
   }

@@ -32,6 +32,21 @@ describe('audio del dictado', () => {
     expect(corte).toBeLessThanOrEqual(26.1);
   });
 
+  it('corta en la pausa entre palabras y no en el silencio corto de una consonante', () => {
+    const muestras = new Int16Array(40 * FRECUENCIA).fill(2000);
+    // Pausa de 300 ms a los 25 s, entre dos palabras.
+    muestras.fill(0, 25 * FRECUENCIA, 25.3 * FRECUENCIA);
+    // Cierre de consonante de 40 ms a los 27 s, dentro de una palabra: más
+    // silencioso que la pausa (que tiene algo de ruido), pero demasiado corto.
+    muestras.fill(0, 27 * FRECUENCIA, 27.04 * FRECUENCIA);
+    for (let i = 25 * FRECUENCIA; i < 25.3 * FRECUENCIA; i += 2)
+      muestras[i] = 40;
+    const partes = partir(muestras);
+    const corte = partes[0].length / FRECUENCIA;
+    expect(corte).toBeGreaterThanOrEqual(25);
+    expect(corte).toBeLessThanOrEqual(25.3);
+  });
+
   it('el audio corto queda en un solo pedazo', () => {
     expect(partir(new Int16Array(5 * FRECUENCIA))).toHaveLength(1);
   });
