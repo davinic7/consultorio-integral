@@ -206,7 +206,20 @@ Limitaciones conocidas:
 - El celular solo graba y sube el audio; el servidor lo transcribe en memoria y lo descarta. Solo queda el texto, que el profesional revisa y guarda como nota cifrada. Sin señal, la grabación espera en el dispositivo.
 - No se usa el reconocimiento de voz del navegador (Chrome y Safari mandan el audio a Google o Apple).
 - Más adelante, en la app móvil nativa, se puede sumar el reconocimiento del propio teléfono **sin conexión** (solo si el equipo garantiza que es en el dispositivo).
-- Costo: el servicio de Render necesita más memoria que el plan gratis (a confirmar con una prueba).
+- **Modelo y plan: `small` en un servicio privado de Render de 1 CPU y 2 GB (USD 25 por mes).** Decisión del responsable del proyecto (10/12/2026), con la medición de `whisper/README.md` (3 min de dictado leído, con vocabulario clínico):
+
+  | | small, 1 CPU y 2 GB | small, 2 CPU y 4 GB | large-v3-turbo, 2 CPU y 4 GB |
+  | --- | --- | --- | --- |
+  | 10 min de dictado tardan | 9,2 min | 8,2 min | 42 min |
+  | Parte más lenta (la API corta a los 180 s) | 25 s | 23 s | 113 s |
+  | Memoria del servidor | 694 MB | 694 MB | 1922 MB |
+  | Palabras con error | 16,6 % | 16,6 % | 13,8 % |
+  | Términos clínicos sin reconocer | 9 de 31 | 9 de 31 | 7 de 31 |
+
+  - `large-v3-turbo` se equivoca algo menos, pero es 5 veces más lento: haría falta un plan mucho más caro, y el borrador igual se revisa antes de guardar.
+  - Con `small`, pasar de 1 a 2 CPU gana un minuto cada 10 de dictado: no justifica el triple de precio.
+  - Se midió en GitHub Codespaces (sin tarjeta), con el contenedor limitado a esas CPU y esa memoria, no en Render. Los procesadores no son los mismos: se confirma con los tiempos que registra la API (`listo en … ms`). Si un dictado de 10 min pasa de unos 15 min, se mide de nuevo con 2 CPU.
+  - Los porcentajes de error se midieron antes de arreglar el corte entre partes, que partía palabras («artic ulatorias»): con el arreglo deberían bajar algo.
 - El servicio es whisper.cpp en una versión fija (`whisper/Dockerfile`). Los pesos del modelo se bajan de Hugging Face al construir la imagen y se verifican con su suma; en ese paso no se manda ningún dato, y en marcha el servicio no se conecta a nada.
 - La dirección del servicio puede llevar un prefijo (`WHISPER_URL=http://…/prefijo`). Se usa solo en la medición, donde el servicio de prueba tiene dirección pública: sin el prefijo secreto no atiende. En producción va en la red privada.
 
@@ -225,7 +238,7 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 - **Cómo quedó el dictado (paso 3).**
   - **Claves:** ECDH P-256 (no RSA-OAEP): claves cortas y un secreto nuevo por grabación. Tabla `claves_dictado`: una vigente por usuario y centro (índice único parcial), las anteriores se guardan. El par se crea la primera vez que se pide (`GET /dictados/clave`) y se renueva con `POST /dictados/clave/renovar`. La privada se cifra con el contexto `clave-dictado:{usuario}:{versión}`.
   - **Paquete:** `CIDA` | formato (1 byte) | versión de la clave (4 bytes) | pública de un solo uso (65 bytes) | iv (12 bytes) | audio cifrado con su etiqueta. Clave AES-256-GCM derivada con HKDF-SHA256 (sal: la pública de un solo uso). Los datos adicionales atan el paquete al centro, la persona y el paciente: subido para otro paciente, no se abre.
-  - **En el servidor:** abre el paquete en memoria, lee el WAV, lo parte en tramos de hasta 28 s, cortando en el momento más silencioso de los 4 s anteriores, transcribe y suma el texto al final del borrador del paciente, que marca como dictado. Los búferes del audio se pisan con ceros al terminar. La consulta del trabajo (`GET /dictados/:id`) devuelve estado, avance, palabras dudosas y código de error, nunca el texto: el navegador vuelve a leer el borrador.
+  - **En el servidor:** abre el paquete en memoria, lee el WAV, lo parte en tramos de hasta 28 s, cortando en la pausa (300 ms) más silenciosa de los 6 s anteriores para no partir una palabra en el cierre de una consonante, transcribe y suma el texto al final del borrador del paciente, que marca como dictado. Los búferes del audio se pisan con ceros al terminar. La consulta del trabajo (`GET /dictados/:id`) devuelve estado, avance, palabras dudosas y código de error, nunca el texto: el navegador vuelve a leer el borrador.
   - **Límites:** 10 minutos por tramo (más 5 s de margen), unos 19 MB por subida (si se pasa, responde 413 sin cortar la conexión); 6 dictados por minuto y 3 a la vez por persona; 20 en la cola del servidor; 10 subidas por minuto por IP (`DICTADO_SUBIDAS_POR_MIN`). Un trabajo terminado se borra a los 15 minutos.
   - **Quién:** profesional, o admin que atiende, con ficha de profesional activa y asignado al paciente; plan con los módulos `notas` y `dictado` (`@RequiereModulo` acepta varios).
   - **Motores:** `DICTADO_MOTOR` = `simulado` (texto de prueba, en producción no arranca), `whisper` (`WHISPER_URL`) o `apagado` (por defecto en producción). Códigos: TR-00 apagado, TR-01 el servicio no responde, TR-02 respondió con error o no pudo procesar el audio, TR-03 respuesta inválida, TR-05 no se pudo guardar en el borrador, TR-08 el servidor se reinició y perdió la cola (la grabación sigue en el teléfono y se reintenta), TR-09 otro error.

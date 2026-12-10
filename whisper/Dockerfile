@@ -4,8 +4,9 @@
 #   docker build -t centro-whisper whisper
 #   docker run -p 8080:8080 centro-whisper
 #
-# Para la medición trae los dos modelos candidatos. La imagen de producción lleva solo
-# el elegido:  docker build --build-arg MODELOS=small -t centro-whisper whisper
+# Trae solo el modelo elegido, small (docs/decisiones.md §19). Para volver a medir con
+# los dos candidatos:
+#   docker build --build-arg MODELOS="small large-v3-turbo" -t centro-whisper whisper
 
 # ───────── Etapa 1: compilar whisper.cpp ─────────
 FROM debian:13-slim AS compilar
@@ -38,7 +39,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 # Modelos a incluir, separados por espacios. Tienen que figurar en modelos.sha1.
-ARG MODELOS="small large-v3-turbo"
+ARG MODELOS="small"
 WORKDIR /modelos
 COPY modelos.sha1 /tmp/modelos.sha1
 # Solo se bajan los pesos del modelo: en este paso no se manda ningún dato.
