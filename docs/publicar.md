@@ -7,7 +7,7 @@ Con esto el sistema queda en una dirección pública (por ejemplo `https://centr
 - **Un solo servicio web:** una imagen Docker ([Dockerfile](../Dockerfile)) donde la API (NestJS) sirve también la web (Angular). Web y API comparten dominio: no hace falta configurar CORS.
 - **Una base PostgreSQL 17** administrada por Render.
 - **Arranque** ([backend/scripts/arrancar.sh](../backend/scripts/arrancar.sh)): en cada inicio aplica las migraciones, carga los planes y, si están configurados, crea el superadmin y los datos demo. Es idempotente.
-- **Configuración** en [render.yaml](../render.yaml) (Blueprint de Render).
+- **Configuración** en [render.yaml](../render.yaml) (Blueprint de Render). Todo cambio en ese archivo que entra a `main` se aplica solo, y el plan de la base se cambia ahí, no solo en el panel (ver AGENTS.md, «Render y `render.yaml`»).
 
 ## Plan gratis: qué tener en cuenta
 

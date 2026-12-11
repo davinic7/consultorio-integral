@@ -1,28 +1,18 @@
 -- El CUD es un certificado del paciente (lo emite la junta evaluadora), no una
--- cobertura: las sesiones las paga su obra social o prepaga. Se saca "cud" de los
--- tipos de financiador y se suman la fecha de emisión, el detalle cifrado y los
--- avisos de vencimiento.
+-- cobertura: las sesiones las paga su obra social o prepaga. Se suman la fecha de
+-- emisión, el detalle cifrado y los avisos de vencimiento.
 --
--- Las coberturas que eran de tipo CUD no se borran (tienen sesiones, pagos y
--- precios): pasan a obra social dada de baja, y a sus pacientes se les marca que
--- tienen CUD. La vuelta atrás está en vuelta-atras.sql.
+-- Va después de 20261116120000_cud_dato_del_paciente (rama main), que ya sacó "cud"
+-- de los tipos de financiador y sumó "cud_discapacidad". Al unir las ramas, esta
+-- migración se ajustó para partir de ahí: no vuelve a tocar el tipo de financiador,
+-- y pasa "cud_discapacidad" a "cud_detalle" (la app lo sigue leyendo con el
+-- contexto de cifrado viejo hasta que se vuelva a guardar). La vuelta atrás está en
+-- vuelta-atras.sql.
+--
+-- Una base que ya tenía aplicada la versión anterior de esta migración (solo las de
+-- prueba de la rama etapa-2) hay que recrearla.
 
--- 1. Datos: lo que estaba cargado como cobertura CUD.
-UPDATE "pacientes" p
-SET "tiene_cud" = true
-FROM "financiadores" f
-WHERE f."centro_id" = p."centro_id"
-  AND f."id" = p."financiador_id"
-  AND f."tipo" = 'cud';
-
-UPDATE "financiadores" SET "tipo" = 'obra_social', "activo" = false WHERE "tipo" = 'cud';
-
--- 2. Tipo de financiador sin "cud".
-ALTER TYPE "tipo_financiador" RENAME TO "tipo_financiador_viejo";
-CREATE TYPE "tipo_financiador" AS ENUM ('particular', 'obra_social', 'prepaga');
-ALTER TABLE "financiadores"
-  ALTER COLUMN "tipo" TYPE "tipo_financiador" USING ("tipo"::text::"tipo_financiador");
-DROP TYPE "tipo_financiador_viejo";
+-- 1. y 2. (tipo de financiador sin "cud"): ya los hizo 20261116120000.
 
 -- 3. Avisos de vencimiento del CUD.
 CREATE TYPE "aviso_cud" AS ENUM ('por_vencer', 'vencido');
@@ -39,6 +29,13 @@ ALTER TABLE "pacientes"
   ADD COLUMN "cud_emision" DATE,
   ADD COLUMN "cud_detalle" TEXT,
   ADD COLUMN "cud_avisado" "aviso_cud";
+
+-- Lo que se cargó como "qué discapacidad acredita" pasa al detalle (mismo cifrado
+-- con la clave del centro; cambia solo el contexto, ver pacientes.ts).
+UPDATE "pacientes" SET "cud_detalle" = "cud_discapacidad"
+WHERE "cud_discapacidad" IS NOT NULL;
+ALTER TABLE "pacientes" DROP CONSTRAINT "pacientes_cud_discapacidad";
+ALTER TABLE "pacientes" DROP COLUMN "cud_discapacidad";
 
 -- Emisión, detalle y aviso solo si tiene CUD; la emisión no después del vencimiento.
 ALTER TABLE "pacientes" DROP CONSTRAINT "pacientes_cud_vencimiento";

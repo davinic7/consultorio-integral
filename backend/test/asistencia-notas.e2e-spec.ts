@@ -671,6 +671,8 @@ describe.skipIf(!url)('Asistencia y notas cifradas (e2e)', () => {
         .set(como('prof1@a.com'))
         .send({ texto: 'Con turno', turnoId: turno })
         .expect(200);
+      // El aviso al profesional (decisiones §25) sí apunta al turno: se borra antes.
+      await prisma.aviso.deleteMany({ where: { turnoId: turno } });
       await prisma.turno.delete({ where: { id: turno } });
       const fila = await prisma.borradorNota.findFirstOrThrow({
         where: { pacienteId: ids.juan, profesionalId: ids.p1 },

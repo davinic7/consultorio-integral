@@ -251,6 +251,7 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 
 Decisión del responsable del proyecto (17/11/2026). El CUD (Certificado Único de Discapacidad) lo emite la junta evaluadora, que diagnostica y confirma la discapacidad en cada caso. Es un **dato del paciente**: las sesiones las paga su obra social o prepaga, y el CUD no figura como cobertura.
 
+- **Unión con `main` (11/12/2026).** En `main` se había hecho antes una versión más simple (19/11/2026): sacar el tipo `cud` (migración `20261116120000_cud_dato_del_paciente`, que ya corría en producción) y guardar "qué discapacidad acredita" en `cud_discapacidad`. Al unir las ramas quedó esta versión. La migración de `main` se conserva tal cual y `20261117120000_cud_certificado` se ajustó para aplicarse después: no vuelve a tocar el tipo de financiador y pasa `cud_discapacidad` a `cud_detalle`. Esos detalles se leen con el contexto viejo (`cud_discapacidad|<pacienteId>`) hasta que se vuelven a guardar.
 - **Fuera de las coberturas.** Se sacó el tipo `cud` de `tipo_financiador` (migración `20261117120000_cud_certificado`). Lo que estaba cargado como cobertura CUD no se borró, porque tiene sesiones, pagos y precios: pasó a obra social dada de baja, y sus pacientes quedaron con "Tiene CUD". Los datos de ese momento eran de prueba; la vuelta atrás (`vuelta-atras.sql`, en la carpeta de la migración) no vuelve a marcar qué filas eran CUD.
 - **Datos del certificado** en `pacientes`: tiene CUD, emisión, vencimiento y detalle. Sin CUD no queda ninguno (CHECK `pacientes_cud_datos`); la emisión no puede ser posterior al vencimiento (`pacientes_cud_fechas`).
 - **Detalle cifrado.** El diagnóstico y lo que certifica la junta se guardan cifrados con la clave de datos del centro, en el contexto `cud:<pacienteId>`: copiado a otro paciente, no se descifra. Nunca va a los logs, al listado, a los reportes, a la planilla ni a los avisos.
@@ -294,3 +295,10 @@ Decisión del responsable del proyecto (26/11/2026). Además del certificado pro
 - **Cada CUIT lo aprueba el superadmin.** Sin esto, un centro podría escribir en sus datos el CUIT de otro contribuyente que también delegó en la plataforma y facturar en su nombre (con certificado propio eso es imposible). La aprobación guarda el CUIT aprobado en `config_fiscal.delegacion_cuit`: si el emisor cambia el CUIT, deja de coincidir y vuelve a quedar pendiente (aunque después vuelva al anterior). La lista de pendientes se arma centro por centro con `paraCentro`, porque los datos fiscales son de cada centro.
 - **Riesgo aceptado:** con el certificado de la plataforma y las delegaciones aprobadas se puede facturar por todos esos emisores. Por eso importan la clave maestra del servidor y la contraseña del superadmin. Cada emisor puede quitar la delegación desde ARCA cuando quiera.
 - **Externos:** no agrega ninguno; sigue siendo ARCA, ahora también con el certificado de la plataforma.
+
+## 25. Avisos de agenda también al profesional
+
+Decisión del responsable del proyecto (19/11/2026, en `main`; se unió con la etapa 2 el 11/12/2026).
+
+- Antes solo se avisaba a administración y recepción cuando un profesional cambiaba su propia agenda. Desde el 19/11/2026, si **otra persona** le crea, mueve, cancela o pasa un turno a un profesional, el aviso le llega a él, con el nombre de quien hizo el cambio y qué cambió (de qué horario, duración o sala a cuál).
+- Si el turno pasa a otro profesional, se enteran los dos. Si solo cambian las observaciones, no se avisa. Nadie recibe aviso por un cambio que hizo él mismo (por ejemplo, un admin que también atiende), y un profesional sin cuenta no recibe nada.

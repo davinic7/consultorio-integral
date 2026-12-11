@@ -70,14 +70,14 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - El registro de asistencia del día (para el profesional, "Mi jornada") suma a cada renglón la cobertura, corregible ahí por admin y recepción, y la nota de la sesión, que el profesional escribe en el mismo renglón; los demás ven solo si tiene. Avisa de las sesiones sin cargar de los últimos 30 días. API `GET /jornada`, `GET /notas/turno/:turnoId` y `GET|PATCH /centro/opciones`.
 - Opción del centro "atiende particulares" (migración `atiende_particulares`, con `vuelta-atras.sql`). Por qué: [decisiones.md](decisiones.md) §22.
 - Tests: 5 unitarios (`jornada/reglas.spec.ts`), 9 e2e (`jornada.e2e-spec.ts`, con la corrección de cobertura que recalcula el monto y el bloqueo con la liquidación cerrada) y el caso en `aislamiento-centros.e2e-spec.ts`; 7 de frontend.
-- Sale de la rama `cud-detalle` (todavía no está en `main`).
+- Sale de la rama `cud-detalle` (en `main` desde la unión del 11/12/2026).
 
 ## Etapa 2 del centro interdisciplinario: Conciliación (19/11/2026, rama `etapa-2-conciliacion`)
 
 - Pestaña **Conciliación** en Cobros: asistidas, facturadas y cobradas del mes por profesional y cobertura, con filtros, las diferencias resaltadas, el detalle de lo sin facturar (se marca facturado desde ahí) y lo facturado en otro período. API `GET /conciliacion` con el módulo nuevo `conciliacion` (Centro Intermedio y Full, Individual Full).
 - Período de facturación por sesión: se pide al marcar facturadas (Cobros, detalle de la sesión, Presentación y la conciliación); ARCA lo completa con el mes de la factura. Migraciones `periodo_facturacion` y `modulo_conciliacion` (con `vuelta-atras.sql`; las facturadas que ya había toman el mes de la sesión). Por qué: [decisiones.md](decisiones.md) §23.
 - Tests: 5 unitarios (`conciliacion/reglas.spec.ts`), 8 e2e (`conciliacion.e2e-spec.ts`: totales y diferencias, filtros, alcance del profesional, período obligatorio y borrado al desmarcar, la liquidación no cambia, 403 sin el módulo), el período de ARCA en `facturacion.e2e-spec.ts`, el período obligatorio en `cobros.e2e-spec.ts` y el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend.
-- Pendiente con el centro: si lo cobrado cuenta en el mes en que llega el pago (se decide en la etapa 3). Sale de `etapa-1-mi-jornada` (todavía no está en `main`).
+- Pendiente con el centro: si lo cobrado cuenta en el mes en que llega el pago (se decide en la etapa 3). Sale de `etapa-1-mi-jornada` (en `main` desde la unión del 11/12/2026).
 
 ## Carga de datos más intuitiva (20/11/2026)
 
@@ -92,6 +92,11 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Migración `arca_delegacion` (con `vuelta-atras.sql`): `config_fiscal.conexion` y `delegacion_cuit`, y la tabla global `proveedor_arca`. Guía: [arca-paso-a-paso.md](arca-paso-a-paso.md), «Facturar por delegación».
 - Tests: 7 e2e (`arca-delegacion.e2e-spec.ts`: solo superadmin, clave cifrada y certificado que corresponde, aprobación, factura con el CUIT del centro y el ticket compartido, cambio de CUIT, otro centro con un CUIT ajeno, sin certificado de producción), 1 unitario del cifrado de la plataforma y 1 de frontend.
 - Falta: probarlo de punta a punta en homologación con un certificado real del sistema, y consultar con un contador antes de usarlo en producción.
+
+## Unión de la etapa 2 con main (11/12/2026)
+
+- La rama `etapa-2-conciliacion` (con Mi jornada, el CUD como certificado, la conciliación, ARCA por delegación y el dictado) se unió con lo que había en `main` desde el 13/11: los **avisos de agenda al profesional** ([decisiones.md](decisiones.md) §25).
+- El CUD estaba hecho dos veces. Queda el de la etapa 2; la migración de `main` (`cud_dato_del_paciente`) se conserva y la de la etapa 2 se ajustó para ir después (§21). Una base de prueba que ya tenía aplicada la etapa 2 hay que recrearla.
 
 ## Pendientes chicos anotados
 
@@ -136,7 +141,7 @@ La migración del rediseño está completa.
 Desde el 9 de noviembre de 2026 en **https://centro-integral.onrender.com** (Render, plan gratis, Blueprint de [render.yaml](../render.yaml); guía en [publicar.md](publicar.md)). Con datos demo y el superadmin del dueño. Se vuelve a publicar solo con cada push a `main`.
 
 - El servicio se duerme tras 15 minutos sin uso; el primer arranque tardó unos 13 minutos en levantar el contenedor.
-- La base gratis vence a los 30 días de creada (alrededor del 9 de diciembre de 2026).
+- La base gratis vence a los 30 días de creada. La primera venció el 9 de diciembre de 2026 (eran datos de prueba) y se recreó el 11 de diciembre con el mismo nombre desde el Blueprint, así que la nueva vence alrededor del 10 de enero de 2027. Para que no venza hay que pasarla a un plan pago en `render.yaml` (ver AGENTS.md).
 
 ## Cómo retomar
 

@@ -46,6 +46,7 @@ import { AvisosCudService } from './avisos-cud.js';
 import {
   avisosCud,
   contextoCud,
+  contextoCudAnterior,
   estadoCud,
   puedeVerDetalleCud,
   type AvisoCudFicha,
@@ -323,11 +324,17 @@ export class PacientesService {
     };
     if (ficha.puedeVerDetalleCud) {
       ficha.cudDetalle = p.cudDetalle
-        ? (await this.cifrado.descifrarDato(
+        ? ((await this.cifrado.descifrarDato(
             centroId,
             p.cudDetalle,
             contextoCud(p.id),
-          )) ?? DETALLE_CUD_ILEGIBLE
+          )) ??
+          (await this.cifrado.descifrarDato(
+            centroId,
+            p.cudDetalle,
+            contextoCudAnterior(p.id),
+          )) ??
+          DETALLE_CUD_ILEGIBLE)
         : null;
     }
     return ficha;

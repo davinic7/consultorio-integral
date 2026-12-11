@@ -22,6 +22,14 @@ export const DIAS_AVISO_CUD = 30;
 /** Contexto del cifrado del detalle: copiado a otro paciente, no se descifra. */
 export const contextoCud = (pacienteId: string) => `cud:${pacienteId}`;
 
+/**
+ * Contexto con el que la rama main guardaba "qué discapacidad acredita" (columna
+ * cud_discapacidad). La migración 20261117120000 lo pasó tal cual a cud_detalle, así
+ * que esos detalles se leen con este contexto hasta que se vuelven a guardar.
+ */
+export const contextoCudAnterior = (pacienteId: string) =>
+  `cud_discapacidad|${pacienteId}`;
+
 export type EstadoCud = 'vigente' | 'por_vencer' | 'vencido' | 'sin_vencimiento';
 
 export type CasoAvisoCud =
