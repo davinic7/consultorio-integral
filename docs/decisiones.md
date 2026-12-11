@@ -325,3 +325,17 @@ Pedido del responsable del proyecto (11/12/2026, rama `lugares-y-horarios`).
 - **Horario semanal** (`horarios_atencion`): por profesional, día (1 = lunes … 7 = domingo), desde, hasta y lugar. Las horas se guardan como texto `HH:MM` en la hora del centro, así se comparan sin conversiones. Una franja no puede pisarse con otra del mismo profesional ese día (409, con la franja que choca). Lo arman admin y recepción; todos lo ven, y el profesional ve el suyo.
 - **No reserva nada.** La agenda solo lo usa para sugerir: al dar un turno nuevo pone el lugar de la franja que corresponde a ese día y hora, y muestra "Según el horario: …". Si la persona eligió otro lugar a mano, no se lo cambia al tocar la hora. Un turno fuera del horario se puede dar igual.
 - **Externos:** ninguno.
+
+## 27. Obras sociales, con OSEP como la primera con carga asistida
+
+Pedido del responsable del proyecto (11/12/2026, rama `obras-sociales-osep`): una sección general de **Obras sociales** con OSEP adentro, pensada para sumar otras después.
+
+- **Reglas por obra social, no código por obra social.** Lo de OSEP son datos del financiador: sesiones por semana habituales y máximas, máximo por mes, sesiones por orden, edad desde la que no usa token, días del mes siguiente para cargar, dónde se parte el número de autorización, si se carga sesión por sesión en su sistema (**carga asistida**) y los pasos para hacerlo. Otra obra social que trabaje igual se configura en "Reglas y valores", sin tocar código. La migración deja OSEP configurada con lo que sabemos hoy (2 habituales, 3 máximas, 8 por orden, sin token desde los 70, 3 días de gracia); lo que falta confirmar con RENACER se cambia ahí mismo.
+- **Se reusa lo que había:** las órdenes y su asignación automática a las sesiones, el token de cada sesión y la presentación del mes. Lo nuevo es el estado de carga de cada sesión (pendiente, cargada o rechazada, con motivo).
+- **Cargada = presentada.** Con carga asistida, marcar una sesión como cargada la cuenta como presentada en el período del mes (y completa la fecha a declarar si estaba vacía); marcarla presentada desde la presentación del mes la deja cargada. Así no hay dos tildes que puedan no coincidir.
+- **Orden pedida.** Una orden puede guardarse sin número: queda "pedida" y las sesiones la toman igual, con el aviso de que falta el número. Cuando llega, se carga el número y la fecha, y todo queda listo para cargar.
+- **Avisos que bloquean y avisos que solo advierten.** Bloquean: sin orden, orden sin número, sesión antes de la orden o después de su vencimiento, más sesiones que las de la orden, dos el mismo día, pasar el máximo semanal o mensual y la falta de token. Solo advierten: pasar lo habitual de la semana y el paciente sin token por edad (firma la planilla). Las rechazadas no cuentan para los máximos.
+- **Plazo de carga:** las sesiones de un mes se cargan dentro del mes, y la obra social acepta hasta el día de gracia del mes siguiente. Se avisa en los últimos 5 días del mes y fuerte en los días de gracia.
+- **No se automatiza el portal de OSEP ni se leen fotos todavía.** La pantalla deja cada dato a un clic de copiar; las fotos del pedido, de la orden y del token necesitan guardar archivos, que todavía no tenemos.
+- **Externos:** ninguno nuevo.
+

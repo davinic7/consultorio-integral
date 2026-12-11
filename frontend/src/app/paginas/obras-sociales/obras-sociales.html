@@ -1,0 +1,543 @@
+<main class="oc-contenido">
+  <div class="cabecera">
+    <div>
+      <div class="oc-etiqueta">Obras sociales</div>
+      <h1>Obras sociales</h1>
+    </div>
+    <div class="controles">
+      <button
+        type="button"
+        class="oc-btn oc-btn--icono"
+        (click)="moverMes(-1)"
+        aria-label="Mes anterior"
+      >
+        ‹
+      </button>
+      <span class="mes" aria-live="polite">{{ titulo() }}</span>
+      <button
+        type="button"
+        class="oc-btn oc-btn--icono"
+        (click)="moverMes(1)"
+        aria-label="Mes siguiente"
+      >
+        ›
+      </button>
+    </div>
+  </div>
+
+  <nav class="enlaces" aria-label="Más de obras sociales">
+    <a routerLink="/presentacion">Presentación del mes</a>
+    <a routerLink="/financiadores">{{
+      esAdmin() ? 'Reglas, valores y altas' : 'Reglas y valores'
+    }}</a>
+  </nav>
+
+  @for (a of alertas(); track a.nombre) {
+    <p
+      class="oc-alerta"
+      [class.oc-alerta--error]="a.fuerte"
+      [class.oc-alerta--aviso]="!a.fuerte"
+      role="status"
+    >
+      <b>{{ a.nombre }}:</b> {{ a.texto }}
+    </p>
+  }
+
+  @if (error(); as e) {
+    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+  }
+  @if (ok(); as m) {
+    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  }
+
+  @if (tablero(); as lista) {
+    @if (!lista.length) {
+      <p class="oc-suave">
+        Todavía no hay obras sociales. Se agregan en
+        <a routerLink="/financiadores">Reglas y valores</a>.
+      </p>
+    } @else {
+      <ul class="obras" aria-label="Obras sociales del centro">
+        @for (f of lista; track f.id) {
+          <li>
+            <button
+              type="button"
+              class="oc-tarjeta oc-tarjeta--interactiva obra"
+              [class.oc-tarjeta--destacada]="f.id === elegidaId()"
+              [attr.aria-pressed]="f.id === elegidaId()"
+              (click)="elegir(f.id)"
+            >
+              <span class="obra__nombre">{{ f.nombre }}</span>
+              <span class="oc-suave obra__dato">
+                {{ f.sesiones.pendientes }} sin cargar · {{ f.sesiones.cargadas }} cargadas
+              </span>
+              @if (f.cargaAsistida) {
+                <span class="oc-estado oc-estado--info">Carga asistida</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  @if (elegida(); as f) {
+    @if (!f.cargaAsistida) {
+      <p class="oc-suave">
+        {{ f.nombre }} se presenta todo junto a fin de mes, en
+        <a routerLink="/presentacion">Presentación del mes</a>. Si se carga sesión por sesión en su
+        sistema, activá la carga asistida en <a routerLink="/financiadores">Reglas y valores</a>.
+      </p>
+    } @else {
+      <div class="oc-pestanas" role="tablist" [attr.aria-label]="'Secciones de ' + f.nombre">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestana() === 'carga'"
+          (click)="pestana.set('carga')"
+        >
+          Carga asistida
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestana() === 'pedidos'"
+          (click)="pestana.set('pedidos')"
+        >
+          Pedidos de orden
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestana() === 'resumen'"
+          (click)="pestana.set('resumen')"
+        >
+          Por profesional
+        </button>
+      </div>
+
+      @switch (pestana()) {
+        @case ('carga') {
+          @if (carga(); as d) {
+            @if (d.financiador.instruccionesCarga) {
+              <p class="oc-tarjeta pasos">
+                <b>Cómo se carga:</b> {{ d.financiador.instruccionesCarga }}
+              </p>
+            }
+
+            <div class="oc-indicadores">
+              <div class="oc-tarjeta">
+                <div class="oc-kpi__titulo">Listas para cargar</div>
+                <div class="oc-kpi__valor">{{ d.resumen.listas }}</div>
+              </div>
+              <div class="oc-tarjeta">
+                <div class="oc-kpi__titulo">Con algo que falta</div>
+                <div class="oc-kpi__valor">{{ d.resumen.conFaltantes }}</div>
+              </div>
+              <div class="oc-tarjeta">
+                <div class="oc-kpi__titulo">Cargadas</div>
+                <div class="oc-kpi__valor">{{ d.resumen.cargadas }}/{{ d.resumen.sesiones }}</div>
+              </div>
+              @if (d.resumen.rechazadas) {
+                <div class="oc-tarjeta">
+                  <div class="oc-kpi__titulo">Rechazadas</div>
+                  <div class="oc-kpi__valor">{{ d.resumen.rechazadas }}</div>
+                </div>
+              }
+            </div>
+
+            <div class="filtros">
+              <label class="oc-campo">
+                Profesional
+                <select [ngModel]="profesionalId()" (ngModelChange)="profesionalId.set($event)">
+                  <option value="">Todos</option>
+                  @for (p of profesionales(); track p.id) {
+                    <option [value]="p.id">{{ p.apellido }}, {{ p.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <label class="oc-check">
+                <input
+                  type="checkbox"
+                  [checked]="ocultarCargadas()"
+                  (change)="ocultarCargadas.set(!ocultarCargadas())"
+                />
+                Ocultar las ya cargadas
+              </label>
+              @if (haySinToken()) {
+                <button type="button" class="oc-btn oc-btn--chico" (click)="verPlanilla()">
+                  Planilla de firmas (PDF)
+                </button>
+              }
+            </div>
+
+            @for (g of grupos(); track g.clave) {
+              <section
+                class="oc-tarjeta grupo"
+                [attr.aria-label]="g.paciente.apellido + ', ' + g.paciente.nombre"
+              >
+                <div class="grupo__cabeza">
+                  <div>
+                    <div class="grupo__nombre">
+                      {{ g.paciente.apellido }}, {{ g.paciente.nombre }}
+                    </div>
+                    <div class="oc-suave">
+                      Con {{ g.profesional.nombre }} {{ g.profesional.apellido }}
+                      @if (g.paciente.edad !== null) {
+                        · {{ g.paciente.edad }} años
+                      }
+                    </div>
+                  </div>
+                  <div class="copias">
+                    @if (g.sesiones[0]!.orden; as o) {
+                      @if (o.numero) {
+                        @for (parte of o.partes; track $index) {
+                          <button
+                            type="button"
+                            class="oc-btn oc-btn--chico copia"
+                            (click)="copiar(o.id + ':' + $index, parte)"
+                          >
+                            <span class="oc-suave">{{
+                              o.partes.length > 1 ? 'Autorización ' + ($index + 1) : 'Autorización'
+                            }}</span>
+                            <span class="oc-mono">{{ parte }}</span>
+                            <span class="copia__ok" aria-live="polite">{{
+                              copiado() === o.id + ':' + $index ? 'Copiado' : ''
+                            }}</span>
+                          </button>
+                        }
+                      }
+                    }
+                    @if (g.paciente.nroAfiliado; as afiliado) {
+                      <button
+                        type="button"
+                        class="oc-btn oc-btn--chico copia"
+                        (click)="copiar(g.clave + ':af', afiliado)"
+                      >
+                        <span class="oc-suave">Afiliado</span>
+                        <span class="oc-mono">{{ afiliado }}</span>
+                        <span class="copia__ok" aria-live="polite">{{
+                          copiado() === g.clave + ':af' ? 'Copiado' : ''
+                        }}</span>
+                      </button>
+                    } @else {
+                      <span class="oc-estado oc-estado--aviso">Sin número de afiliado</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="oc-tabla-caja">
+                  <table class="oc-tabla">
+                    <thead>
+                      <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Orden</th>
+                        <th scope="col">Token</th>
+                        <th scope="col">Revisión</th>
+                        <th scope="col">Carga</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (s of g.sesiones; track s.prestacionId) {
+                        <tr>
+                          <td>
+                            <button
+                              type="button"
+                              class="oc-btn oc-btn--chico copia"
+                              (click)="copiar(s.prestacionId + ':f', fechaParaCargar(s.fecha))"
+                            >
+                              <span class="oc-mono">{{ fechaParaCargar(s.fecha) }}</span>
+                              <span class="copia__ok" aria-live="polite">{{
+                                copiado() === s.prestacionId + ':f' ? 'Copiado' : ''
+                              }}</span>
+                            </button>
+                            @if (s.fecha !== s.fechaReal) {
+                              <div class="oc-suave nota">Atendida el {{ dmy(s.fechaReal) }}</div>
+                            }
+                          </td>
+                          <td class="oc-mono">
+                            @if (s.orden; as o) {
+                              {{ o.posicion ?? '—' }}/{{ o.sesiones }}
+                            } @else {
+                              —
+                            }
+                          </td>
+                          <td>
+                            @if (s.sinToken) {
+                              <span class="oc-estado">Sin token, firma</span>
+                            } @else {
+                              <div class="token">
+                                <input
+                                  class="token__campo"
+                                  [value]="s.token ?? ''"
+                                  (change)="guardarToken(s, $any($event.target).value)"
+                                  [disabled]="s.estadoCarga === 'cargada'"
+                                  [attr.aria-label]="'Token de la sesión del ' + dmy(s.fecha)"
+                                  autocomplete="off"
+                                />
+                                @if (s.token) {
+                                  <button
+                                    type="button"
+                                    class="oc-btn oc-btn--chico"
+                                    (click)="copiar(s.prestacionId + ':t', s.token)"
+                                  >
+                                    {{ copiado() === s.prestacionId + ':t' ? 'Copiado' : 'Copiar' }}
+                                  </button>
+                                }
+                              </div>
+                            }
+                          </td>
+                          <td>
+                            @for (a of s.avisos; track a.texto) {
+                              <div
+                                [class.bloquea]="a.nivel === 'bloquea'"
+                                [class.aviso]="a.nivel === 'aviso'"
+                              >
+                                {{ a.texto }}
+                              </div>
+                            } @empty {
+                              <span class="oc-estado oc-estado--ok">Lista</span>
+                            }
+                          </td>
+                          <td>
+                            @switch (s.estadoCarga) {
+                              @case ('cargada') {
+                                <span class="oc-estado oc-estado--ok">Cargada</span>
+                                <button
+                                  type="button"
+                                  class="enlace"
+                                  (click)="marcarEstado(s, 'pendiente')"
+                                  [disabled]="ocupado()"
+                                >
+                                  Deshacer
+                                </button>
+                              }
+                              @case ('rechazada') {
+                                <span class="oc-estado oc-estado--error">Rechazada</span>
+                                @if (s.motivoRechazo) {
+                                  <div class="oc-suave nota">{{ s.motivoRechazo }}</div>
+                                }
+                                <button
+                                  type="button"
+                                  class="enlace"
+                                  (click)="marcarEstado(s, 'pendiente')"
+                                  [disabled]="ocupado()"
+                                >
+                                  Volver a pendiente
+                                </button>
+                              }
+                              @default {
+                                @if (rechazando() === s.prestacionId) {
+                                  <div class="rechazo">
+                                    <input
+                                      [(ngModel)]="motivo"
+                                      maxlength="200"
+                                      placeholder="Motivo (opcional)"
+                                      aria-label="Motivo del rechazo"
+                                    />
+                                    <button
+                                      type="button"
+                                      class="oc-btn oc-btn--chico oc-btn--peligro"
+                                      (click)="confirmarRechazo(s)"
+                                      [disabled]="ocupado()"
+                                    >
+                                      Rechazada
+                                    </button>
+                                    <button
+                                      type="button"
+                                      class="enlace"
+                                      (click)="rechazando.set(null)"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                } @else {
+                                  <div class="acciones-carga">
+                                    <button
+                                      type="button"
+                                      class="oc-btn oc-btn--chico oc-btn--primario"
+                                      (click)="marcarEstado(s, 'cargada')"
+                                      [disabled]="ocupado()"
+                                    >
+                                      Cargada
+                                    </button>
+                                    <button type="button" class="enlace" (click)="abrirRechazo(s)">
+                                      La rechazaron
+                                    </button>
+                                  </div>
+                                }
+                              }
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            } @empty {
+              <p class="oc-suave">
+                {{
+                  d.resumen.sesiones
+                    ? 'No queda nada por cargar con este filtro.'
+                    : 'No hay sesiones de ' + f.nombre + ' en ' + titulo() + '.'
+                }}
+              </p>
+            }
+          } @else {
+            <p class="oc-suave">Cargando…</p>
+          }
+        }
+
+        @case ('pedidos') {
+          <p class="oc-suave nota">
+            Pacientes de {{ f.nombre }} con turnos en {{ titulo() }} y cómo está su orden. Cuando la
+            orden llega, se carga el número y la fecha, y las sesiones la toman solas.
+          </p>
+          @if (pedidos(); as lista) {
+            <div class="oc-tabla-caja">
+              <table class="oc-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Profesional</th>
+                    <th scope="col">Turnos</th>
+                    <th scope="col">Orden</th>
+                    <th scope="col"><span class="visualmente-oculto">Acción</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of lista; track p.paciente.id) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/pacientes', p.paciente.id]"
+                          >{{ p.paciente.apellido }}, {{ p.paciente.nombre }}</a
+                        >
+                        @if (p.paciente.nroAfiliado) {
+                          <div class="oc-suave nota oc-mono">{{ p.paciente.nroAfiliado }}</div>
+                        }
+                      </td>
+                      <td>
+                        @for (pr of p.profesionales; track pr.id) {
+                          <div>{{ pr.nombre }} {{ pr.apellido }}</div>
+                        } @empty {
+                          —
+                        }
+                      </td>
+                      <td class="oc-mono">{{ p.turnos }}</td>
+                      <td>
+                        <span
+                          class="oc-estado"
+                          [class.oc-estado--ok]="p.estado === 'lista'"
+                          [class.oc-estado--aviso]="p.estado === 'esperando'"
+                          [class.oc-estado--error]="p.estado === 'pedir' || p.estado === 'agotada'"
+                        >
+                          {{ nombrePedido[p.estado] }}
+                        </span>
+                        @if (p.orden; as o) {
+                          <div class="oc-suave nota">
+                            @if (o.numero) {
+                              N.º {{ o.numero }} ·
+                            }
+                            {{ o.usadas }}/{{ o.sesiones }} sesiones
+                          </div>
+                        }
+                      </td>
+                      <td>
+                        @switch (p.estado) {
+                          @case ('esperando') {
+                            <div class="llegada">
+                              <input
+                                [(ngModel)]="llegada(p).numero"
+                                placeholder="N.º de autorización"
+                                aria-label="Número de autorización"
+                                autocomplete="off"
+                              />
+                              <input
+                                type="date"
+                                [(ngModel)]="llegada(p).fecha"
+                                aria-label="Fecha de la orden"
+                              />
+                              <button
+                                type="button"
+                                class="oc-btn oc-btn--chico oc-btn--primario"
+                                (click)="guardarNumero(p)"
+                                [disabled]="ocupado()"
+                              >
+                                Llegó
+                              </button>
+                            </div>
+                          }
+                          @case ('lista') {}
+                          @default {
+                            <button
+                              type="button"
+                              class="oc-btn oc-btn--chico"
+                              (click)="pedirOrden(p)"
+                              [disabled]="ocupado()"
+                            >
+                              Marcar pedida
+                            </button>
+                          }
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="oc-suave">
+                        No hay pacientes de {{ f.nombre }} con turnos en {{ titulo() }}.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="oc-suave">Cargando…</p>
+          }
+        }
+
+        @case ('resumen') {
+          @if (resumen(); as filas) {
+            <div class="oc-tabla-caja">
+              <table class="oc-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Profesional</th>
+                    <th scope="col" class="num">Órdenes</th>
+                    <th scope="col" class="num">Sesiones</th>
+                    <th scope="col" class="num">Cargadas</th>
+                    <th scope="col" class="num">Sin cargar</th>
+                    <th scope="col" class="num">Con faltantes</th>
+                    <th scope="col" class="num">Rechazadas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of filas; track r.profesional.id) {
+                    <tr>
+                      <td>{{ r.profesional.apellido }}, {{ r.profesional.nombre }}</td>
+                      <td class="num">{{ r.ordenes }}</td>
+                      <td class="num">{{ r.sesiones }}</td>
+                      <td class="num">{{ r.cargadas }}</td>
+                      <td class="num">{{ r.pendientes }}</td>
+                      <td class="num">{{ r.conFaltantes }}</td>
+                      <td class="num">{{ r.rechazadas }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="7" class="oc-suave">
+                        No hay sesiones de {{ f.nombre }} en {{ titulo() }}.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="oc-suave">Cargando…</p>
+          }
+        }
+      }
+    }
+  }
+</main>

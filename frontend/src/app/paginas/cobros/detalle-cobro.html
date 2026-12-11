@@ -46,7 +46,7 @@
       </dd>
       @if (p.financiador?.requiereOrden) {
         <dt>Orden</dt>
-        <dd>{{ p.orden ? p.orden.numero : 'Sin orden' }}</dd>
+        <dd>{{ p.orden ? (p.orden.numero ?? 'Pedida, sin número') : 'Sin orden' }}</dd>
       }
     </dl>
     @if (p.tipo === 'faltazo' && !p.anulada && !p.facturada && !p.pagos.length) {

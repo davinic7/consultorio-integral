@@ -1,6 +1,9 @@
 <main class="oc-contenido">
   <div class="encabezado">
-    <h1>Obras sociales</h1>
+    <div>
+      <a class="oc-etiqueta" routerLink="/obras-sociales">‹ Obras sociales</a>
+      <h1>Reglas y valores</h1>
+    </div>
     @if (esAdmin()) {
       <label class="oc-check">
         <input type="checkbox" [checked]="verInactivos()" (change)="alternarInactivos()" />
@@ -51,8 +54,54 @@
           }
         </label>
         <label class="oc-campo">
+          Sesiones por semana habituales
+          <input type="number" formControlName="sesionesSemanaIdeal" min="1" max="14" placeholder="Sin dato" />
+          @if (form.controls.sesionesSemanaIdeal.invalid) {
+            <small class="oc-campo__error">Entre 1 y 14.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Sesiones por mes que cubre
+          <input type="number" formControlName="maxSesionesMes" min="1" max="62" placeholder="Sin límite" />
+          @if (form.controls.maxSesionesMes.invalid) {
+            <small class="oc-campo__error">Entre 1 y 62.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Sesiones que trae cada orden
+          <input type="number" formControlName="sesionesPorOrden" min="1" max="100" placeholder="8" />
+          @if (form.controls.sesionesPorOrden.invalid) {
+            <small class="oc-campo__error">Entre 1 y 100.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Edad desde la que no usa token
+          <input type="number" formControlName="edadSinToken" min="1" max="120" placeholder="Todos usan" />
+          @if (form.controls.edadSinToken.invalid) {
+            <small class="oc-campo__error">Entre 1 y 120.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Días del mes siguiente para cargar
+          <input type="number" formControlName="diasGraciaCarga" min="0" max="28" placeholder="Ninguno" />
+          @if (form.controls.diasGraciaCarga.invalid) {
+            <small class="oc-campo__error">Entre 0 y 28.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Partir la autorización después del dígito
+          <input type="number" formControlName="corteAutorizacion" min="1" max="39" placeholder="Entera" />
+          @if (form.controls.corteAutorizacion.invalid) {
+            <small class="oc-campo__error">Entre 1 y 39.</small>
+          }
+        </label>
+        <label class="oc-campo">
           Observaciones
           <input formControlName="observaciones" placeholder="Opcional" />
+        </label>
+        <label class="oc-campo campo--completo">
+          Pasos para cargar en su sistema
+          <textarea formControlName="instruccionesCarga" rows="2" placeholder="Opcional"></textarea>
         </label>
       </div>
       <div class="opciones">
@@ -63,6 +112,10 @@
         <label class="oc-check">
           <input type="checkbox" formControlName="requiereToken" />
           Cada sesión necesita token
+        </label>
+        <label class="oc-check">
+          <input type="checkbox" formControlName="cargaAsistida" />
+          Se carga sesión por sesión en su sistema
         </label>
       </div>
       <div class="acciones">
@@ -105,6 +158,18 @@
             }
             @if (f.diasValidezOrden) {
               <span class="oc-estado">Orden válida {{ f.diasValidezOrden }} días</span>
+            }
+            @if (f.sesionesPorOrden) {
+              <span class="oc-estado">{{ f.sesionesPorOrden }} sesiones por orden</span>
+            }
+            @if (f.maxSesionesMes) {
+              <span class="oc-estado">Hasta {{ f.maxSesionesMes }} por mes</span>
+            }
+            @if (f.edadSinToken) {
+              <span class="oc-estado">Sin token desde {{ f.edadSinToken }} años</span>
+            }
+            @if (f.cargaAsistida) {
+              <span class="oc-estado oc-estado--info">Carga asistida</span>
             }
           </div>
           @if (f.observaciones) {

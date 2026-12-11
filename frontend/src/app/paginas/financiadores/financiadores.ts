@@ -1,5 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { FinanciadoresApi, mensajeDeError, PreciosApi } from '../../core/api/api';
 import type { DatosFinanciador, Financiador, Precio, TipoFinanciador } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
@@ -26,7 +27,7 @@ const nuloSiVacio = (v: number | null | string) =>
  */
 @Component({
   selector: 'app-financiadores',
-  imports: [ReactiveFormsModule, CampoFormato, ResultadoAccion],
+  imports: [ReactiveFormsModule, RouterLink, CampoFormato, ResultadoAccion],
   templateUrl: './financiadores.html',
   styles: `
     .reglas {
@@ -131,6 +132,14 @@ export class Financiadores implements OnInit {
     requiereToken: [false],
     maxSesionesSemana: [null as number | null, [Validators.min(1), Validators.max(14)]],
     diasValidezOrden: [null as number | null, [Validators.min(1), Validators.max(365)]],
+    sesionesSemanaIdeal: [null as number | null, [Validators.min(1), Validators.max(14)]],
+    maxSesionesMes: [null as number | null, [Validators.min(1), Validators.max(62)]],
+    sesionesPorOrden: [null as number | null, [Validators.min(1), Validators.max(100)]],
+    edadSinToken: [null as number | null, [Validators.min(1), Validators.max(120)]],
+    diasGraciaCarga: [null as number | null, [Validators.min(0), Validators.max(28)]],
+    corteAutorizacion: [null as number | null, [Validators.min(1), Validators.max(39)]],
+    cargaAsistida: [false],
+    instruccionesCarga: ['', Validators.maxLength(500)],
     observaciones: ['', Validators.maxLength(500)],
   });
 
@@ -198,6 +207,14 @@ export class Financiadores implements OnInit {
       requiereToken: f.requiereToken,
       maxSesionesSemana: f.maxSesionesSemana,
       diasValidezOrden: f.diasValidezOrden,
+      sesionesSemanaIdeal: f.sesionesSemanaIdeal,
+      maxSesionesMes: f.maxSesionesMes,
+      sesionesPorOrden: f.sesionesPorOrden,
+      edadSinToken: f.edadSinToken,
+      diasGraciaCarga: f.diasGraciaCarga,
+      corteAutorizacion: f.corteAutorizacion,
+      cargaAsistida: f.cargaAsistida,
+      instruccionesCarga: f.instruccionesCarga ?? '',
       observaciones: f.observaciones ?? '',
     });
     this.error.set(null);
@@ -222,6 +239,14 @@ export class Financiadores implements OnInit {
       requiereToken: v.requiereToken,
       maxSesionesSemana: nuloSiVacio(v.maxSesionesSemana),
       diasValidezOrden: nuloSiVacio(v.diasValidezOrden),
+      sesionesSemanaIdeal: nuloSiVacio(v.sesionesSemanaIdeal),
+      maxSesionesMes: nuloSiVacio(v.maxSesionesMes),
+      sesionesPorOrden: nuloSiVacio(v.sesionesPorOrden),
+      edadSinToken: nuloSiVacio(v.edadSinToken),
+      diasGraciaCarga: nuloSiVacio(v.diasGraciaCarga),
+      corteAutorizacion: nuloSiVacio(v.corteAutorizacion),
+      cargaAsistida: v.cargaAsistida,
+      instruccionesCarga: v.instruccionesCarga.trim() || null,
       observaciones: v.observaciones.trim() || null,
     };
     this.guardando.set(true);

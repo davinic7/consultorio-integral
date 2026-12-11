@@ -105,7 +105,7 @@
           @if (o.vigente; as v) {
             <div class="oc-kpi__valor">{{ v.disponibles }}/{{ v.sesiones }}</div>
             <div class="oc-suave ficha__nota">
-              sesiones libres · N.º {{ v.numero }}{{ v.vence ? ', vence ' + fechaCorta(v.vence).slice(0, 5) : '' }}
+              sesiones libres · N.º {{ v.numero ?? 'pedida' }}{{ v.vence ? ', vence ' + fechaCorta(v.vence).slice(0, 5) : '' }}
             </div>
           } @else {
             <div class="oc-kpi__valor">—</div>

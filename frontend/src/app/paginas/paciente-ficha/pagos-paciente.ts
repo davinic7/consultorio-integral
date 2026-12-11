@@ -76,7 +76,7 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
         <ul class="ordenes">
           @for (o of ordenes(); track o.id) {
             <li>
-              <b class="oc-mono">{{ o.numero }}</b>
+              <b class="oc-mono">{{ o.numero ?? 'Pedida, sin número' }}</b>
               <span
                 >Emitida {{ fechaCorta(o.fechaEmision)
                 }}{{ o.vence ? ', vence ' + fechaCorta(o.vence) : '' }}</span
@@ -109,7 +109,7 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
           <form [formGroup]="form" (ngSubmit)="crearOrden(f.id)" novalidate>
             <label class="oc-campo">
               N.º de orden
-              <input formControlName="numero" autocomplete="off" />
+              <input formControlName="numero" autocomplete="off" placeholder="Vacío si está pedida" />
             </label>
             <label class="oc-campo">
               Emitida el
@@ -117,7 +117,13 @@ const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') :
             </label>
             <label class="oc-campo">
               Sesiones
-              <input type="number" min="1" max="100" formControlName="sesiones" />
+              <input
+                type="number"
+                min="1"
+                max="100"
+                formControlName="sesiones"
+                placeholder="Las de la obra social"
+              />
             </label>
             <label class="oc-campo">
               Vence (opcional)
@@ -227,9 +233,9 @@ export class PagosPaciente {
   }
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    numero: ['', [Validators.required, Validators.maxLength(40)]],
+    numero: ['', Validators.maxLength(40)],
     fechaEmision: ['', Validators.required],
-    sesiones: [4, [Validators.required, Validators.min(1), Validators.max(100)]],
+    sesiones: [null as number | null, [Validators.min(1), Validators.max(100)]],
     vence: [''],
   });
 
@@ -237,7 +243,7 @@ export class PagosPaciente {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.ordenAgregada.set(null);
-      this.errorOrden.set('Completá el número, la fecha de emisión y las sesiones.');
+      this.errorOrden.set('Completá la fecha de emisión.');
       return;
     }
     const v = this.form.getRawValue();
@@ -248,13 +254,13 @@ export class PagosPaciente {
       await this.api.crear({
         pacienteId: this.pacienteId(),
         financiadorId,
-        numero: v.numero.trim(),
+        numero: v.numero.trim() || null,
         fechaEmision: v.fechaEmision,
-        sesiones: Number(v.sesiones),
+        ...(v.sesiones ? { sesiones: Number(v.sesiones) } : {}),
         ...(v.vence ? { vence: v.vence } : {}),
       });
-      this.form.reset({ numero: '', fechaEmision: '', sesiones: 4, vence: '' });
-      this.ordenAgregada.set('Orden agregada.');
+      this.form.reset({ numero: '', fechaEmision: '', sesiones: null, vence: '' });
+      this.ordenAgregada.set(v.numero.trim() ? 'Orden agregada.' : 'Orden pedida agregada.');
       this.cambio.emit();
     } catch (e) {
       this.errorOrden.set(mensajeDeError(e));

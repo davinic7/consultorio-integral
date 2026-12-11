@@ -119,6 +119,15 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 
 - [guion-demo.md](guion-demo.md): qué mostrar en unos 10 minutos con cada usuario demo, y lo que todavía no está listo (ARCA en homologación, OSEP, dictado con IA).
 
+## Obras sociales con OSEP adentro (11/12/2026, rama `obras-sociales-osep`)
+
+- El menú **Obras sociales** abre una pantalla nueva con cada obra social del mes: cuánto falta cargar y el aviso de plazo a fin de mes. Desde ahí se llega a la presentación del mes y a "Reglas y valores" (la pantalla de antes). Por qué: [decisiones.md](decisiones.md) §27.
+- Para las que tienen **carga asistida** (OSEP): pestaña de carga con cada dato a un clic de copiar (autorización en partes, afiliado, fecha, token), lo que falta en cada sesión y los botones Cargada o "La rechazaron"; **pedidos de orden** del mes (marcar pedida, cargar el número cuando llega); **resumen por profesional**; y la **planilla de firmas en PDF** para quienes no usan token por edad.
+- API `GET /obras-sociales`, `GET /obras-sociales/:id/carga|pedidos|resumen|planilla` y `PATCH /obras-sociales/sesiones/:prestacionId`. Una orden ya puede crearse sin número (pedida) y con profesional.
+- Migración `obras_sociales_carga` (con `vuelta-atras.sql`): reglas nuevas del financiador, estado de carga de cada sesión, orden pedida. Deja OSEP configurada y marca como cargadas las sesiones de OSEP que ya estaban presentadas.
+- Datos demo: reglas de OSEP, tokens en algunas sesiones pasadas y Héctor Romero (76 años, sin token) para ver la planilla.
+- Tests: 11 unitarios de reglas, 7 e2e (`obras-sociales.e2e-spec.ts`) y 8 de frontend.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

@@ -38,6 +38,14 @@ const reglas = {
   maxSesionesSemana: z.number().int().min(1).max(14).nullable().optional(),
   diasValidezOrden: z.number().int().min(1).max(365).nullable().optional(),
   observaciones: textoOpcional(500),
+  sesionesSemanaIdeal: z.number().int().min(1).max(14).nullable().optional(),
+  maxSesionesMes: z.number().int().min(1).max(62).nullable().optional(),
+  sesionesPorOrden: z.number().int().min(1).max(100).nullable().optional(),
+  edadSinToken: z.number().int().min(1).max(120).nullable().optional(),
+  diasGraciaCarga: z.number().int().min(0).max(28).nullable().optional(),
+  corteAutorizacion: z.number().int().min(1).max(39).nullable().optional(),
+  cargaAsistida: z.boolean().optional(),
+  instruccionesCarga: textoOpcional(500),
 };
 
 export const crearFinanciadorSchema = z.object({
@@ -68,6 +76,14 @@ export const SELECT_FINANCIADOR = {
   maxSesionesSemana: true,
   diasValidezOrden: true,
   observaciones: true,
+  sesionesSemanaIdeal: true,
+  maxSesionesMes: true,
+  sesionesPorOrden: true,
+  edadSinToken: true,
+  diasGraciaCarga: true,
+  corteAutorizacion: true,
+  cargaAsistida: true,
+  instruccionesCarga: true,
 } satisfies Prisma.FinanciadorSelect;
 
 // ───────── Servicio ─────────
