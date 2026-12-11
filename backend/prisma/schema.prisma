@@ -232,6 +232,7 @@ model Centro {
   cambiosAsistencia CambioAsistencia[]
   sesiones          Sesion[]
   avisos            Aviso[]
+  fotos             FotoCarga[]
 
   @@map("centros")
 }
@@ -630,6 +631,42 @@ model CambioAsistencia {
   @@map("cambios_asistencia")
 }
 
+enum TipoFotoCarga {
+  orden
+  token
+
+  @@map("tipo_foto_carga")
+}
+
+/// Foto de una orden de obra social o captura del token de una sesión, subida desde
+/// el celular (decisiones.md §28). La imagen va cifrada con la clave del centro y
+/// queda en la base: el disco del servidor no se conserva entre reinicios.
+/// Una por orden y una por sesión: subir otra reemplaza la anterior.
+model FotoCarga {
+  id           String        @id @db.Uuid
+  centroId     String        @map("centro_id") @db.Uuid
+  tipo         TipoFotoCarga
+  ordenId      String?       @map("orden_id") @db.Uuid
+  prestacionId String?       @map("prestacion_id") @db.Uuid
+  /// image/jpeg, image/png o image/webp (se mira el contenido, no lo que dice el pedido).
+  mime         String        @db.VarChar(20)
+  /// Bytes de la imagen (sin cifrar).
+  tamano       Int
+  /// Imagen cifrada (AES-256-GCM, clave del centro): iv + tag + bytes cifrados.
+  datos        Bytes
+  creadoPorId  String?       @map("creado_por_id") @db.Uuid
+  creadoEn     DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  centro     Centro      @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  orden      Orden?      @relation(fields: [centroId, ordenId], references: [centroId, id], onDelete: Cascade)
+  prestacion Prestacion? @relation(fields: [centroId, prestacionId], references: [centroId, id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@unique([centroId, ordenId])
+  @@unique([centroId, prestacionId])
+  @@map("fotos_carga")
+}
+
 /// Sesión asistida que se cobra o factura. Una por turno presente: se crea al
 /// marcar "presente" y se borra si la asistencia se corrige (sin pagos ni factura).
 model Prestacion {
@@ -680,6 +717,8 @@ model Prestacion {
   orden       Orden?       @relation(fields: [centroId, ordenId], references: [centroId, id], onDelete: Restrict)
   factura     Factura?     @relation(fields: [centroId, facturaId], references: [centroId, id], onDelete: Restrict)
   pagos       Pago[]
+  /// Captura del token que mandó el paciente (si se subió).
+  captura     FotoCarga?
 
   @@unique([centroId, id])
   @@unique([centroId, turnoId])
@@ -735,6 +774,8 @@ model Orden {
   financiador  Financiador  @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
   profesional  Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Restrict)
   prestaciones Prestacion[]
+  /// Foto de la orden autorizada (si se subió).
+  foto         FotoCarga?
 
   @@unique([centroId, id])
   @@unique([centroId, financiadorId, numero])

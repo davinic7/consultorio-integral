@@ -71,8 +71,10 @@ function sesion(extra: Partial<SesionCarga> = {}): SesionCarga {
       fechaEmision: `${MES}-01`,
       sesiones: 8,
       posicion: 1,
+      foto: null,
     },
     token: 'AB12',
+    captura: null,
     sinToken: false,
     estadoCarga: 'pendiente',
     cargadaEn: null,
@@ -124,6 +126,9 @@ describe('Obras sociales', () => {
     pedidos: vi.fn(),
     resumen: vi.fn(),
     planilla: vi.fn(),
+    foto: vi.fn(),
+    subirFotoOrden: vi.fn(),
+    subirCaptura: vi.fn(),
   };
   const ordenes = { crear: vi.fn(), actualizar: vi.fn() };
 
@@ -207,6 +212,41 @@ describe('Obras sociales', () => {
     expect(api.marcar).toHaveBeenCalledWith('s1', { estadoCarga: 'cargada' });
   });
 
+  it('muestra la orden y la captura guardadas, y ofrece subir capturas de token', async () => {
+    const crearUrl = vi.fn(() => 'blob:foto');
+    const revocar = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: revocar }),
+    );
+    api.foto.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }));
+    api.carga.mockResolvedValue(
+      carga([sesion({ captura: 'c1', orden: { ...sesion().orden!, foto: 'f1' } })]),
+    );
+    const { fixture, el } = await crear();
+    expect(el.textContent).toContain('Capturas de token');
+    expect(el.querySelector('input[type="file"][multiple]')).not.toBeNull();
+
+    boton(el, 'Ver captura').click();
+    await esperar(fixture);
+    expect(api.foto).toHaveBeenCalledWith('c1');
+    const visor = el.querySelector('[role="dialog"]')!;
+    expect(visor.getAttribute('aria-label')).toBe(
+      `Token del ${sesion().fecha.slice(8, 10)}/${MES.slice(5, 7)}`,
+    );
+    expect(visor.querySelector('img')!.getAttribute('src')).toBe('blob:foto');
+
+    boton(el, 'Cerrar').click();
+    await esperar(fixture);
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(revocar).toHaveBeenCalledWith('blob:foto');
+
+    boton(el, 'Ver orden').click();
+    await esperar(fixture);
+    expect(api.foto).toHaveBeenCalledWith('f1');
+    vi.unstubAllGlobals();
+  });
+
   it('muestra la planilla cuando hay pacientes sin token', async () => {
     api.carga.mockResolvedValue(
       carga([
@@ -222,17 +262,30 @@ describe('Obras sociales', () => {
     api.carga.mockResolvedValue(carga([]));
     const pedidos: PedidoMes[] = [
       {
-        paciente: { id: 'pa1', nombre: 'Juan', apellido: 'Pérez', nroAfiliado: 'AF-111' },
+        paciente: {
+          id: 'pa1',
+          nombre: 'Juan',
+          apellido: 'Pérez',
+          dni: null,
+          nroAfiliado: 'AF-111',
+        },
         profesionales: [{ id: 'pr1', nombre: 'Laura', apellido: 'Ríos' }],
         turnos: 4,
         orden: null,
         estado: 'pedir',
       },
       {
-        paciente: { id: 'pa2', nombre: 'Luis', apellido: 'Sosa', nroAfiliado: null },
+        paciente: { id: 'pa2', nombre: 'Luis', apellido: 'Sosa', dni: null, nroAfiliado: null },
         profesionales: [],
         turnos: 2,
-        orden: { id: 'o9', numero: null, fechaEmision: `${MES}-02`, sesiones: 8, usadas: 0 },
+        orden: {
+          id: 'o9',
+          numero: null,
+          fechaEmision: `${MES}-02`,
+          sesiones: 8,
+          usadas: 0,
+          foto: null,
+        },
         estado: 'esperando',
       },
     ];
@@ -242,6 +295,7 @@ describe('Obras sociales', () => {
     await esperar(fixture);
     expect(el.textContent).toContain('Pedir orden');
     expect(el.textContent).toContain('Pedida, sin número');
+    expect(el.textContent).toContain('Fotos de órdenes');
 
     boton(el, 'Marcar pedida').click();
     await esperar(fixture);

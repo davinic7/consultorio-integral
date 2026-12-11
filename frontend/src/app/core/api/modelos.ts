@@ -935,8 +935,12 @@ export interface SesionCarga {
     fechaEmision: string | null;
     sesiones: number;
     posicion: number | null;
+    /** Foto de la orden (id), si se subió. */
+    foto: string | null;
   } | null;
   token: string | null;
+  /** Captura del token (id), si se subió. */
+  captura: string | null;
   sinToken: boolean;
   estadoCarga: EstadoCarga;
   cargadaEn: string | null;
@@ -959,7 +963,13 @@ export interface CargaObraSocial {
 }
 
 export interface PedidoMes {
-  paciente: { id: string; nombre: string; apellido: string; nroAfiliado: string | null };
+  paciente: {
+    id: string;
+    nombre: string;
+    apellido: string;
+    dni: string | null;
+    nroAfiliado: string | null;
+  };
   profesionales: { id: string; nombre: string; apellido: string }[];
   turnos: number;
   orden: {
@@ -968,9 +978,21 @@ export interface PedidoMes {
     fechaEmision: string | null;
     sesiones: number;
     usadas: number;
+    /** Foto de la orden (id), si se subió. */
+    foto: string | null;
   } | null;
   /** pedir: no tiene orden; esperando: pedida sin número; agotada: usó todas. */
   estado: 'pedir' | 'esperando' | 'agotada' | 'lista';
+}
+
+/** Foto de una orden o captura de token recién subida. */
+export interface FotoCargaSubida {
+  id: string;
+  tipo: 'orden' | 'token';
+  ordenId?: string;
+  prestacionId?: string;
+  mime: string;
+  tamano: number;
 }
 
 export interface ResumenProfesionalCarga {

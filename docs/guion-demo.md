@@ -18,7 +18,7 @@ Para mostrar Centro Integral en **https://centro-integral.onrender.com** con los
 6. **Cobros y liquidación:** cobros del mes, conciliación y liquidación por profesional con su comprobante.
 7. **Reportes:** asistencia, facturado y cobrado por mes; "Descargar Excel".
 
-8. **Obras sociales → OSEP:** el aviso de fin de mes, la carga asistida (copiar autorización, afiliado, fecha y token; marcar "Cargada"), lo que falta en cada sesión, **Pedidos de orden** y la planilla de firmas de Héctor Romero, que no usa token por la edad.
+8. **Obras sociales → OSEP:** el aviso de fin de mes, la carga asistida (copiar autorización, afiliado, fecha y token; marcar "Cargada"), lo que falta en cada sesión, **Pedidos de orden** y la planilla de firmas de Héctor Romero, que no usa token por la edad. Desde el celular: **Fotos de órdenes** y **Capturas de token** leen la imagen y proponen los datos (llevar una foto de orden y una captura de prueba).
 
 Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y **Presentación del mes**.
 
@@ -43,7 +43,7 @@ Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y
 ## Lo que todavía no está listo
 
 - **Facturación electrónica con ARCA:** el sistema emite Factura C, pero falta probarla en homologación con un certificado real. El paso que queda es tuyo en ARCA: dar de alta el servicio **WSASS** y pedir el certificado de prueba (ver [arca-paso-a-paso.md](arca-paso-a-paso.md)). Hasta entonces, en la demo mostrarla en modo simulado o no mostrarla.
-- **OSEP:** la carga asistida y los avisos están, pero la carga en el portal de OSEP la sigue haciendo una persona (no se automatiza el portal), y todavía no se suben fotos del pedido, de la orden ni del token. Faltan respuestas de RENACER para ajustar las reglas:
+- **OSEP:** la carga asistida y los avisos están, pero la carga en el portal de OSEP la sigue haciendo una persona (no se automatiza el portal). Las fotos de órdenes y las capturas de token se leen en el celular, pero falta probarlas con fotos reales de OSEP. Faltan respuestas de RENACER para ajustar las reglas:
   - Cómo se parte el número de autorización al cargarlo (en qué dígito).
   - El máximo exacto por semana y si hay máximo por mes.
   - Desde qué edad el paciente no usa token.

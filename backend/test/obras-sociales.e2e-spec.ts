@@ -172,6 +172,7 @@ describe.skipIf(!url)('Obras sociales: carga asistida (e2e)', () => {
           .expect(201)
       ).body as { id: string; sesiones: number; estado: string };
     const oj = await orden(ids.juan, '129000111222');
+    ids.ordenJuan = oj.id;
     expect(oj).toMatchObject({ sesiones: 8, estado: 'autorizada' });
     await orden(ids.rosa, '129000333444');
     const ol = await orden(ids.luis, null);
@@ -362,6 +363,122 @@ describe.skipIf(!url)('Obras sociales: carga asistida (e2e)', () => {
       .expect(200);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect((res.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('fotos de órdenes y capturas de token: cifradas, una por orden y por sesión', async () => {
+    const leer = (r: request.Test) =>
+      r.buffer(true).parse((res, cb) => {
+        const partes: Buffer[] = [];
+        res.on('data', (b: Buffer) => partes.push(b));
+        res.on('end', () => cb(null, Buffer.concat(partes)));
+      });
+    const jpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      Buffer.from('foto de la orden de juan '.repeat(40)),
+    ]);
+    const subir = (ruta: string, cuerpo: Buffer, quien = 'recep@a.com') =>
+      http()
+        .put(`/api/v1/obras-sociales/${ruta}`)
+        .set(como(quien))
+        .set('Content-Type', 'application/octet-stream')
+        .send(cuerpo);
+
+    const f1 = await subir(`ordenes/${ids.ordenJuan}/foto`, jpeg).expect(200);
+    expect(f1.body).toMatchObject({
+      tipo: 'orden',
+      ordenId: ids.ordenJuan,
+      mime: 'image/jpeg',
+      tamano: jpeg.length,
+    });
+    // Otra foto de la misma orden reemplaza la anterior.
+    const f2 = await subir(`ordenes/${ids.ordenJuan}/foto`, jpeg).expect(200);
+    expect(f2.body.id).not.toBe(f1.body.id);
+    expect(
+      await prisma.fotoCarga.count({ where: { ordenId: ids.ordenJuan } }),
+    ).toBe(1);
+
+    // En la base queda cifrada.
+    const fila = await prisma.fotoCarga.findUniqueOrThrow({
+      where: { id: f2.body.id as string },
+    });
+    expect(fila.datos.length).toBe(jpeg.length + 28);
+    expect(Buffer.from(fila.datos).includes(jpeg.subarray(4, 40))).toBe(false);
+
+    const ver = await leer(
+      http()
+        .get(`/api/v1/obras-sociales/fotos/${f2.body.id}`)
+        .set(como('admin@a.com')),
+    ).expect(200);
+    expect(ver.headers['content-type']).toContain('image/jpeg');
+    expect(ver.headers['cache-control']).toBe('private, no-store');
+    expect((ver.body as Buffer).equals(jpeg)).toBe(true);
+
+    const pedidos = await http()
+      .get(`/api/v1/obras-sociales/${ids.osep}/pedidos?mes=${MES}`)
+      .set(como('recep@a.com'))
+      .expect(200);
+    const dejuan = (
+      pedidos.body as {
+        paciente: { nombre: string; dni: string | null };
+        orden: { foto: string | null };
+      }[]
+    ).find((p) => p.paciente.nombre === 'Juan')!;
+    expect(dejuan.orden.foto).toBe(f2.body.id);
+    expect(dejuan.paciente).toHaveProperty('dni');
+
+    // Captura del token de una sesión.
+    const sesion = (await carga()).sesiones[0];
+    const png = Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      Buffer.from('captura del token'),
+    ]);
+    const c = await subir(
+      `sesiones/${sesion.prestacionId}/captura`,
+      png,
+    ).expect(200);
+    expect(c.body).toMatchObject({ tipo: 'token', mime: 'image/png' });
+    const conCaptura = (await carga()).sesiones.find(
+      (s) => s.prestacionId === sesion.prestacionId,
+    ) as SesionCarga & { captura: string | null };
+    expect(conCaptura.captura).toBe(c.body.id);
+
+    // Solo imágenes, solas y de hasta 2 MB.
+    await subir(
+      `ordenes/${ids.ordenJuan}/foto`,
+      Buffer.from('<svg onload="x()"></svg>'),
+    ).expect(415);
+    await http()
+      .put(`/api/v1/obras-sociales/ordenes/${ids.ordenJuan}/foto`)
+      .set(como('recep@a.com'))
+      .set('Content-Type', 'image/jpeg')
+      .send(jpeg)
+      .expect(415);
+    await subir(
+      `ordenes/${ids.ordenJuan}/foto`,
+      Buffer.concat([jpeg, Buffer.alloc(2_100_000)]),
+    ).expect(413);
+
+    // Profesionales no; otro centro no la ve ni la borra.
+    await subir(`ordenes/${ids.ordenJuan}/foto`, jpeg, 'prof@a.com').expect(
+      403,
+    );
+    await http()
+      .get(`/api/v1/obras-sociales/fotos/${c.body.id}`)
+      .set(como('admin@b.com'))
+      .expect(404);
+    await http()
+      .delete(`/api/v1/obras-sociales/fotos/${c.body.id}`)
+      .set(como('admin@b.com'))
+      .expect(404);
+
+    await http()
+      .delete(`/api/v1/obras-sociales/fotos/${c.body.id}`)
+      .set(como('recep@a.com'))
+      .expect(204);
+    await http()
+      .get(`/api/v1/obras-sociales/fotos/${c.body.id}`)
+      .set(como('recep@a.com'))
+      .expect(404);
   });
 
   it('solo admin y recepción, y cada centro lo suyo', async () => {

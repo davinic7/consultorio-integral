@@ -32,7 +32,9 @@ import {
 } from '../generated/prisma/client.js';
 import { RequiereModulo } from '../planes/planes.js';
 import type { ClienteDeCentro } from '../prisma/centro.js';
+import { NotasModule } from '../notas/notas.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { FotosCargaController, FotosCargaService } from './fotos.js';
 import { pdfPlanilla } from './planilla-pdf.js';
 import {
   edadEn,
@@ -124,8 +126,10 @@ const SELECT_SESION = {
       fechaEmision: true,
       vence: true,
       sesiones: true,
+      foto: { select: { id: true } },
     },
   },
+  captura: { select: { id: true } },
 } satisfies Prisma.PrestacionSelect;
 
 type FilaSesion = Prisma.PrestacionGetPayload<{
@@ -227,8 +231,10 @@ export class ObrasSocialesService {
             fechaEmision: aFechaSolo(s.orden.fechaEmision),
             sesiones: s.orden.sesiones,
             posicion: revisadas.posicion.get(s.id) ?? null,
+            foto: s.orden.foto?.id ?? null,
           },
           token: s.token,
+          captura: s.captura?.id ?? null,
           sinToken: f.requiereToken && sinTokenPorEdad(f, nac, fecha),
           estadoCarga: s.estadoCarga,
           cargadaEn: s.cargadaEn,
@@ -345,6 +351,7 @@ export class ObrasSocialesService {
         id: true,
         nombre: true,
         apellido: true,
+        dni: true,
         nroAfiliado: true,
         turnos: {
           where: {
@@ -368,6 +375,7 @@ export class ObrasSocialesService {
             numero: true,
             fechaEmision: true,
             sesiones: true,
+            foto: { select: { id: true } },
             _count: { select: { prestaciones: true } },
           },
           orderBy: { fechaEmision: 'asc' },
@@ -401,6 +409,7 @@ export class ObrasSocialesService {
               id: p.id,
               nombre: p.nombre,
               apellido: p.apellido,
+              dni: p.dni,
               nroAfiliado: p.nroAfiliado,
             },
             profesionales: [...profesionales.values()],
@@ -411,6 +420,7 @@ export class ObrasSocialesService {
               fechaEmision: aFechaSolo(orden.fechaEmision),
               sesiones: orden.sesiones,
               usadas: orden._count.prestaciones,
+              foto: orden.foto?.id ?? null,
             },
             estado,
           };
@@ -716,7 +726,8 @@ export class ObrasSocialesController {
 }
 
 @Module({
-  controllers: [ObrasSocialesController],
-  providers: [ObrasSocialesService],
+  imports: [NotasModule],
+  controllers: [ObrasSocialesController, FotosCargaController],
+  providers: [ObrasSocialesService, FotosCargaService],
 })
 export class ObrasSocialesModule {}

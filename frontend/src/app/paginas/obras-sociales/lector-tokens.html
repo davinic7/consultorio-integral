@@ -1,0 +1,138 @@
+<section class="oc-tarjeta lector" aria-label="Capturas de token">
+  <div class="lector__cabeza">
+    <div>
+      <div class="lector__titulo">Capturas de token</div>
+      <p class="oc-suave nota">
+        Elegí las capturas que mandaron los pacientes. Se leen en este dispositivo y cada token va a
+        la primera sesión del mes sin token de ese paciente; revisá y guardá.
+      </p>
+    </div>
+    <label class="oc-btn oc-btn--primario subir">
+      Elegir capturas
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        (change)="elegir($event)"
+        class="visualmente-oculto"
+        aria-label="Elegir capturas de token"
+      />
+    </label>
+  </div>
+
+  @for (c of capturas(); track c.clave; let i = $index) {
+    @let u = ubicadas()[i];
+    <article class="foto" [attr.aria-label]="'Captura ' + (i + 1)">
+      <div class="foto__imagen">
+        @if (c.url) {
+          <a [href]="c.url" target="_blank" rel="noopener">
+            <img [src]="c.url" alt="Captura del token" />
+          </a>
+        } @else {
+          <div class="foto__vacia oc-suave">Preparando…</div>
+        }
+      </div>
+      <div class="foto__datos">
+        @if (c.leyendo) {
+          <p class="oc-suave" aria-live="polite">{{ c.aviso }}</p>
+        } @else if (c.guardada) {
+          <p class="oc-estado oc-estado--ok">
+            Guardado · {{ nombrePaciente(u?.pacienteId ?? null) || 'Sesión' }}
+          </p>
+        } @else {
+          <div class="foto__fila">
+            <label class="oc-campo corto">
+              Token
+              <input
+                class="oc-mono"
+                [ngModel]="c.lectura.token"
+                (ngModelChange)="cambiarToken(c, $event)"
+                autocapitalize="characters"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            @if (u) {
+              <span
+                class="oc-estado"
+                [class.oc-estado--ok]="u.estado === 'ok'"
+                [class.oc-estado--aviso]="u.estado === 'duplicado' || u.estado === 'sin_sesion'"
+                [class.oc-estado--error]="u.estado === 'sin_paciente' || u.estado === 'invalido'"
+              >
+                {{ nombreEstado[u.estado] }}
+              </span>
+            }
+          </div>
+          @if (c.lectura.nombre || c.lectura.afiliado || c.lectura.dni) {
+            <div class="oc-suave nota">
+              Leído: {{ c.lectura.nombre }}
+              @if (c.lectura.afiliado) {
+                · afil. {{ c.lectura.afiliado }}
+              }
+              @if (c.lectura.dni) {
+                · DNI {{ c.lectura.dni }}
+              }
+            </div>
+          }
+          <label class="oc-campo">
+            Paciente
+            <select
+              [ngModel]="c.pacienteId || u?.pacienteId || ''"
+              (ngModelChange)="cambiarPaciente(c, $event)"
+            >
+              <option value="">Elegí el paciente</option>
+              @for (p of pacientes(); track p.id) {
+                <option [value]="p.id">{{ p.apellido }}, {{ p.nombre }}</option>
+              }
+            </select>
+          </label>
+          @if (u?.pacienteId) {
+            <label class="oc-campo">
+              Sesión
+              <select
+                [ngModel]="c.prestacionId || u?.prestacionId || ''"
+                (ngModelChange)="cambiar(c, { prestacionId: $event })"
+              >
+                <option value="">La primera sin token</option>
+                @for (s of sesionesDe(c, u); track s.prestacionId) {
+                  <option [value]="s.prestacionId">
+                    {{ dmy(s.fecha) }} con {{ s.profesional.nombre }} {{ s.profesional.apellido }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (c.error) {
+            <p class="oc-alerta oc-alerta--error" role="alert">{{ c.error }}</p>
+          }
+          <button
+            type="button"
+            class="oc-btn oc-btn--chico oc-btn--fantasma"
+            (click)="quitar(c)"
+            [disabled]="ocupado()"
+          >
+            Quitar
+          </button>
+        }
+      </div>
+    </article>
+  }
+
+  @if (capturas().length) {
+    <div class="lector__pie">
+      <button
+        type="button"
+        class="oc-btn oc-btn--primario"
+        (click)="guardarTodas()"
+        [disabled]="ocupado() || !listas()"
+      >
+        {{ listas() === 1 ? 'Guardar 1 token' : 'Guardar ' + listas() + ' tokens' }}
+      </button>
+      @if (hayGuardadas()) {
+        <button type="button" class="oc-btn" (click)="limpiarGuardadas()">
+          Sacar las guardadas
+        </button>
+      }
+    </div>
+  }
+</section>

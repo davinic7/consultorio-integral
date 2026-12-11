@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+.lector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lector__cabeza,
+.lector__pie,
+.foto__fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lector__pie,
+.foto__fila {
+  justify-content: flex-start;
+}
+
+.lector__titulo {
+  font-weight: 600;
+}
+
+.nota {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.subir {
+  cursor: pointer;
+}
+
+.foto {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--oc-borde);
+}
+
+.foto__imagen img,
+.foto__vacia {
+  display: block;
+  width: 100%;
+  border-radius: var(--oc-radio);
+}
+
+.foto__vacia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  font-size: 0.75rem;
+  background: var(--oc-campo);
+}
+
+.foto__datos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.foto__datos .oc-campo {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.foto__fila .oc-campo {
+  width: auto;
+  flex: 1 1 10rem;
+}
+
+.foto__fila .corto {
+  flex: 0 1 8rem;
+}
+
+/* En el celular la foto va arriba y los campos debajo, a todo el ancho. */
+@media (max-width: 36rem) {
+  .foto {
+    grid-template-columns: 1fr;
+  }
+
+  .foto__imagen img,
+  .foto__vacia {
+    max-height: 14rem;
+    width: auto;
+    max-width: 100%;
+  }
+}
