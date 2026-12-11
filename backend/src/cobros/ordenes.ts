@@ -39,6 +39,7 @@ const dia = (fecha: string) => new Date(`${fecha}T00:00:00Z`);
 
 const INCLUDE = {
   financiador: { select: { id: true, nombre: true } },
+  profesional: { select: { id: true, nombre: true, apellido: true } },
   prestaciones: { select: { fecha: true }, orderBy: { fecha: 'asc' } },
 } satisfies Prisma.OrdenInclude;
 
@@ -52,7 +53,16 @@ function vista(o: OrdenCompleta, hoy: string) {
     id: o.id,
     pacienteId: o.pacienteId,
     financiador: o.financiador,
+    profesional: o.profesional,
     numero: o.numero,
+    /** pedida (sin número), autorizada (sin usar), en_curso o consumida. */
+    estado: !o.numero
+      ? 'pedida'
+      : usadas === 0
+        ? 'autorizada'
+        : usadas >= o.sesiones
+          ? 'consumida'
+          : 'en_curso',
     fechaEmision: emision,
     vence,
     sesiones: o.sesiones,
@@ -99,11 +109,13 @@ export class OrdenesService {
       }),
       db.financiador.findUnique({
         where: { id: dto.financiadorId },
-        select: { diasValidezOrden: true },
+        select: { diasValidezOrden: true, sesionesPorOrden: true },
       }),
     ]);
     if (!paciente) throw new NotFoundException('Paciente no encontrado');
     if (!financiador) throw new NotFoundException('Obra social no encontrada');
+    if (dto.profesionalId) await this.exigirProfesional(db, dto.profesionalId);
+    const sesiones = dto.sesiones ?? financiador.sesionesPorOrden ?? 8;
     const vence =
       dto.vence !== undefined
         ? dto.vence
@@ -115,10 +127,11 @@ export class OrdenesService {
         data: sinCentro<Prisma.OrdenUncheckedCreateInput>({
           pacienteId: dto.pacienteId,
           financiadorId: dto.financiadorId,
-          numero: dto.numero,
+          numero: dto.numero ?? null,
+          profesionalId: dto.profesionalId ?? null,
           fechaEmision: dia(dto.fechaEmision),
           vence: vence ? dia(vence) : null,
-          sesiones: dto.sesiones,
+          sesiones,
           observaciones: dto.observaciones ?? null,
         }),
       });
@@ -137,7 +150,7 @@ export class OrdenesService {
         },
         select: { id: true },
         orderBy: { fecha: 'asc' },
-        take: dto.sesiones,
+        take: sesiones,
       });
       if (esperando.length) {
         await tx.prestacion.updateMany({
@@ -164,6 +177,7 @@ export class OrdenesService {
     const vence =
       dto.vence !== undefined ? dto.vence : aFechaSolo(actual.vence);
     this.exigirFechas(emision, vence);
+    if (dto.profesionalId) await this.exigirProfesional(db, dto.profesionalId);
     if (
       dto.sesiones !== undefined &&
       dto.sesiones < actual.prestaciones.length
@@ -197,6 +211,14 @@ export class OrdenesService {
       );
     }
     await db.orden.delete({ where: { id } });
+  }
+
+  private async exigirProfesional(db: ClienteDeCentro, id: string) {
+    const p = await db.profesional.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!p) throw new NotFoundException('Profesional no encontrado');
   }
 
   private exigirFechas(emision: string, vence: string | null): void {

@@ -68,18 +68,11 @@ const MENU: ItemMenu[] = [
     abajo: false,
   },
   { ruta: '/salas', texto: 'Salas', icono: 'salas', roles: TODOS, abajo: false, modulo: 'salas' },
+  // Obras sociales reúne la carga asistida (OSEP), la presentación y las reglas.
   {
-    ruta: '/financiadores',
+    ruta: '/obras-sociales',
     texto: 'Obras sociales',
     icono: 'financiadores',
-    roles: ['admin', 'recepcion'],
-    abajo: false,
-    modulo: 'obras_sociales',
-  },
-  {
-    ruta: '/presentacion',
-    texto: 'Presentación a obras sociales',
-    icono: 'presentacion',
     roles: ['admin', 'recepcion'],
     abajo: false,
     modulo: 'obras_sociales',

@@ -79,6 +79,13 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/facturacion/facturacion').then((m) => m.Facturacion),
       },
       {
+        path: 'obras-sociales',
+        canActivate: [rolGuard('admin', 'recepcion'), moduloGuard('obras_sociales')],
+        title: 'Obras sociales · Centro Integral',
+        loadComponent: () =>
+          import('./paginas/obras-sociales/obras-sociales').then((m) => m.ObrasSociales),
+      },
+      {
         path: 'presentacion',
         canActivate: [rolGuard('admin', 'recepcion'), moduloGuard('obras_sociales')],
         title: 'Presentación a obras sociales · Centro Integral',
@@ -132,7 +139,7 @@ export const routes: Routes = [
       {
         path: 'financiadores',
         canActivate: [conCentro],
-        title: 'Obras sociales · Centro Integral',
+        title: 'Reglas de obras sociales · Centro Integral',
         loadComponent: () =>
           import('./paginas/financiadores/financiadores').then((m) => m.Financiadores),
       },

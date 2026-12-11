@@ -329,7 +329,7 @@
                   <td>
                     {{ p.financiador?.nombre ?? 'Particular' }}
                     @if (p.orden) {
-                      <div class="oc-suave cobros__nota">Orden {{ p.orden.numero }}</div>
+                      <div class="oc-suave cobros__nota">Orden {{ p.orden.numero ?? 'pedida, sin número' }}</div>
                     }
                     @if (p.facturada) {
                       <div class="oc-suave cobros__nota">

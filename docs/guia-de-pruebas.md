@@ -82,6 +82,7 @@ Para volver a crear los usuarios demo (no borra nada): `cd backend && npm run db
 | **Cliente ARCA** (WSAA, WSFEv1, firma CMS, QR) | [src/facturacion/arca.ts](../backend/src/facturacion/arca.ts) |
 | Facturación: datos fiscales, emisión, PDF | [src/facturacion/facturacion.ts](../backend/src/facturacion/facturacion.ts) y [pdf.ts](../backend/src/facturacion/pdf.ts) |
 | Presentación a obras sociales (fecha a declarar, tokens) | [src/cobros/presentacion.ts](../backend/src/cobros/presentacion.ts) y [presentacion-reglas.ts](../backend/src/cobros/presentacion-reglas.ts) |
+| Obras sociales: carga asistida (OSEP), pedidos, planilla | [src/obras-sociales/obras-sociales.ts](../backend/src/obras-sociales/obras-sociales.ts) y [reglas-carga.ts](../backend/src/obras-sociales/reglas-carga.ts) |
 | Salas | [src/salas/salas.ts](../backend/src/salas/salas.ts) |
 | Profesionales (porcentaje visible según rol) | [src/profesionales/profesionales.ts](../backend/src/profesionales/profesionales.ts) |
 | Pacientes: búsqueda, alcance por rol, asignación | [src/pacientes/pacientes.ts](../backend/src/pacientes/pacientes.ts) |
@@ -268,7 +269,7 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 ### 4.10 ter Obras sociales (admin)
 
-- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP y Prepaga Salud (datos demo) con sus reglas como etiquetas. El CUD no está: es un dato de la ficha. En "Tipo" solo hay obra social, prepaga y particular.
+- [ ] Menú **Obras sociales** (admin y recepción) → **Reglas y valores** → aparecen OSEP y Prepaga Salud (datos demo) con sus reglas como etiquetas. El CUD no está: es un dato de la ficha. En "Tipo" solo hay obra social, prepaga y particular.
 - [ ] Como admin, "Nueva obra social": nombre, tipo, código de prestación, sesiones por semana, validez de la orden, "necesita orden" o "necesita token" → "Agregar". Un nombre repetido → "Ya existe un registro con ese nombre".
 - [ ] "Editar" carga los datos en el formulario; "Dar de baja" la oculta (tildar "Ver dadas de baja" para verla).
 - [ ] Como recepción, se ve la lista pero no el formulario.
@@ -335,11 +336,24 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 
 ### 4.10 septies Presentación a obras sociales (admin o recepción)
 
-- [ ] Menú **Presentación a obras sociales** → arranca en OSEP (o la primera que pide orden o token) → resumen con sesiones, con orden, con token y presentadas.
+- [ ] Menú **Obras sociales** → **Presentación del mes** → arranca en OSEP (o la primera que pide orden o token) → resumen con sesiones, con orden, con token y presentadas.
 - [ ] Con una orden de OSEP emitida después de algunas sesiones del mes: "Completar fechas sugeridas" → las sesiones anteriores a la orden se declaran desde la emisión, una por día y hasta 3 por semana; cada una dice por qué se movió.
 - [ ] Cambiar a mano una fecha a declarar → queda guardada.
 - [ ] Prepaga Salud (pide token): "Cargar tokens" → pegar `AB12CD 30111222` (token y DNI) → "Revisar" muestra a qué paciente y sesión va → "Guardar". Un token repetido aparece como "Repetido".
 - [ ] "Marcar presentadas" en un paciente → sus sesiones con fecha quedan presentadas en el **período de presentación** elegido arriba (por defecto, el mes actual; también en Cobros).
+
+### 4.10 octies Obras sociales y carga asistida de OSEP (admin o recepción)
+
+- [ ] Menú **Obras sociales** → una tarjeta por obra social con "sin cargar" y "cargadas" del mes; OSEP dice **Carga asistida** y abre primero.
+- [ ] En los últimos 5 días del mes, o del 1 al 3 del mes siguiente mirando el mes anterior, aparece arriba el aviso de cuántas faltan y hasta cuándo se aceptan (en rojo en los días de gracia).
+- [ ] **Carga asistida:** cada paciente con su profesional; los botones de autorización (en dos partes si está configurado), afiliado y fecha copian el dato ("Copiado"). Escribir un token en minúscula → se guarda en mayúscula.
+- [ ] Una sesión sin token dice "Falta el token"; tres en la misma semana dicen "lo habitual es 2"; dos el mismo día, "Otra sesión el mismo día".
+- [ ] **Cargada** → la sesión pasa a cargada (con "Ocultar las ya cargadas" desaparece) y en Presentación del mes figura presentada. "Deshacer" la vuelve a pendiente.
+- [ ] **La rechazaron** → motivo opcional → queda rechazada y deja de contar para los máximos.
+- [ ] Héctor Romero (76 años) dice "Sin token, firma"; **Planilla de firmas (PDF)** abre una hoja por paciente con un renglón por sesión para firmar.
+- [ ] **Pedidos de orden:** un paciente con turnos y sin orden dice "Pedir orden" → "Marcar pedida" → pasa a "Pedida, sin número". Cargar número y fecha → **Llegó** → "Con orden", y sus sesiones del mes la toman.
+- [ ] **Por profesional:** órdenes, sesiones, cargadas, sin cargar, con faltantes y rechazadas de cada uno.
+- [ ] **Reglas y valores** → editar OSEP → los campos nuevos (habituales por semana, máximo por mes, sesiones por orden, edad sin token, días para cargar, dónde partir la autorización, carga asistida y pasos) se guardan y se ven como etiquetas.
 
 ### 4.11 Expediente y dictado (profesional)
 
@@ -479,7 +493,7 @@ Lint: `npm run lint` en cada carpeta. En esta PC, Windows (Control de aplicacion
 ## 8. Limitaciones conocidas (todavía no hechas)
 
 - ARCA: probado contra un servidor simulado en los tests; falta una prueba en homologación con un certificado real. Factura el centro con su CUIT (no cada profesional).
-- Obras sociales: los tokens y las órdenes se cargan a mano o pegados como texto (todavía sin leerlos de fotos).
+- Obras sociales: los tokens y las órdenes se cargan a mano o pegados como texto (todavía sin leerlos de fotos), y la carga en el sistema de OSEP la hace una persona copiando cada dato.
 - Liquidación: no hay todavía un comprobante para imprimir o mandarle al profesional.
 - Recuperar la contraseña desde el login: no existe todavía; la cambia quien administra el centro.
 - Pantalla para administrar usuarios del centro: hoy solo por API.

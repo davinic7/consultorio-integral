@@ -103,11 +103,20 @@ export const listarOrdenesSchema = z.object({ pacienteId: z.uuid() });
 export const crearOrdenSchema = z.object({
   pacienteId: z.uuid(),
   financiadorId: z.uuid(),
-  numero: z.string().trim().min(1, 'obligatorio').max(40),
+  /** null o vacío: pedida, todavía sin autorizar. */
+  numero: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null)),
+  profesionalId: z.uuid().nullable().optional(),
   fechaEmision: fechaTexto,
   /** Por defecto: emisión + días de validez del financiador. */
   vence: fechaTexto.nullable().optional(),
-  sesiones: z.number().int().min(1).max(100),
+  /** Por defecto: las sesiones por orden del financiador (o 8). */
+  sesiones: z.number().int().min(1).max(100).optional(),
   observaciones: textoOpcional(200),
 });
 export type CrearOrdenDto = z.infer<typeof crearOrdenSchema>;
@@ -115,6 +124,7 @@ export type CrearOrdenDto = z.infer<typeof crearOrdenSchema>;
 export const actualizarOrdenSchema = crearOrdenSchema
   .pick({
     numero: true,
+    profesionalId: true,
     fechaEmision: true,
     vence: true,
     sesiones: true,

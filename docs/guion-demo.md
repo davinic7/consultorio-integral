@@ -18,7 +18,9 @@ Para mostrar Centro Integral en **https://centro-integral.onrender.com** con los
 6. **Cobros y liquidación:** cobros del mes, conciliación y liquidación por profesional con su comprobante.
 7. **Reportes:** asistencia, facturado y cobrado por mes; "Descargar Excel".
 
-Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y **Presentación a obras sociales**.
+8. **Obras sociales → OSEP:** el aviso de fin de mes, la carga asistida (copiar autorización, afiliado, fecha y token; marcar "Cargada"), lo que falta en cada sesión, **Pedidos de orden** y la planilla de firmas de Héctor Romero, que no usa token por la edad.
+
+Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y **Presentación del mes**.
 
 ## 2. Una profesional que trabaja sola (4 minutos) · `independiente@demo.local`
 
@@ -41,7 +43,13 @@ Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y
 ## Lo que todavía no está listo
 
 - **Facturación electrónica con ARCA:** el sistema emite Factura C, pero falta probarla en homologación con un certificado real. El paso que queda es tuyo en ARCA: dar de alta el servicio **WSASS** y pedir el certificado de prueba (ver [arca-paso-a-paso.md](arca-paso-a-paso.md)). Hasta entonces, en la demo mostrarla en modo simulado o no mostrarla.
-- **OSEP:** la presentación a obras sociales arma la fecha a declarar y empareja los tokens pegados como texto, pero la validación del token en el sistema de OSEP sigue siendo manual. Faltan tus respuestas sobre cómo carga hoy los tokens y la facturación (SIA o papel) para seguir.
+- **OSEP:** la carga asistida y los avisos están, pero la carga en el portal de OSEP la sigue haciendo una persona (no se automatiza el portal), y todavía no se suben fotos del pedido, de la orden ni del token. Faltan respuestas de RENACER para ajustar las reglas:
+  - Cómo se parte el número de autorización al cargarlo (en qué dígito).
+  - El máximo exacto por semana y si hay máximo por mes.
+  - Desde qué edad el paciente no usa token.
+  - Qué pasa con una sesión anterior a la fecha de la orden.
+  - El formato de la planilla que se presenta en el Colegio.
+  - Si el token llega como texto, como captura o de las dos formas.
 - **Dictado inteligente con IA** (que ordene el texto solo, sin decir las secciones): anotado para más adelante. Hoy el esquema funciona con palabras clave.
 - **Página pública de venta y app nativa:** anotadas para más adelante.
 - **Base de datos en Render:** es la gratis y vence alrededor del 10 de enero de 2027. Para no perder datos reales hay que pasarla a un plan pago en `render.yaml`.

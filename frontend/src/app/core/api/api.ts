@@ -4,6 +4,11 @@ import { filter, firstValueFrom, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { Modulo } from '../auth/auth.models';
 import type {
+  CargaObraSocial,
+  EstadoCarga,
+  ObraSocialTablero,
+  PedidoMes,
+  ResumenProfesionalCarga,
   Aviso,
   Jornada,
   OpcionesCentro,
@@ -557,6 +562,9 @@ export class OrdenesApi {
   crear(datos: DatosOrden) {
     return firstValueFrom(this.http.post<Orden>(`${API}/ordenes`, datos));
   }
+  actualizar(id: string, datos: Partial<Omit<DatosOrden, 'pacienteId' | 'financiadorId'>>) {
+    return firstValueFrom(this.http.patch<Orden>(`${API}/ordenes/${id}`, datos));
+  }
   borrar(id: string) {
     return firstValueFrom(this.http.delete<void>(`${API}/ordenes/${id}`));
   }
@@ -819,6 +827,59 @@ export class PresentacionApi {
         financiadorId,
         texto,
         guardar,
+      }),
+    );
+  }
+}
+
+/** Obras sociales: carga asistida en su sistema, pedidos de orden y planilla. */
+@Injectable({ providedIn: 'root' })
+export class ObrasSocialesApi {
+  private readonly http = inject(HttpClient);
+
+  tablero(mes: string) {
+    return firstValueFrom(
+      this.http.get<ObraSocialTablero[]>(`${API}/obras-sociales`, { params: params({ mes }) }),
+    );
+  }
+  carga(id: string, mes: string, profesionalId?: string) {
+    return firstValueFrom(
+      this.http.get<CargaObraSocial>(`${API}/obras-sociales/${id}/carga`, {
+        params: params({ mes, profesionalId }),
+      }),
+    );
+  }
+  marcar(
+    prestacionId: string,
+    datos: { estadoCarga?: EstadoCarga; motivoRechazo?: string | null; token?: string | null },
+  ) {
+    return firstValueFrom(
+      this.http.patch<{
+        prestacionId: string;
+        token: string | null;
+        estadoCarga: EstadoCarga;
+        cargadaEn: string | null;
+        motivoRechazo: string | null;
+      }>(`${API}/obras-sociales/sesiones/${prestacionId}`, datos),
+    );
+  }
+  pedidos(id: string, mes: string) {
+    return firstValueFrom(
+      this.http.get<PedidoMes[]>(`${API}/obras-sociales/${id}/pedidos`, { params: params({ mes }) }),
+    );
+  }
+  resumen(id: string, mes: string) {
+    return firstValueFrom(
+      this.http.get<ResumenProfesionalCarga[]>(`${API}/obras-sociales/${id}/resumen`, {
+        params: params({ mes }),
+      }),
+    );
+  }
+  planilla(id: string, mes: string, profesionalId?: string) {
+    return firstValueFrom(
+      this.http.get(`${API}/obras-sociales/${id}/planilla`, {
+        params: params({ mes, profesionalId }),
+        responseType: 'blob',
       }),
     );
   }

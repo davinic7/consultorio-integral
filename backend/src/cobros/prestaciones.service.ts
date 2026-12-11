@@ -14,6 +14,7 @@ import {
 } from '../common/tiempo.js';
 import {
   EstadoAsistencia,
+  EstadoCarga,
   EstadoPago,
   Prisma,
   TipoPrestacion,
@@ -413,13 +414,28 @@ export class PrestacionesService {
    * electrónica no se tocan: su período lo pone la factura.
    */
   async facturar(centroId: string, ids: string[], periodo: string | null) {
-    const r = await this.db(centroId).prestacion.updateMany({
-      where: { id: { in: ids }, facturaId: null },
-      data: periodo
-        ? { facturada: true, periodoFacturacion: periodoDe(periodo) }
-        : { facturada: false, periodoFacturacion: null },
+    return this.db(centroId).$transaction(async (tx) => {
+      const r = await tx.prestacion.updateMany({
+        where: { id: { in: ids }, facturaId: null },
+        data: periodo
+          ? { facturada: true, periodoFacturacion: periodoDe(periodo) }
+          : { facturada: false, periodoFacturacion: null },
+      });
+      // Con carga asistida (OSEP), presentada y cargada son lo mismo: se
+      // mantienen juntas aunque se marque desde la presentación del mes.
+      await tx.prestacion.updateMany({
+        where: {
+          id: { in: ids },
+          facturaId: null,
+          financiador: { is: { cargaAsistida: true } },
+          estadoCarga: periodo ? EstadoCarga.pendiente : EstadoCarga.cargada,
+        },
+        data: periodo
+          ? { estadoCarga: EstadoCarga.cargada, cargadaEn: new Date() }
+          : { estadoCarga: EstadoCarga.pendiente, cargadaEn: null },
+      });
+      return { actualizadas: r.count };
     });
-    return { actualizadas: r.count };
   }
 
   /**

@@ -1,7 +1,7 @@
 <main class="oc-contenido">
   <div class="cabecera">
     <div>
-      <div class="oc-etiqueta">Obras sociales</div>
+      <a class="oc-etiqueta" routerLink="/obras-sociales">‹ Obras sociales</a>
       <h1>Presentación del mes</h1>
     </div>
     <div class="controles">
@@ -45,7 +45,7 @@
   @if (!financiadores().length) {
     <p class="oc-suave">
       No hay obras sociales cargadas. Se cargan en
-      <a routerLink="/financiadores">Obras sociales</a>.
+      <a routerLink="/financiadores">Reglas y valores</a>.
     </p>
   } @else if (datos(); as d) {
     <p class="oc-suave nota">
@@ -234,7 +234,7 @@
                   @if (d.financiador.requiereOrden) {
                     <td class="oc-mono">
                       @if (s.orden) {
-                        {{ s.orden.numero }}
+                        {{ s.orden.numero ?? 'Pedida' }}
                       } @else {
                         <span class="oc-estado oc-estado--aviso">Sin orden</span>
                       }

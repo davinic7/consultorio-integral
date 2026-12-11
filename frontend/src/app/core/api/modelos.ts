@@ -86,6 +86,20 @@ export interface Financiador {
   requiereToken: boolean;
   maxSesionesSemana: number | null;
   diasValidezOrden: number | null;
+  /** Sesiones por semana que se toleran sin aviso (lo habitual). */
+  sesionesSemanaIdeal: number | null;
+  maxSesionesMes: number | null;
+  /** Sesiones que trae una orden si no se dice otra cosa. */
+  sesionesPorOrden: number | null;
+  /** Desde esta edad el paciente no usa token: firma una planilla. */
+  edadSinToken: number | null;
+  /** Días del mes siguiente en que todavía se aceptan las cargas. */
+  diasGraciaCarga: number | null;
+  /** En qué posición se parte el número de autorización (null: entero). */
+  corteAutorizacion: number | null;
+  /** Se carga sesión por sesión en su sistema (como OSEP). */
+  cargaAsistida: boolean;
+  instruccionesCarga: string | null;
   observaciones: string | null;
 }
 
@@ -407,7 +421,7 @@ export interface Prestacion {
   fechaDeclarada: string | null;
   /** Factura electrónica que la incluye. */
   facturaId: string | null;
-  orden: { id: string; numero: string; fechaEmision: string; vence: string | null } | null;
+  orden: { id: string; numero: string | null; fechaEmision: string; vence: string | null } | null;
   cobrado: number;
   saldo: number;
   estadoCobro: EstadoCobro;
@@ -568,11 +582,16 @@ export interface LiquidacionProfesional {
 }
 
 /** Orden de autorización de una obra social. */
+export type EstadoOrden = 'pedida' | 'autorizada' | 'en_curso' | 'consumida';
+
 export interface Orden {
   id: string;
   pacienteId: string;
   financiador: { id: string; nombre: string };
-  numero: string;
+  profesional?: ProfesionalResumen | null;
+  /** null: pedida, todavía sin número de autorización. */
+  numero: string | null;
+  estado?: EstadoOrden;
   fechaEmision: string;
   vence: string | null;
   sesiones: number;
@@ -586,10 +605,13 @@ export interface Orden {
 export interface DatosOrden {
   pacienteId: string;
   financiadorId: string;
-  numero: string;
+  /** Vacío: la orden queda pedida. */
+  numero?: string | null;
+  profesionalId?: string | null;
   fechaEmision: string;
   vence?: string | null;
-  sesiones: number;
+  /** Sin dato: las que trae la orden de esa obra social. */
+  sesiones?: number;
   observaciones?: string | null;
 }
 
@@ -777,7 +799,7 @@ export interface SesionPresentacion {
   fechaDeclarada: string | null;
   fechaSugerida: string | null;
   aviso: string | null;
-  orden: { id: string; numero: string } | null;
+  orden: { id: string; numero: string | null } | null;
   token: string | null;
   presentada: boolean;
 }
@@ -869,4 +891,94 @@ export interface OpcionesCentro {
   atiendeParticulares: boolean;
   /** Se resaltan al leer y revisar las evoluciones. */
   palabrasDestacadas: string[];
+}
+
+/** Carga sesión por sesión en el sistema de una obra social (OSEP la primera). */
+export type EstadoCarga = 'pendiente' | 'cargada' | 'rechazada';
+export type EstadoPlazo = 'futuro' | 'abierto' | 'cierra_pronto' | 'ultimos_dias' | 'vencido';
+
+export interface PlazoCarga {
+  limite: string | null;
+  estado: EstadoPlazo;
+  diasRestantes: number | null;
+}
+
+export interface AvisoCarga {
+  /** bloquea: no se puede cargar así; aviso: se puede, pero conviene mirarlo. */
+  nivel: 'bloquea' | 'aviso';
+  texto: string;
+}
+
+export interface ObraSocialTablero extends Omit<Financiador, 'observaciones'> {
+  sesiones: { pendientes: number; cargadas: number; rechazadas: number };
+  plazo: PlazoCarga;
+}
+
+export interface SesionCarga {
+  prestacionId: string;
+  fechaReal: string;
+  /** Fecha a declarar (la declarada o, si no hay, la real). */
+  fecha: string;
+  paciente: {
+    id: string;
+    nombre: string;
+    apellido: string;
+    dni: string | null;
+    nroAfiliado: string | null;
+    edad: number | null;
+  };
+  profesional: ProfesionalResumen;
+  orden: {
+    id: string;
+    numero: string | null;
+    partes: string[];
+    fechaEmision: string | null;
+    sesiones: number;
+    posicion: number | null;
+  } | null;
+  token: string | null;
+  sinToken: boolean;
+  estadoCarga: EstadoCarga;
+  cargadaEn: string | null;
+  motivoRechazo: string | null;
+  avisos: AvisoCarga[];
+}
+
+export interface CargaObraSocial {
+  mes: string;
+  financiador: Omit<Financiador, 'observaciones'>;
+  plazo: PlazoCarga;
+  resumen: {
+    sesiones: number;
+    listas: number;
+    conFaltantes: number;
+    cargadas: number;
+    rechazadas: number;
+  };
+  sesiones: SesionCarga[];
+}
+
+export interface PedidoMes {
+  paciente: { id: string; nombre: string; apellido: string; nroAfiliado: string | null };
+  profesionales: { id: string; nombre: string; apellido: string }[];
+  turnos: number;
+  orden: {
+    id: string;
+    numero: string | null;
+    fechaEmision: string | null;
+    sesiones: number;
+    usadas: number;
+  } | null;
+  /** pedir: no tiene orden; esperando: pedida sin número; agotada: usó todas. */
+  estado: 'pedir' | 'esperando' | 'agotada' | 'lista';
+}
+
+export interface ResumenProfesionalCarga {
+  profesional: ProfesionalResumen;
+  ordenes: number;
+  sesiones: number;
+  cargadas: number;
+  pendientes: number;
+  conFaltantes: number;
+  rechazadas: number;
 }

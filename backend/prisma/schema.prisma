@@ -111,6 +111,15 @@ enum TipoPrestacion {
   @@map("tipo_prestacion")
 }
 
+/// Carga de una sesión en el sistema del financiador (por ejemplo el portal de OSEP).
+enum EstadoCarga {
+  pendiente
+  cargada
+  rechazada
+
+  @@map("estado_carga")
+}
+
 enum EstadoPago {
   pendiente
   cobrado
@@ -182,22 +191,22 @@ model PlanModulo {
 }
 
 model Centro {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  nombre      String   @db.VarChar(120)
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  nombre              String   @db.VarChar(120)
   /// Identificador corto para URLs y login (ej. "centro-norte").
-  slug        String   @unique @db.VarChar(60)
-  planId      String   @map("plan_id") @db.Uuid
-  zonaHoraria String   @default("America/Argentina/Catamarca") @map("zona_horaria") @db.VarChar(60)
-  activo      Boolean  @default(true)
+  slug                String   @unique @db.VarChar(60)
+  planId              String   @map("plan_id") @db.Uuid
+  zonaHoraria         String   @default("America/Argentina/Catamarca") @map("zona_horaria") @db.VarChar(60)
+  activo              Boolean  @default(true)
   /// Atiende pacientes particulares (sin obra social). Si no, un paciente sin
   /// cobertura se muestra como dato faltante (Mi jornada).
-  atiendeParticulares Boolean @default(true) @map("atiende_particulares")
+  atiendeParticulares Boolean  @default(true) @map("atiende_particulares")
   /// Palabras que se resaltan al leer y revisar las evoluciones (las edita el admin).
-  palabrasDestacadas String[] @default(["riesgo", "urgente", "derivación", "medicación", "ansiedad", "angustia", "avance", "retroceso"]) @map("palabras_destacadas")
+  palabrasDestacadas  String[] @default(["riesgo", "urgente", "derivación", "medicación", "ansiedad", "angustia", "avance", "retroceso"]) @map("palabras_destacadas")
   /// Clave de datos del centro (AES-256) para cifrar notas clínicas, guardada
   /// cifrada con DATOS_CLAVE_MAESTRA. Se crea con la primera nota.
-  claveDatos  String?  @map("clave_datos") @db.VarChar(200)
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  claveDatos          String?  @map("clave_datos") @db.VarChar(200)
+  creadoEn            DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
   miembros          Miembro[]
@@ -326,6 +335,7 @@ model Profesional {
   liquidaciones          Liquidacion[]
   acuerdos               AcuerdoAlquiler[]
   prestaciones           Prestacion[]
+  ordenes                Orden[]
   notasSesion            NotaSesion[]
   borradoresNota         BorradorNota[]
   configFiscal           ConfigFiscal?
@@ -360,22 +370,40 @@ model Sala {
 /// de cada una. Las órdenes (tabla ordenes) y los tokens (en cada prestación) se
 /// cargan desde cobros.
 model Financiador {
-  id                String          @id @default(uuid(7)) @db.Uuid
-  centroId          String          @map("centro_id") @db.Uuid
-  nombre            String          @db.VarChar(120)
-  tipo              TipoFinanciador
-  activo            Boolean         @default(true)
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  centroId            String          @map("centro_id") @db.Uuid
+  nombre              String          @db.VarChar(120)
+  tipo                TipoFinanciador
+  activo              Boolean         @default(true)
   /// Código de la prestación ante el financiador (ej. el código de OSEP).
-  codigoPrestacion  String?         @map("codigo_prestacion") @db.VarChar(40)
+  codigoPrestacion    String?         @map("codigo_prestacion") @db.VarChar(40)
   /// Cada sesión necesita una orden de autorización.
-  requiereOrden     Boolean         @default(false) @map("requiere_orden")
+  requiereOrden       Boolean         @default(false) @map("requiere_orden")
   /// Cada sesión necesita un token (código que da el paciente).
-  requiereToken     Boolean         @default(false) @map("requiere_token")
+  requiereToken       Boolean         @default(false) @map("requiere_token")
   /// Sesiones por semana que cubre (null: sin límite).
-  maxSesionesSemana Int?            @map("max_sesiones_semana") @db.SmallInt
+  maxSesionesSemana   Int?            @map("max_sesiones_semana") @db.SmallInt
   /// Días de validez de una orden desde que se emite (null: no vence).
-  diasValidezOrden  Int?            @map("dias_validez_orden") @db.SmallInt
-  observaciones     String?         @db.VarChar(500)
+  diasValidezOrden    Int?            @map("dias_validez_orden") @db.SmallInt
+  observaciones       String?         @db.VarChar(500)
+  /// Sesiones por semana recomendadas: más de esto se avisa, hasta el máximo.
+  sesionesSemanaIdeal Int?            @map("sesiones_semana_ideal") @db.SmallInt
+  /// Sesiones por mes que cubre (null: sin límite).
+  maxSesionesMes      Int?            @map("max_sesiones_mes") @db.SmallInt
+  /// Sesiones que suele autorizar cada orden (se propone al cargarla).
+  sesionesPorOrden    Int?            @map("sesiones_por_orden") @db.SmallInt
+  /// Desde esta edad el paciente no usa token: firma una planilla por sesión.
+  edadSinToken        Int?            @map("edad_sin_token") @db.SmallInt
+  /// Días del mes siguiente en que todavía se pueden cargar las sesiones del mes
+  /// en el sistema del financiador (null: sin plazo).
+  diasGraciaCarga     Int?            @map("dias_gracia_carga") @db.SmallInt
+  /// El n.º de autorización se carga en dos partes: cantidad de dígitos de la
+  /// primera (null: entero).
+  corteAutorizacion   Int?            @map("corte_autorizacion") @db.SmallInt
+  /// Tiene pantalla de carga asistida (las sesiones se cargan una por una en su portal).
+  cargaAsistida       Boolean         @default(false) @map("carga_asistida")
+  /// Cómo se carga en el portal, para recordarlo en la pantalla de carga.
+  instruccionesCarga  String?         @map("instrucciones_carga") @db.VarChar(500)
 
   centro       Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   pacientes    Paciente[]
@@ -412,7 +440,7 @@ model Paciente {
   cudDetalle          String?   @map("cud_detalle")
   /// Último aviso de vencimiento enviado para el vencimiento actual (se limpia al cambiarlo).
   cudAvisado          AvisoCud? @map("cud_avisado")
-  activo             Boolean   @default(true)
+  activo              Boolean   @default(true)
   creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   /// Nombre, apellido, DNI y teléfono sin tildes y en minúsculas, para buscar.
   /// Lo mantiene la app (src/common/texto.ts).
@@ -605,39 +633,43 @@ model CambioAsistencia {
 /// Sesión asistida que se cobra o factura. Una por turno presente: se crea al
 /// marcar "presente" y se borra si la asistencia se corrige (sin pagos ni factura).
 model Prestacion {
-  id              String         @id @default(uuid(7)) @db.Uuid
-  centroId        String         @map("centro_id") @db.Uuid
-  turnoId         String         @map("turno_id") @db.Uuid
-  tipo            TipoPrestacion @default(sesion)
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  centroId           String         @map("centro_id") @db.Uuid
+  turnoId            String         @map("turno_id") @db.Uuid
+  tipo               TipoPrestacion @default(sesion)
   /// Copiados del turno para filtrar y liquidar sin pasar por turnos.
-  pacienteId      String         @map("paciente_id") @db.Uuid
-  profesionalId   String         @map("profesional_id") @db.Uuid
+  pacienteId         String         @map("paciente_id") @db.Uuid
+  profesionalId      String         @map("profesional_id") @db.Uuid
   /// Quién paga. null: particular.
-  financiadorId   String?        @map("financiador_id") @db.Uuid
+  financiadorId      String?        @map("financiador_id") @db.Uuid
   /// Día de la sesión en la zona del centro.
-  fecha           DateTime       @db.Date
+  fecha              DateTime       @db.Date
   /// Primer día del mes al que corresponde (ej. 2026-11-01).
-  periodo         DateTime       @db.Date
-  monto           Decimal        @db.Decimal(12, 2)
+  periodo            DateTime       @db.Date
+  monto              Decimal        @db.Decimal(12, 2)
   /// El monto se cargó a mano: los cambios de precio no lo tocan.
-  montoManual     Boolean        @default(false) @map("monto_manual")
+  montoManual        Boolean        @default(false) @map("monto_manual")
   /// Presentada a la obra social o con factura emitida.
-  facturada       Boolean        @default(false)
+  facturada          Boolean        @default(false)
   /// Mes en que se facturó o presentó (primer día). Solo si está facturada.
-  periodoFacturacion DateTime?   @map("periodo_facturacion") @db.Date
+  periodoFacturacion DateTime?      @map("periodo_facturacion") @db.Date
   /// Orden de autorización que cubre la sesión (si el financiador la pide).
-  ordenId         String?        @map("orden_id") @db.Uuid
+  ordenId            String?        @map("orden_id") @db.Uuid
   /// Token que da el paciente en cada sesión (si el financiador lo pide).
-  token           String?        @db.VarChar(20)
+  token              String?        @db.VarChar(20)
   /// Fecha que se declara a la obra social (puede diferir de la real por sus reglas).
-  fechaDeclarada  DateTime?      @map("fecha_declarada") @db.Date
+  fechaDeclarada     DateTime?      @map("fecha_declarada") @db.Date
+  /// Carga en el sistema del financiador (carga asistida).
+  estadoCarga        EstadoCarga    @default(pendiente) @map("estado_carga")
+  cargadaEn          DateTime?      @map("cargada_en") @db.Timestamptz(3)
+  motivoRechazo      String?        @map("motivo_rechazo") @db.VarChar(200)
   /// Factura electrónica que la incluye (particulares).
-  facturaId       String?        @map("factura_id") @db.Uuid
-  creadaEn        DateTime       @default(now()) @map("creada_en") @db.Timestamptz(3)
+  facturaId          String?        @map("factura_id") @db.Uuid
+  creadaEn           DateTime       @default(now()) @map("creada_en") @db.Timestamptz(3)
   /// Faltazo anulado (por recepción, el profesional o la administración): no se cobra ni se liquida.
-  anuladaEn       DateTime?      @map("anulada_en") @db.Timestamptz(3)
-  anuladaPorId    String?        @map("anulada_por_id") @db.Uuid
-  motivoAnulacion String?        @map("motivo_anulacion") @db.VarChar(200)
+  anuladaEn          DateTime?      @map("anulada_en") @db.Timestamptz(3)
+  anuladaPorId       String?        @map("anulada_por_id") @db.Uuid
+  motivoAnulacion    String?        @map("motivo_anulacion") @db.VarChar(200)
 
   centro      Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   anuladaPor  Usuario?     @relation("PrestacionesAnuladas", fields: [anuladaPorId], references: [id], onDelete: SetNull)
@@ -685,7 +717,10 @@ model Orden {
   centroId      String    @map("centro_id") @db.Uuid
   pacienteId    String    @map("paciente_id") @db.Uuid
   financiadorId String    @map("financiador_id") @db.Uuid
-  numero        String    @db.VarChar(40)
+  /// Profesional que la pidió (opcional).
+  profesionalId String?   @map("profesional_id") @db.Uuid
+  /// N.º de autorización. null: pedida, todavía sin autorizar.
+  numero        String?   @db.VarChar(40)
   fechaEmision  DateTime  @map("fecha_emision") @db.Date
   /// Último día en que vale (null: no vence). Se calcula con los días de validez
   /// del financiador, y se puede corregir.
@@ -698,6 +733,7 @@ model Orden {
   centro       Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   paciente     Paciente     @relation(fields: [centroId, pacienteId], references: [centroId, id], onDelete: Restrict)
   financiador  Financiador  @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
+  profesional  Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Restrict)
   prestaciones Prestacion[]
 
   @@unique([centroId, id])
@@ -795,35 +831,35 @@ model AcuerdoAlquiler {
 /// o un profesional que factura con su propio CUIT.
 /// La clave privada se guarda cifrada con la clave de datos del centro.
 model ConfigFiscal {
-  id                     String    @id @default(uuid(7)) @db.Uuid
-  centroId               String    @map("centro_id") @db.Uuid
+  id                     String       @id @default(uuid(7)) @db.Uuid
+  centroId               String       @map("centro_id") @db.Uuid
   /// null: datos del centro. Con valor: los del profesional.
-  profesionalId          String?   @map("profesional_id") @db.Uuid
+  profesionalId          String?      @map("profesional_id") @db.Uuid
   /// 11 dígitos, sin guiones.
-  cuit                   String?   @db.VarChar(11)
-  razonSocial            String?   @map("razon_social") @db.VarChar(120)
-  domicilio              String?   @db.VarChar(200)
-  inicioActividades      DateTime? @map("inicio_actividades") @db.Date
+  cuit                   String?      @db.VarChar(11)
+  razonSocial            String?      @map("razon_social") @db.VarChar(120)
+  domicilio              String?      @db.VarChar(200)
+  inicioActividades      DateTime?    @map("inicio_actividades") @db.Date
   /// Punto de venta "RECE para aplicativo y web services".
-  ptoVta                 Int       @default(1) @map("pto_vta") @db.SmallInt
-  modo                   ModoArca  @default(simulado)
+  ptoVta                 Int          @default(1) @map("pto_vta") @db.SmallInt
+  modo                   ModoArca     @default(simulado)
   /// Descripción del ítem de la factura.
-  textoItem              String    @default("Honorarios por sesión") @map("texto_item") @db.VarChar(200)
-  clavePrivada           String?   @map("clave_privada")
+  textoItem              String       @default("Honorarios por sesión") @map("texto_item") @db.VarChar(200)
+  clavePrivada           String?      @map("clave_privada")
   certificado            String?
-  certificadoVence       DateTime? @map("certificado_vence") @db.Timestamptz(3)
+  certificadoVence       DateTime?    @map("certificado_vence") @db.Timestamptz(3)
   /// Ticket de acceso de WSAA (dura 12 h): se reutiliza mientras vale.
-  ticketToken            String?   @map("ticket_token")
-  ticketSign             String?   @map("ticket_sign")
-  ticketVence            DateTime? @map("ticket_vence") @db.Timestamptz(3)
-  ticketModo             ModoArca? @map("ticket_modo")
+  ticketToken            String?      @map("ticket_token")
+  ticketSign             String?      @map("ticket_sign")
+  ticketVence            DateTime?    @map("ticket_vence") @db.Timestamptz(3)
+  ticketModo             ModoArca?    @map("ticket_modo")
   /// Solo en la fila del centro: cada profesional factura sus sesiones con sus datos.
-  facturaCadaProfesional Boolean   @default(false) @map("factura_cada_profesional")
+  facturaCadaProfesional Boolean      @default(false) @map("factura_cada_profesional")
   /// Con qué certificado se conecta a ARCA: el propio o el de la plataforma (delegación).
   conexion               ConexionArca @default(certificado_propio)
   /// CUIT que el superadmin aprobó para facturar por delegación. Si el CUIT de
   /// arriba cambia, deja de coincidir y la delegación queda sin aprobar.
-  delegacionCuit         String?   @map("delegacion_cuit") @db.VarChar(11)
+  delegacionCuit         String?      @map("delegacion_cuit") @db.VarChar(11)
 
   centro      Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   profesional Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Cascade)

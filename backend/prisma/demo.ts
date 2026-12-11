@@ -89,6 +89,12 @@ async function financiador(
     requiereToken?: boolean;
     maxSesionesSemana?: number;
     diasValidezOrden?: number;
+    sesionesSemanaIdeal?: number;
+    sesionesPorOrden?: number;
+    edadSinToken?: number;
+    diasGraciaCarga?: number;
+    cargaAsistida?: boolean;
+    instruccionesCarga?: string;
   } = {},
 ) {
   return prisma.financiador.upsert({
@@ -238,7 +244,23 @@ interface PacienteDemo {
   hora: string;
   /** Con una orden de 8 sesiones de su obra social. */
   orden?: boolean;
+  /** Token en sus sesiones pasadas, menos la última (para ver "Falta el token"). */
+  tokens?: boolean;
 }
+
+/** Reglas de OSEP de la demo (las mismas que pone la migración de obras sociales). */
+const REGLAS_OSEP = {
+  requiereOrden: true,
+  requiereToken: true,
+  maxSesionesSemana: 3,
+  sesionesSemanaIdeal: 2,
+  sesionesPorOrden: 8,
+  edadSinToken: 70,
+  diasGraciaCarga: 3,
+  cargaAsistida: true,
+  instruccionesCarga:
+    'Autorizaciones → Profesionales → Autorización de prestador → Modalidad «Consumo autorización previa». Pegar la autorización y el n.º de afiliado, confirmar, cargar la fecha y el token de la sesión, y guardar. Una vez por sesión.',
+};
 
 const EVOLUCIONES = [
   'Llegó puntual y con buena disposición. Trabajamos registro de emociones de la semana y respiración. Plan: seguir con el diario de emociones.',
@@ -300,7 +322,7 @@ async function paciente(
         centroId,
         pacienteId,
         financiadorId: p.financiadorId,
-        numero: `DEMO-${p.dni}`,
+        numero: `1290${p.dni}`,
         fechaEmision: diaDb(emision),
         vence: diaDb(sumarDias(emision, 30)),
         sesiones: 8,
@@ -337,6 +359,12 @@ async function paciente(
     }
     if (!pasado) continue;
     await prestaciones.crearParaTurno(db as never, turno, ZONA);
+    if (p.tokens && semana === -2) {
+      await prisma.prestacion.updateMany({
+        where: { centroId, turnoId: turno.id },
+        data: { token: `T${p.dni.slice(-4)}${n}` },
+      });
+    }
     if (cifrado) {
       const ctx = { centroId, pacienteId, profesionalId };
       await prisma.notaSesion.create({
@@ -376,9 +404,8 @@ try {
 
   const osep = await financiador(demo.id, 'OSEP', TipoFinanciador.obra_social, {
     codigoPrestacion: '250101',
-    requiereOrden: true,
-    maxSesionesSemana: 3,
     diasValidezOrden: 30,
+    ...REGLAS_OSEP,
   });
   const prepaga = await financiador(
     demo.id,
@@ -420,6 +447,7 @@ try {
       dia: 0,
       hora: '09:00',
       orden: true,
+      tokens: true,
     },
     {
       nombre: 'Joaquín',
@@ -456,6 +484,22 @@ try {
       salaId: c2.id,
       dia: 3,
       hora: '16:00',
+      orden: true,
+      tokens: true,
+    },
+    {
+      // Mayor de 70: no usa token, firma la planilla (Obras sociales → Planilla).
+      nombre: 'Héctor',
+      apellido: 'Romero',
+      dni: '10111006',
+      fechaNacimiento: '1951-06-20',
+      telefono: '3834000106',
+      financiadorId: osep.id,
+      nroAfiliado: 'OSEP-111006',
+      profesionales: [lucia.id],
+      salaId: c2.id,
+      dia: 2,
+      hora: '15:00',
       orden: true,
     },
     {
@@ -519,9 +563,8 @@ try {
     TipoFinanciador.obra_social,
     {
       codigoPrestacion: '330202',
-      requiereOrden: true,
-      maxSesionesSemana: 3,
       diasValidezOrden: 30,
+      ...REGLAS_OSEP,
     },
   );
   await precio(consultorio.id, null, 15000);
@@ -553,6 +596,7 @@ try {
       dia: 2,
       hora: '14:00',
       orden: true,
+      tokens: true,
     },
     {
       nombre: 'Bruno',
