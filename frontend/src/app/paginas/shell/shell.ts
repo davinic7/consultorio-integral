@@ -15,7 +15,7 @@ import { environment } from '../../../environments/environment';
 import type { Rol } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import type { Modulo } from '../../core/auth/auth.models';
-import { tieneModulo } from '../../core/auth/modulos';
+import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { NOMBRE_ROL, puede } from '../../core/auth/roles';
 import { AvisosService } from '../../core/avisos.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
@@ -139,9 +139,9 @@ export class Shell {
     const sesion = this.auth.sesion();
     const rol = sesion?.rol;
     const items = rol
-      ? MENU.filter(
-          (m) => m.roles.includes(rol) && (!m.modulo || tieneModulo(sesion, m.modulo)),
-        ).map((m) => (m.textoPara?.[rol] ? { ...m, texto: m.textoPara[rol]! } : m))
+      ? MENU.filter((m) => m.roles.includes(rol) && (!m.modulo || tieneModulo(sesion, m.modulo)))
+          .map((m) => (m.textoPara?.[rol] ? { ...m, texto: m.textoPara[rol]! } : m))
+          .map((m) => (m.ruta === '/salas' ? { ...m, texto: nombreSalas(sesion).plural } : m))
       : [];
     if (sesion?.usuario.esSuperadmin)
       return rol ? [...items, MENU_PLATAFORMA[1]!] : MENU_PLATAFORMA;

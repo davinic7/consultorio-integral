@@ -180,11 +180,44 @@ async function fichaProfesional(
   );
 }
 
-async function sala(centroId: string, nombre: string, descripcion?: string) {
+async function sala(
+  centroId: string,
+  nombre: string,
+  descripcion?: string,
+  direccion?: string,
+) {
   const existe = await prisma.sala.findFirst({ where: { centroId, nombre } });
-  return (
-    existe ?? prisma.sala.create({ data: { centroId, nombre, descripcion } })
-  );
+  if (!existe)
+    return prisma.sala.create({
+      data: { centroId, nombre, descripcion, direccion },
+    });
+  // Solo completa la dirección si falta: no pisa lo que se cargó desde la app.
+  if (direccion && !existe.direccion)
+    return prisma.sala.update({
+      where: { id: existe.id },
+      data: { direccion },
+    });
+  return existe;
+}
+
+/** Horario semanal de ejemplo, solo si el profesional todavía no tiene ninguno. */
+async function horarioSemanal(
+  centroId: string,
+  profesionalId: string,
+  franjas: { dia: number; desde: string; hasta: string; salaId: string }[],
+) {
+  const tiene = await prisma.horarioAtencion.count({
+    where: { centroId, profesionalId },
+  });
+  if (tiene > 0) return;
+  await prisma.horarioAtencion.createMany({
+    data: franjas.map(({ dia, ...f }) => ({
+      centroId,
+      profesionalId,
+      diaSemana: dia,
+      ...f,
+    })),
+  });
 }
 
 interface PacienteDemo {
@@ -453,15 +486,33 @@ try {
     disciplina: 'Psicopedagogía',
     matricula: 'MP 0002',
   });
-  // Lugares donde atiende. Los planes Individual todavía no traen el módulo de
-  // salas: quedan cargados para cuando el superadmin se lo sume al plan.
-  await sala(
+  // Lugares donde atiende (en los planes Individual, las salas se ven como
+  // "Lugares") y su horario semanal, que la agenda usa para sugerir el lugar.
+  const centroInes = await sala(
     consultorio.id,
     'Consultorio centro',
     'Lunes y martes a la mañana',
+    'Rivadavia 640',
   );
-  await sala(consultorio.id, 'Clínica norte', 'Miércoles y jueves');
-  await sala(consultorio.id, 'Escuela San José', 'Viernes');
+  const clinicaNorte = await sala(
+    consultorio.id,
+    'Clínica norte',
+    'Miércoles y jueves',
+    'Av. Belgrano 1200',
+  );
+  const escuela = await sala(
+    consultorio.id,
+    'Escuela San José',
+    'Viernes',
+    'Esquiú 350',
+  );
+  await horarioSemanal(consultorio.id, inesProf.id, [
+    { dia: 1, desde: '08:00', hasta: '13:00', salaId: centroInes.id },
+    { dia: 2, desde: '08:00', hasta: '13:00', salaId: centroInes.id },
+    { dia: 3, desde: '13:00', hasta: '19:00', salaId: clinicaNorte.id },
+    { dia: 4, desde: '13:00', hasta: '19:00', salaId: clinicaNorte.id },
+    { dia: 5, desde: '14:00', hasta: '19:00', salaId: escuela.id },
+  ]);
   const osepInes = await financiador(
     consultorio.id,
     'OSEP',
@@ -484,6 +535,7 @@ try {
       responsableNombre: 'Marcela Díaz',
       responsableTelefono: '3834000201',
       profesionales: [inesProf.id],
+      salaId: centroInes.id,
       dia: 0,
       hora: '08:30',
     },
@@ -497,6 +549,7 @@ try {
       financiadorId: osepInes.id,
       nroAfiliado: 'OSEP-222002',
       profesionales: [inesProf.id],
+      salaId: clinicaNorte.id,
       dia: 2,
       hora: '14:00',
       orden: true,
@@ -509,6 +562,7 @@ try {
       responsableNombre: 'Ana Vega',
       responsableTelefono: '3834000203',
       profesionales: [inesProf.id],
+      salaId: escuela.id,
       dia: 4,
       hora: '18:00',
     },

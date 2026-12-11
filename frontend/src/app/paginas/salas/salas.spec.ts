@@ -1,26 +1,55 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { SalasApi } from '../../core/api/api';
-import type { Sala } from '../../core/api/modelos';
+import { HorariosApi, ProfesionalesApi, SalasApi } from '../../core/api/api';
+import type { HorarioAtencion, Profesional, Sala } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { Salas } from './salas';
 
-const sala = (id: string, nombre: string, activa = true): Sala =>
-  ({ id, nombre, descripcion: null, activa }) as Sala;
+const sala = (id: string, nombre: string, activa = true, direccion: string | null = null): Sala =>
+  ({ id, nombre, descripcion: null, direccion, activa }) as Sala;
+const profesional = (id: string, nombre: string, usuarioId: string | null = null) =>
+  ({ id, nombre, apellido: 'Pérez', usuarioId, activo: true }) as Profesional;
+const franja = (id: string, profesionalId: string, diaSemana: number): HorarioAtencion => ({
+  id,
+  profesionalId,
+  diaSemana,
+  desde: '08:00',
+  hasta: '12:00',
+  sala: { id: 's2', nombre: 'Consultorio azul', direccion: 'Rivadavia 100', activa: true },
+});
 
 describe('Salas', () => {
   const api = { listar: vi.fn(), crear: vi.fn(), actualizar: vi.fn() };
+  const horarios = { listar: vi.fn(), crear: vi.fn(), borrar: vi.fn() };
+  const profesionales = { listar: vi.fn() };
   let rol = 'admin';
+  let plan = 'centro-full';
 
   beforeEach(async () => {
-    Object.values(api).forEach((f) => f.mockReset());
+    [...Object.values(api), ...Object.values(horarios), profesionales.listar].forEach((f) =>
+      f.mockReset(),
+    );
     rol = 'admin';
+    plan = 'centro-full';
     api.listar.mockResolvedValue([sala('s1', 'Sala 1'), sala('s2', 'Consultorio azul')]);
+    horarios.listar.mockResolvedValue([]);
+    profesionales.listar.mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [Salas],
       providers: [
         { provide: SalasApi, useValue: api },
-        { provide: AuthService, useValue: { sesion: () => ({ rol }) } },
+        { provide: HorariosApi, useValue: horarios },
+        { provide: ProfesionalesApi, useValue: profesionales },
+        {
+          provide: AuthService,
+          useValue: {
+            sesion: () => ({
+              rol,
+              usuario: { id: 'u1' },
+              centro: { plan: { codigo: plan, nombre: plan } },
+            }),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -65,14 +94,18 @@ describe('Salas', () => {
   it('agrega una sala y recarga la lista', async () => {
     api.crear.mockResolvedValue(sala('s3', 'Sala 3'));
     const { fixture, el } = await crear();
-    const [nombre, descripcion] = Array.from(
+    const [nombre, , descripcion] = Array.from(
       el.querySelectorAll('form input'),
     ) as HTMLInputElement[];
     escribir(nombre, 'Sala 3');
     escribir(descripcion, 'Con camilla');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    expect(api.crear).toHaveBeenCalledWith({ nombre: 'Sala 3', descripcion: 'Con camilla' });
+    expect(api.crear).toHaveBeenCalledWith({
+      nombre: 'Sala 3',
+      direccion: '',
+      descripcion: 'Con camilla',
+    });
     expect(api.listar).toHaveBeenCalledTimes(2);
   });
 
@@ -89,7 +122,11 @@ describe('Salas', () => {
     escribir(nombre, 'Sala Uno');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    expect(api.actualizar).toHaveBeenCalledWith('s1', { nombre: 'Sala Uno', descripcion: '' });
+    expect(api.actualizar).toHaveBeenCalledWith('s1', {
+      nombre: 'Sala Uno',
+      direccion: '',
+      descripcion: '',
+    });
   });
 
   it('muestra el límite del plan cuando la API lo rechaza', async () => {
@@ -105,5 +142,76 @@ describe('Salas', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('permite hasta 1 sala activa');
+  });
+
+  it('para quien trabaja solo son lugares, con dirección', async () => {
+    plan = 'individual-full';
+    api.crear.mockResolvedValue(sala('s3', 'Escuela'));
+    const { fixture, el } = await crear();
+    expect(el.querySelector('h1')?.textContent).toContain('Lugares');
+    const [nombre, direccion] = Array.from(el.querySelectorAll('form input')) as HTMLInputElement[];
+    escribir(nombre, 'Escuela San José');
+    escribir(direccion, 'Belgrano 50');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.crear).toHaveBeenCalledWith({
+      nombre: 'Escuela San José',
+      direccion: 'Belgrano 50',
+      descripcion: '',
+    });
+    expect(el.textContent).toContain('Lugar agregado.');
+  });
+
+  it('muestra el horario semanal y agrega una franja', async () => {
+    profesionales.listar.mockResolvedValue([profesional('p1', 'Inés')]);
+    horarios.listar.mockResolvedValue([franja('h1', 'p1', 1)]);
+    horarios.crear.mockResolvedValue(franja('h2', 'p1', 3));
+    const { fixture, el } = await crear();
+    expect(el.textContent).toContain('Lunes');
+    expect(el.textContent).toContain('08:00 a 12:00 · Consultorio azul');
+    expect(el.textContent).toContain('Rivadavia 100');
+    const formHorario = el.querySelectorAll('form')[1]!;
+    const dia = formHorario.querySelector('select[name=dia]') as HTMLSelectElement;
+    dia.value = dia.options[2]!.value;
+    dia.dispatchEvent(new Event('change'));
+    formHorario.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(horarios.crear).toHaveBeenCalledWith({
+      profesionalId: 'p1',
+      salaId: 's1',
+      diaSemana: 3,
+      desde: '08:00',
+      hasta: '12:00',
+    });
+    expect(horarios.listar).toHaveBeenCalledTimes(2);
+  });
+
+  it('quita una franja del horario', async () => {
+    profesionales.listar.mockResolvedValue([profesional('p1', 'Inés')]);
+    horarios.listar.mockResolvedValue([franja('h1', 'p1', 1)]);
+    horarios.borrar.mockResolvedValue(undefined);
+    const { fixture, el } = await crear();
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Quitar')!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(horarios.borrar).toHaveBeenCalledWith('h1');
+    expect(el.textContent).toContain('Todavía no hay horario cargado.');
+  });
+
+  it('un profesional ve su horario y no lo edita', async () => {
+    rol = 'profesional';
+    profesionales.listar.mockResolvedValue([
+      profesional('p1', 'Otra'),
+      profesional('p2', 'Yo', 'u1'),
+    ]);
+    horarios.listar.mockResolvedValue([franja('h1', 'p1', 1), franja('h2', 'p2', 5)]);
+    const { el } = await crear();
+    expect(el.textContent).toContain('Viernes');
+    expect(el.textContent).not.toContain('Lunes');
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.textContent).not.toContain('Quitar');
   });
 });

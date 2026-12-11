@@ -21,6 +21,8 @@ const INDIVIDUAL_BASICO: Modulo[] = [
   M.pacientes,
   M.notas,
   M.cobros,
+  // Para quien trabaja solo, las salas son los lugares donde atiende ("Lugares").
+  M.salas,
 ];
 const INDIVIDUAL_INTERMEDIO: Modulo[] = [
   ...INDIVIDUAL_BASICO,
@@ -55,8 +57,15 @@ const CENTRO_FULL: Modulo[] = [
   M.reportes,
 ];
 
-/** Individual: un profesional y, si quiere, una persona más (secretaría). */
-const LIMITES_INDIVIDUAL = { maxProfesionales: 1, maxSalas: 0, maxUsuarios: 2 };
+/**
+ * Individual: un profesional y, si quiere, una persona más (secretaría). Lugares
+ * sin tope: puede atender en varios.
+ */
+const LIMITES_INDIVIDUAL = {
+  maxProfesionales: 1,
+  maxSalas: null,
+  maxUsuarios: 2,
+};
 const SIN_LIMITES = {
   maxProfesionales: null,
   maxSalas: null,

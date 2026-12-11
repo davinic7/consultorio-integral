@@ -82,7 +82,7 @@
           [attr.aria-pressed]="vista() === 'salas'"
           (click)="cambiarVista('salas')"
         >
-          Salas
+          {{ nombres().plural }}
         </button>
       }
     </div>
@@ -122,9 +122,9 @@
           <select
             [ngModel]="filtroSala()"
             (ngModelChange)="filtroSala.set($event); filtrar()"
-            aria-label="Filtrar por sala"
+            [attr.aria-label]="'Filtrar por ' + nombres().singular.toLowerCase()"
           >
-            <option value="">Todas las salas</option>
+            <option value="">{{ nombres().todas }}</option>
             @for (s of salas(); track s.id) {
               <option [value]="s.id">{{ s.nombre }}</option>
             }
@@ -147,7 +147,7 @@
     </p>
   }
   @if (vista() === 'salas' && salas().length === 0) {
-    <p class="oc-alerta oc-alerta--aviso">No hay salas cargadas.</p>
+    <p class="oc-alerta oc-alerta--aviso">{{ nombres().vacio }}</p>
   }
   @if (error(); as mensaje) {
     <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
@@ -257,8 +257,8 @@
                 </dd>
                 <dt>Profesional</dt>
                 <dd>{{ t.profesional.apellido }}, {{ t.profesional.nombre }}</dd>
-                <dt>Sala</dt>
-                <dd>{{ t.sala?.nombre ?? 'Sin sala' }}</dd>
+                <dt>{{ nombres().singular }}</dt>
+                <dd>{{ t.sala?.nombre ?? nombres().ninguna }}</dd>
                 @if (t.recurrenciaId) {
                   <dt>Repetición</dt>
                   <dd>Todos los {{ diaSemanaDe(t.fecha) }}</dd>
@@ -396,7 +396,12 @@
               @if (!esProfesional()) {
                 <label class="oc-campo">
                   <span>Profesional</span>
-                  <select name="profesionalId" [(ngModel)]="form.profesionalId" required>
+                  <select
+                    name="profesionalId"
+                    [ngModel]="form.profesionalId"
+                    (ngModelChange)="form.profesionalId = $event; sugerirLugar()"
+                    required
+                  >
                     <option value="">Elegí un profesional</option>
                     @for (p of profesionales(); track p.id) {
                       <option [value]="p.id">
@@ -409,24 +414,42 @@
 
               @if (conSalas()) {
                 <label class="oc-campo">
-                  <span>Sala</span>
+                  <span>{{ nombres().singular }}</span>
                   <select name="salaId" [(ngModel)]="form.salaId">
-                    <option value="">Sin sala</option>
+                    <option value="">{{ nombres().ninguna }}</option>
                     @for (s of salas(); track s.id) {
                       <option [value]="s.id">{{ s.nombre }}</option>
                     }
                   </select>
+                  @if (panel() === 'nuevo' && sugerencia(); as h) {
+                    <small class="oc-suave">
+                      Según el horario: {{ h.sala.nombre }}, {{ h.desde }} a {{ h.hasta }}.
+                    </small>
+                  }
                 </label>
               }
 
               <div class="fila-campos">
                 <label class="oc-campo">
                   <span>Fecha</span>
-                  <input type="date" name="fecha" [(ngModel)]="form.fecha" required />
+                  <input
+                    type="date"
+                    name="fecha"
+                    [ngModel]="form.fecha"
+                    (ngModelChange)="form.fecha = $event; sugerirLugar()"
+                    required
+                  />
                 </label>
                 <label class="oc-campo">
                   <span>Hora</span>
-                  <input type="time" name="hora" [(ngModel)]="form.hora" step="300" required />
+                  <input
+                    type="time"
+                    name="hora"
+                    [ngModel]="form.hora"
+                    (ngModelChange)="form.hora = $event; sugerirLugar()"
+                    step="300"
+                    required
+                  />
                 </label>
                 <label class="oc-campo">
                   <span>Duración (min)</span>

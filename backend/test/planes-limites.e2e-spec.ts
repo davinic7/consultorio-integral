@@ -353,6 +353,7 @@ describe.skipIf(!url)('Planes: límites y módulos nuevos (e2e)', () => {
       select: {
         codigo: true,
         maxProfesionales: true,
+        maxSalas: true,
         modulos: { select: { modulo: true } },
       },
       orderBy: { codigo: 'asc' },
@@ -368,6 +369,8 @@ describe.skipIf(!url)('Planes: límites y módulos nuevos (e2e)', () => {
     const de = (codigo: string) =>
       planes.find((p) => p.codigo === codigo)!.modulos.map((m) => m.modulo);
     expect(de('individual-basico')).not.toContain(M.facturacion_arca);
+    // Quien trabaja solo carga sus lugares como salas, sin tope.
+    expect(de('individual-basico')).toContain(M.salas);
     expect(de('individual-intermedio')).toContain(M.facturacion_arca);
     expect(de('individual-full')).toEqual(
       expect.arrayContaining([M.obras_sociales, M.dictado, M.reportes]),
@@ -381,6 +384,9 @@ describe.skipIf(!url)('Planes: límites y módulos nuevos (e2e)', () => {
     expect(
       planes.find((p) => p.codigo === 'individual-basico')!.maxProfesionales,
     ).toBe(1);
+    expect(
+      planes.find((p) => p.codigo === 'individual-basico')!.maxSalas,
+    ).toBeNull();
 
     const planDe = async (id: string) =>
       (

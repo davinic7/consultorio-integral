@@ -99,6 +99,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - La rama `etapa-2-conciliacion` (con Mi jornada, el CUD como certificado, la conciliación, ARCA por delegación y el dictado) se unió con lo que había en `main` desde el 13/11: los **avisos de agenda al profesional** ([decisiones.md](decisiones.md) §25).
 - El CUD estaba hecho dos veces. Queda el de la etapa 2; la migración de `main` (`cud_dato_del_paciente`) se conserva y la de la etapa 2 se ajustó para ir después (§21). Una base de prueba que ya tenía aplicada la etapa 2 hay que recrearla.
 
+## Lugares y horario semanal (11/12/2026, rama `lugares-y-horarios`)
+
+- Para quien trabaja solo, las salas se muestran como **Lugares**, con dirección, y cada profesional tiene un **horario semanal** (día, de qué hora a qué hora y en qué lugar). Al dar un turno, la agenda sugiere el lugar según ese horario. API `GET|POST|PATCH|DELETE /horarios`. Por qué: [decisiones.md](decisiones.md) §26.
+- Migración `lugares_y_horarios` (con `vuelta-atras.sql`): dirección en salas, tabla `horarios_atencion`, y los planes Individual pasan a incluir salas sin tope (una sola vez; después los maneja el superadmin).
+- Datos demo: los tres lugares de Consultorio Inés con dirección, su horario de lunes a viernes y sus turnos en el lugar que corresponde.
+- Tests: 4 e2e nuevos (`abm.e2e-spec.ts`) y el caso del seed en `planes-limites.e2e-spec.ts`; 9 de frontend (horario, salas y agenda).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

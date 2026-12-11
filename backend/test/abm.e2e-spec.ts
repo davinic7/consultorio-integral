@@ -387,4 +387,133 @@ describe.skipIf(!url)('ABM de salas, profesionales y pacientes (e2e)', () => {
       ).toBe(0);
     });
   });
+
+  describe('lugares y horario semanal', () => {
+    let profId: string;
+    let lugarA: string;
+    let lugarB: string;
+    let franjaId: string;
+
+    beforeAll(async () => {
+      profId = (
+        await http()
+          .post('/api/v1/profesionales')
+          .set(como('admin@a.com'))
+          .send({ nombre: 'Hora', apellido: 'Zubieta', disciplina: 'Fono' })
+          .expect(201)
+      ).body.id;
+      const lugar = async (nombre: string, direccion: string) =>
+        (
+          await http()
+            .post('/api/v1/salas')
+            .set(como('admin@a.com'))
+            .send({ nombre, direccion })
+            .expect(201)
+        ).body;
+      const a = await lugar('Consultorio centro', 'Rivadavia 100');
+      expect(a.direccion).toBe('Rivadavia 100');
+      lugarA = a.id;
+      lugarB = (await lugar('Escuela', 'Belgrano 50')).id;
+    });
+
+    it('recepción arma el horario y todos lo ven', async () => {
+      const res = await http()
+        .post('/api/v1/horarios')
+        .set(como('recep@a.com'))
+        .send({
+          profesionalId: profId,
+          salaId: lugarA,
+          diaSemana: 1,
+          desde: '08:00',
+          hasta: '12:00',
+        })
+        .expect(201);
+      franjaId = res.body.id;
+      expect(res.body.sala.nombre).toBe('Consultorio centro');
+      await http()
+        .post('/api/v1/horarios')
+        .set(como('recep@a.com'))
+        .send({
+          profesionalId: profId,
+          salaId: lugarB,
+          diaSemana: 1,
+          desde: '14:00',
+          hasta: '18:00',
+        })
+        .expect(201);
+      const lista = await http()
+        .get(`/api/v1/horarios?profesionalId=${profId}`)
+        .set(como('prof@a.com'))
+        .expect(200);
+      expect(lista.body.map((h: { desde: string }) => h.desde)).toEqual([
+        '08:00',
+        '14:00',
+      ]);
+    });
+
+    it('un profesional no arma horarios', async () => {
+      await http()
+        .post('/api/v1/horarios')
+        .set(como('prof@a.com'))
+        .send({
+          profesionalId: profId,
+          salaId: lugarA,
+          diaSemana: 2,
+          desde: '08:00',
+          hasta: '09:00',
+        })
+        .expect(403);
+    });
+
+    it('rechaza franjas al revés o que se superponen', async () => {
+      await http()
+        .post('/api/v1/horarios')
+        .set(como('admin@a.com'))
+        .send({
+          profesionalId: profId,
+          salaId: lugarA,
+          diaSemana: 1,
+          desde: '12:00',
+          hasta: '10:00',
+        })
+        .expect(400);
+      const pisada = await http()
+        .post('/api/v1/horarios')
+        .set(como('admin@a.com'))
+        .send({
+          profesionalId: profId,
+          salaId: lugarB,
+          diaSemana: 1,
+          desde: '11:00',
+          hasta: '15:00',
+        })
+        .expect(409);
+      expect(pisada.body.message).toContain('Consultorio centro');
+      // Cambiar la propia franja no choca consigo misma.
+      await http()
+        .patch(`/api/v1/horarios/${franjaId}`)
+        .set(como('admin@a.com'))
+        .send({ hasta: '13:00' })
+        .expect(200);
+      await http()
+        .patch(`/api/v1/horarios/${franjaId}`)
+        .set(como('admin@a.com'))
+        .send({ hasta: '15:00' })
+        .expect(409);
+    });
+
+    it('otro centro no ve ni borra el horario', async () => {
+      expect(
+        (await http().get('/api/v1/horarios').set(como('admin@b.com'))).body,
+      ).toEqual([]);
+      await http()
+        .delete(`/api/v1/horarios/${franjaId}`)
+        .set(como('admin@b.com'))
+        .expect(404);
+      await http()
+        .delete(`/api/v1/horarios/${franjaId}`)
+        .set(como('admin@a.com'))
+        .expect(204);
+    });
+  });
 });

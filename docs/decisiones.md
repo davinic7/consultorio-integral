@@ -307,3 +307,13 @@ Decisión del responsable del proyecto (19/11/2026, en `main`; se unió con la e
 
 - Antes solo se avisaba a administración y recepción cuando un profesional cambiaba su propia agenda. Desde el 19/11/2026, si **otra persona** le crea, mueve, cancela o pasa un turno a un profesional, el aviso le llega a él, con el nombre de quien hizo el cambio y qué cambió (de qué horario, duración o sala a cuál).
 - Si el turno pasa a otro profesional, se enteran los dos. Si solo cambian las observaciones, no se avisa. Nadie recibe aviso por un cambio que hizo él mismo (por ejemplo, un admin que también atiende), y un profesional sin cuenta no recibe nada.
+
+## 26. Lugares y horario semanal para quien trabaja solo
+
+Pedido del responsable del proyecto (11/12/2026, rama `lugares-y-horarios`).
+
+- **Las salas son los lugares.** Un profesional que trabaja solo atiende en varios lugares (su consultorio, una clínica, una escuela). En vez de un modelo nuevo, los carga como salas con **dirección**; en los planes Individual la pantalla, el menú y la agenda dicen "Lugares" y "Lugar" en lugar de "Salas" y "Sala". Así los turnos, la vista por sala y la ocupación funcionan igual que en un centro.
+- **Los planes Individual traen el módulo salas, sin tope.** La migración `lugares_y_horarios` se lo suma una sola vez a los planes cuyo código empieza con `individual-` y les saca el tope de salas si era 0; el seed hace lo mismo con los planes que crea. Después el superadmin los sigue ajustando desde Centros y planes.
+- **Horario semanal** (`horarios_atencion`): por profesional, día (1 = lunes … 7 = domingo), desde, hasta y lugar. Las horas se guardan como texto `HH:MM` en la hora del centro, así se comparan sin conversiones. Una franja no puede pisarse con otra del mismo profesional ese día (409, con la franja que choca). Lo arman admin y recepción; todos lo ven, y el profesional ve el suyo.
+- **No reserva nada.** La agenda solo lo usa para sugerir: al dar un turno nuevo pone el lugar de la franja que corresponde a ese día y hora, y muestra "Según el horario: …". Si la persona eligió otro lugar a mano, no se lo cambia al tocar la hora. Un turno fuera del horario se puede dar igual.
+- **Externos:** ninguno.

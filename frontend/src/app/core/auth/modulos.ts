@@ -34,3 +34,21 @@ export function moduloGuard(modulo: Modulo): CanActivateFn {
   return () =>
     tieneModulo(inject(AuthService).sesion(), modulo) || inject(Router).createUrlTree(['/']);
 }
+
+/** El centro de la sesión tiene un plan Individual (un profesional que trabaja solo). */
+export function esIndividual(sesion: DatosSesion | null | undefined): boolean {
+  return sesion?.centro?.plan?.codigo.startsWith('individual') ?? false;
+}
+
+/**
+ * Cómo se llaman las salas: para quien trabaja solo son los lugares donde atiende
+ * (un consultorio, una clínica, una escuela); en un centro, sus salas.
+ */
+export function nombreSalas(sesion: DatosSesion | null | undefined): {
+  plural: string;
+  singular: string;
+} {
+  return esIndividual(sesion)
+    ? { plural: 'Lugares', singular: 'Lugar' }
+    : { plural: 'Salas', singular: 'Sala' };
+}

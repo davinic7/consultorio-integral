@@ -1,0 +1,26 @@
+.horario {
+  margin-top: 2rem;
+  display: grid;
+  gap: 0.75rem;
+
+  h2 {
+    margin: 0;
+  }
+
+  &__quien {
+    max-width: 20rem;
+  }
+
+  &__dia {
+    align-items: flex-start;
+  }
+
+  &__franjas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+    flex: 1 1 18rem;
+  }
+}
