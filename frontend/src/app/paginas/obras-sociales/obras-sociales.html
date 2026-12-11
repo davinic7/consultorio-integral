@@ -88,6 +88,7 @@
         <a routerLink="/presentacion">Presentación del mes</a>. Si se carga sesión por sesión en su
         sistema, activá la carga asistida en <a routerLink="/financiadores">Reglas y valores</a>.
       </p>
+      <app-cruce-pagos [financiadorId]="f.id" />
     } @else {
       <div class="oc-pestanas" role="tablist" [attr.aria-label]="'Secciones de ' + f.nombre">
         <button
@@ -113,6 +114,14 @@
           (click)="pestana.set('resumen')"
         >
           Por profesional
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestana() === 'cruce'"
+          (click)="pestana.set('cruce')"
+        >
+          Cruce de pagos
         </button>
       </div>
 
@@ -540,6 +549,10 @@
           } @else {
             <p class="oc-suave">Cargando…</p>
           }
+        }
+
+        @case ('cruce') {
+          <app-cruce-pagos [financiadorId]="f.id" />
         }
 
         @case ('resumen') {

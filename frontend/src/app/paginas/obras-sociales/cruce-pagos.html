@@ -1,0 +1,271 @@
+@if (error(); as e) {
+  <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+}
+@if (ok(); as m) {
+  <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+}
+
+@if (datos(); as d) {
+  <p class="oc-suave">
+    {{ textoQuienPaga(d.financiador) }}
+    Lo esperado sale de las sesiones presentadas por el valor cargado de cada una; lo pagado, de los
+    pagos que registres acá.
+    @if (faltaConfigurar()) {
+      Para avisar cuando un pago se atrasa, cargá quién paga y cuántos días suele tardar en
+      <a routerLink="/financiadores">Reglas y valores</a>.
+    }
+  </p>
+
+  @for (p of d.periodos; track p.mes) {
+    <section class="oc-tarjeta periodo" [attr.aria-label]="nombreMes(p.mes)">
+      <div class="periodo__cabeza">
+        <h2 class="periodo__titulo">Sesiones de {{ nombreMes(p.mes) }}</h2>
+        <div class="acciones">
+          @if (p.total.estado; as est) {
+            <span [class]="claseCruce[est]">{{ nombreCruce[est] }}</span>
+            @if (textoEspera(est, p.esperadoPara); as t) {
+              <span class="oc-suave">{{ t }}</span>
+            }
+          }
+          @if (p.total.presentadas && form()?.mes !== p.mes) {
+            <button type="button" class="oc-btn oc-btn--chico" (click)="abrirPago(p)">
+              Registrar pago
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (p.total.sinValor) {
+        <p class="oc-alerta oc-alerta--aviso">
+          {{
+            p.total.sinValor === 1
+              ? '1 sesión presentada no tiene'
+              : p.total.sinValor + ' sesiones presentadas no tienen'
+          }}
+          valor cargado y cuenta $0 en lo esperado. Cargá el valor de la sesión en
+          <a routerLink="/financiadores">Reglas y valores</a>.
+        </p>
+      }
+
+      <div class="oc-tabla-caja">
+        <table class="oc-tabla">
+          <thead>
+            <tr>
+              <th scope="col">Profesional</th>
+              <th scope="col" class="num">Atendidas</th>
+              <th scope="col" class="num">Presentadas</th>
+              <th scope="col" class="num">Rechazadas</th>
+              <th scope="col" class="num">Sin presentar</th>
+              <th scope="col" class="num">Esperado</th>
+              @if (conDescuento()) {
+                <th scope="col" class="num">Neto esperado</th>
+              }
+              <th scope="col" class="num">Pagado</th>
+              <th scope="col" class="num">Diferencia</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of p.profesionales; track r.profesional.id) {
+              <tr>
+                <td>{{ r.profesional.apellido }}, {{ r.profesional.nombre }}</td>
+                <td class="num">{{ r.atendidas }}</td>
+                <td class="num">{{ r.presentadas }}</td>
+                <td class="num">{{ r.rechazadas }}</td>
+                <td class="num">{{ r.sinPresentar }}</td>
+                <td class="num">{{ plata(r.esperado) }}</td>
+                @if (conDescuento()) {
+                  <td class="num">{{ plata(r.netoEsperado) }}</td>
+                }
+                <td class="num">
+                  {{ r.pagadoBruto ? plata(r.pagadoBruto) : '—' }}
+                  @if (r.descuentos) {
+                    <small class="detalle oc-suave">Neto {{ plata(r.pagadoNeto) }}</small>
+                  }
+                </td>
+                <td class="num">{{ plata(r.diferencia) }}</td>
+                <td>
+                  @if (r.estado; as est) {
+                    <span [class]="claseCruce[est]">{{ nombreCruce[est] }}</span>
+                  } @else {
+                    <span class="oc-suave">En el pago del mes</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="total">
+              <td>Total del mes</td>
+              <td class="num">{{ p.total.atendidas }}</td>
+              <td class="num">{{ p.total.presentadas }}</td>
+              <td class="num">{{ p.total.rechazadas }}</td>
+              <td class="num">{{ p.total.sinPresentar }}</td>
+              <td class="num">{{ plata(p.total.esperado) }}</td>
+              @if (conDescuento()) {
+                <td class="num">{{ plata(p.total.netoEsperado) }}</td>
+              }
+              <td class="num">
+                {{ p.total.pagadoBruto ? plata(p.total.pagadoBruto) : '—' }}
+                @if (p.total.descuentos) {
+                  <small class="detalle oc-suave">Neto {{ plata(p.total.pagadoNeto) }}</small>
+                }
+              </td>
+              <td class="num">{{ plata(p.total.diferencia) }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      @if (p.pagos.length) {
+        <ul class="pagos" aria-label="Pagos registrados">
+          @for (g of p.pagos; track g.id) {
+            <li class="pago">
+              <span>
+                {{ dmy(g.fecha) }}:
+                <strong>{{ plata(g.montoBruto) }}</strong>
+                @if (g.descuentos) {
+                  (neto {{ plata(g.neto) }})
+                }
+                {{
+                  g.profesional
+                    ? 'a ' + g.profesional.apellido + ', ' + g.profesional.nombre
+                    : 'al centro, por todos'
+                }}
+                @if (g.referencia) {
+                  · {{ g.referencia }}
+                }
+                @if (g.sesionesCobradas) {
+                  ·
+                  {{
+                    g.sesionesCobradas === 1
+                      ? '1 sesión cobrada'
+                      : g.sesionesCobradas + ' sesiones cobradas'
+                  }}
+                }
+              </span>
+              @if (borrando() === g.id) {
+                <span class="oc-suave">¿Borrar este pago?</span>
+                <button
+                  type="button"
+                  class="oc-btn oc-btn--chico oc-btn--peligro"
+                  [disabled]="ocupado()"
+                  (click)="borrarPago(g.id)"
+                >
+                  Sí, borrar
+                </button>
+                <button type="button" class="oc-btn oc-btn--chico" (click)="borrando.set(null)">
+                  No
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="oc-btn oc-btn--chico oc-btn--fantasma"
+                  (click)="borrando.set(g.id)"
+                >
+                  Borrar
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (form(); as f) {
+        @if (f.mes === p.mes) {
+          <form class="formulario" (ngSubmit)="guardarPago()" novalidate>
+            <div class="campos">
+              <label class="oc-campo">
+                A quién le pagaron
+                <select name="profesionalId" [(ngModel)]="f.profesionalId">
+                  <option value="">Al centro, por todos</option>
+                  @for (r of p.profesionales; track r.profesional.id) {
+                    <option [value]="r.profesional.id">
+                      {{ r.profesional.apellido }}, {{ r.profesional.nombre }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="oc-campo">
+                Fecha del pago
+                <input type="date" name="fecha" [(ngModel)]="f.fecha" required />
+              </label>
+              <label class="oc-campo">
+                Pagado, antes de descuentos ($)
+                <input
+                  type="number"
+                  name="montoBruto"
+                  [(ngModel)]="f.montoBruto"
+                  min="0.01"
+                  step="0.01"
+                  required
+                />
+              </label>
+              <label class="oc-campo">
+                Descuentos ($)
+                <input
+                  type="number"
+                  name="descuentos"
+                  [(ngModel)]="f.descuentos"
+                  min="0"
+                  step="0.01"
+                  placeholder="0"
+                />
+              </label>
+              <label class="oc-campo">
+                Sesiones que dice el pago
+                <input
+                  type="number"
+                  name="sesiones"
+                  [(ngModel)]="f.sesiones"
+                  min="0"
+                  step="1"
+                  placeholder="Opcional"
+                />
+              </label>
+              <label class="oc-campo">
+                Comprobante o referencia
+                <input
+                  name="referencia"
+                  [(ngModel)]="f.referencia"
+                  maxlength="60"
+                  placeholder="Opcional"
+                />
+              </label>
+              <label class="oc-campo">
+                Observaciones
+                <input
+                  name="observaciones"
+                  [(ngModel)]="f.observaciones"
+                  maxlength="300"
+                  placeholder="Opcional"
+                />
+              </label>
+            </div>
+            <label class="oc-check">
+              <input type="checkbox" name="darPorCobradas" [(ngModel)]="f.darPorCobradas" />
+              Dar por cobradas las sesiones presentadas de ese mes
+              {{ f.profesionalId ? 'de ese profesional' : 'de todos' }}
+            </label>
+            <div class="acciones">
+              <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
+                Guardar pago
+              </button>
+              <button type="button" class="oc-btn oc-btn--chico" (click)="form.set(null)">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        }
+      }
+    </section>
+  } @empty {
+    <p class="oc-suave">
+      No hay sesiones de {{ d.financiador.nombre }} entre {{ nombreMes(d.desde) }} y
+      {{ nombreMes(d.hasta) }}.
+    </p>
+  }
+} @else if (!error()) {
+  <p class="oc-suave">Cargando…</p>
+}

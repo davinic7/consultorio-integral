@@ -34,6 +34,7 @@ import { RequiereModulo } from '../planes/planes.js';
 import type { ClienteDeCentro } from '../prisma/centro.js';
 import { NotasModule } from '../notas/notas.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CruceController, CruceService } from './cruce.js';
 import { FotosCargaController, FotosCargaService } from './fotos.js';
 import { pdfPlanilla } from './planilla-pdf.js';
 import {
@@ -727,7 +728,7 @@ export class ObrasSocialesController {
 
 @Module({
   imports: [NotasModule],
-  controllers: [ObrasSocialesController, FotosCargaController],
-  providers: [ObrasSocialesService, FotosCargaService],
+  controllers: [ObrasSocialesController, FotosCargaController, CruceController],
+  providers: [ObrasSocialesService, FotosCargaService, CruceService],
 })
 export class ObrasSocialesModule {}

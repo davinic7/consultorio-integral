@@ -46,6 +46,15 @@ const reglas = {
   corteAutorizacion: z.number().int().min(1).max(39).nullable().optional(),
   cargaAsistida: z.boolean().optional(),
   instruccionesCarga: textoOpcional(500),
+  pagaPor: textoOpcional(120),
+  descuentoPago: z
+    .number()
+    .min(0)
+    .max(99.99)
+    .multipleOf(0.01)
+    .nullable()
+    .optional(),
+  diasEsperaPago: z.number().int().min(0).max(365).nullable().optional(),
 };
 
 export const crearFinanciadorSchema = z.object({
@@ -84,7 +93,19 @@ export const SELECT_FINANCIADOR = {
   corteAutorizacion: true,
   cargaAsistida: true,
   instruccionesCarga: true,
+  pagaPor: true,
+  descuentoPago: true,
+  diasEsperaPago: true,
 } satisfies Prisma.FinanciadorSelect;
+
+type FinanciadorLeido = Prisma.FinanciadorGetPayload<{
+  select: typeof SELECT_FINANCIADOR;
+}>;
+
+/** El porcentaje sale como número, no como el texto de Decimal. */
+export function financiadorDeSalida(f: FinanciadorLeido) {
+  return { ...f, descuentoPago: f.descuentoPago?.toNumber() ?? null };
+}
 
 // ───────── Servicio ─────────
 
@@ -92,27 +113,36 @@ export const SELECT_FINANCIADOR = {
 export class FinanciadoresService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listar(centroId: string, incluirInactivos = false) {
-    return this.prisma.paraCentro(centroId).financiador.findMany({
+  async listar(centroId: string, incluirInactivos = false) {
+    const lista = await this.prisma.paraCentro(centroId).financiador.findMany({
       where: incluirInactivos ? {} : { activo: true },
       select: SELECT_FINANCIADOR,
       orderBy: { nombre: 'asc' },
     });
+    return lista.map(financiadorDeSalida);
   }
 
-  crear(centroId: string, dto: CrearFinanciadorDto) {
-    return this.prisma.paraCentro(centroId).financiador.create({
-      data: sinCentro<Prisma.FinanciadorUncheckedCreateInput>(dto),
-      select: SELECT_FINANCIADOR,
-    });
+  async crear(centroId: string, dto: CrearFinanciadorDto) {
+    return financiadorDeSalida(
+      await this.prisma.paraCentro(centroId).financiador.create({
+        data: sinCentro<Prisma.FinanciadorUncheckedCreateInput>(dto),
+        select: SELECT_FINANCIADOR,
+      }),
+    );
   }
 
-  actualizar(centroId: string, id: string, dto: ActualizarFinanciadorDto) {
-    return this.prisma.paraCentro(centroId).financiador.update({
-      where: { id },
-      data: dto,
-      select: SELECT_FINANCIADOR,
-    });
+  async actualizar(
+    centroId: string,
+    id: string,
+    dto: ActualizarFinanciadorDto,
+  ) {
+    return financiadorDeSalida(
+      await this.prisma.paraCentro(centroId).financiador.update({
+        where: { id },
+        data: dto,
+        select: SELECT_FINANCIADOR,
+      }),
+    );
   }
 }
 

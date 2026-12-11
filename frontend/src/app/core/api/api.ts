@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import type { Modulo } from '../auth/auth.models';
 import type {
   CargaObraSocial,
+  CruceObraSocial,
+  DatosPagoObraSocial,
   EstadoCarga,
   FotoCargaSubida,
   ObraSocialTablero,
@@ -909,6 +911,25 @@ export class ObrasSocialesApi {
   }
   borrarFoto(id: string) {
     return firstValueFrom(this.http.delete<void>(`${API}/obras-sociales/fotos/${id}`));
+  }
+  /** Cruce por mes y profesional: atendido, presentado, esperado y pagado. */
+  cruce(id: string, desde?: string, hasta?: string) {
+    return firstValueFrom(
+      this.http.get<CruceObraSocial>(`${API}/obras-sociales/${id}/cruce`, {
+        params: params({ desde, hasta }),
+      }),
+    );
+  }
+  registrarPago(id: string, datos: DatosPagoObraSocial) {
+    return firstValueFrom(
+      this.http.post<{ id: string; sesionesCobradas: number }>(
+        `${API}/obras-sociales/${id}/pagos`,
+        datos,
+      ),
+    );
+  }
+  borrarPago(id: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/obras-sociales/pagos/${id}`));
   }
 }
 
