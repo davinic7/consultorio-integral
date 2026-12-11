@@ -50,6 +50,7 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Reportes** (`/reportes`, módulo reportes): asistencia, facturado y cobrado por mes, profesional y cobertura; pacientes atendidos y nuevos.
 - **Sesión de la web en cookie httpOnly**: el refresh token ya no queda al alcance del JavaScript de la página (ver [decisiones.md](decisiones.md)). La app móvil sigue recibiéndolo en el cuerpo. Quien tenía sesión abierta pasa a la cookie sin tener que volver a entrar.
 - **Arranque en Render**: si falla el superadmin o los datos demo, solo avisa en el log y la API arranca igual.
+- **Datos demo completos (11/12/2026)**: fichas de profesional, salas, pacientes asignados, agenda de cuatro semanas, sesiones para cobrar, órdenes de OSEP y evoluciones de ejemplo, más `independiente@demo.local` (profesional que trabaja sola, Individual Full, con dictado). Para probar todo sin cargar nada a mano; detalle en la guía de pruebas.
 
 ## Decisiones de producto del 12/11 (por etapas)
 

@@ -49,7 +49,14 @@ Todos usan la misma contraseña: el valor de `DEMO_PASSWORD` en `backend/.env` (
 | `recepcion@demo.local` | Recepción | — |
 | `profesional@demo.local` | Profesional | Recepción |
 
-Datos ya cargados en Centro Demo durante las pruebas: la sala "Sala 1", el profesional "Pérez, Pablo" (vinculado a `profesional@demo.local`) y la paciente "Gómez, Juana" (con OSEP y con CUD, asignada a Pérez).
+`independiente@demo.local` es una profesional que trabaja sola: admin de **Consultorio Inés** (plan Individual Full), con su propia ficha de profesional, como al crear un centro con "El administrador también atiende". Es la cuenta más rápida para probar el dictado, porque su plan ya trae el módulo.
+
+Lo que carga `npm run db:demo` (también en cada arranque con `CARGAR_DEMO=true`):
+
+- **Centro Demo:** las fichas de "Profesional, Pablo" (vinculada a `profesional@demo.local`) y "Fonseca, Lucía" (sin cuenta), las salas "Consultorio 1" y "Consultorio 2", y cinco pacientes asignados a Pablo (dos compartidos con Lucía, dos con OSEP y orden).
+- **Consultorio Inés:** tres pacientes, OSEP con su orden y tres lugares cargados como salas ("Consultorio centro", "Clínica norte", "Escuela San José"). Los planes Individual todavía no traen el módulo de salas: se ven si el superadmin se lo suma al plan.
+- **En los dos:** un turno por semana para cada paciente, desde hace dos semanas hasta la próxima. Los pasados quedan presentes, con la sesión para cobrar y una evolución de ejemplo (si `DATOS_CLAVE_MAESTRA` está definida); los de hoy en adelante, pendientes.
+- Solo se cargan junto con un paciente nuevo: si el paciente ya existe (mismo DNI en el centro) no se le agrega nada, y un turno que se superpone con otro cargado desde la app se saltea.
 
 Para volver a crear los usuarios demo (no borra nada): `cd backend && npm run db:demo`.
 
@@ -331,7 +338,7 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] En la base (sección 6), `SELECT texto FROM notas_sesion;` y `SELECT texto FROM borradores_nota;` muestran solo texto cifrado (`v1:…`).
 - [ ] Para probar el compartir entre profesionales hace falta un segundo profesional con cuenta, asignado al mismo paciente.
 
-**Dictado.** Hace falta el módulo Dictado en el plan del centro: hoy solo lo trae Individual Full. Para Centro Demo, como superadmin, en Centros y planes, editar Centro Full y tildar Dictado (y sacarlo al terminar, si se quiere dejar como estaba). Sin `DICTADO_MOTOR` en el `.env`, el backend usa el motor simulado.
+**Dictado.** Hace falta el módulo Dictado en el plan del centro: hoy solo lo trae Individual Full. Lo más rápido es entrar con `independiente@demo.local` y abrir cualquiera de sus pacientes. Para Centro Demo, como superadmin, en Centros y planes, editar Centro Full y tildar Dictado (y sacarlo al terminar, si se quiere dejar como estaba). Sin `DICTADO_MOTOR` en el `.env`, el backend usa el motor simulado.
 
 - [ ] "Dictar" → la primera vez explica y pide el micrófono → tocar el micrófono → franja "GRABANDO", el tiempo y la píldora en la barra superior. Pausar → "EN PAUSA"; Reanudar; Terminar → "Pasando tu voz a texto" → el borrador muestra "Texto de prueba del dictado: N segundos de audio." y el aviso de revisar los términos clínicos.
 - [ ] "Dictar otro tramo" suma el texto al final, después de una línea en blanco.
