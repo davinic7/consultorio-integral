@@ -198,6 +198,39 @@ describe.skipIf(!url)('CUD del paciente (e2e)', () => {
     expect(JSON.stringify(lista.body)).not.toContain('Diagnóstico');
   });
 
+  it('lee el detalle que venía de la versión de main (contexto anterior)', async () => {
+    // La migración 20261117120000 pasó cud_discapacidad tal cual a cud_detalle.
+    const { CifradoService } = await import('../src/notas/cifrado.js');
+    const { contextoCudAnterior } = await import('../src/pacientes/cud.js');
+    const cifrado = app.get(CifradoService);
+    const anterior = await cifrado.cifrarDato(
+      ids.a,
+      'Hipoacusia',
+      contextoCudAnterior(ids.juana),
+    );
+    await prisma.paciente.update({
+      where: { id: ids.juana },
+      data: { cudDetalle: anterior },
+    });
+    const res = await http()
+      .get(`/api/v1/pacientes/${ids.juana}`)
+      .set(como('prof@a.com'))
+      .expect(200);
+    expect(res.body.cudDetalle).toBe('Hipoacusia');
+    // Al volver a guardarlo queda con el contexto nuevo.
+    await http()
+      .put(`/api/v1/pacientes/${ids.juana}/cud-detalle`)
+      .set(como('prof@a.com'))
+      .send({ detalle: DETALLE })
+      .expect(200);
+    const fila = await prisma.paciente.findUniqueOrThrow({
+      where: { id: ids.juana },
+    });
+    expect(
+      await cifrado.descifrarDato(ids.a, fila.cudDetalle!, `cud:${ids.juana}`),
+    ).toBe(DETALLE);
+  });
+
   it('un profesional no asignado ni otro centro llegan al detalle', async () => {
     await http()
       .put(`/api/v1/pacientes/${ids.juana}/cud-detalle`)
