@@ -96,6 +96,24 @@
           }
         </label>
         <label class="oc-campo">
+          Quién les paga las sesiones
+          <input formControlName="pagaPor" placeholder="La obra social" />
+        </label>
+        <label class="oc-campo">
+          Descuento de quien paga (%)
+          <input type="number" formControlName="descuentoPago" min="0" max="99.99" step="0.01" placeholder="Sin descuento" />
+          @if (form.controls.descuentoPago.invalid) {
+            <small class="oc-campo__error">Entre 0 y 99,99.</small>
+          }
+        </label>
+        <label class="oc-campo">
+          Días que suele tardar el pago
+          <input type="number" formControlName="diasEsperaPago" min="0" max="365" placeholder="Sin plazo" />
+          @if (form.controls.diasEsperaPago.invalid) {
+            <small class="oc-campo__error">Entre 0 y 365.</small>
+          }
+        </label>
+        <label class="oc-campo">
           Observaciones
           <input formControlName="observaciones" placeholder="Opcional" />
         </label>

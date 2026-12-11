@@ -360,6 +360,20 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] "Ver orden" o "Ver captura" → se abre la imagen; "Cerrar" o Escape la cierra. Subir otra foto para la misma orden reemplaza la anterior.
 - [ ] Con `profesional@demo.local` no se ven estas opciones.
 
+### 4.10 nonies Cruce de pagos de obras sociales (admin o recepción)
+
+Hacen falta sesiones de OSEP presentes y algunas marcadas como cargadas, y un valor de sesión para OSEP en "Reglas y valores".
+
+- [ ] **Reglas y valores** → editar OSEP → "Quién les paga las sesiones" = Colegio de Psicólogos, descuento 10, días 60 → se guarda.
+- [ ] **Obras sociales → OSEP → Cruce de pagos**: arriba dice "Paga Colegio de Psicólogos, descuenta el 10%, suele pagar 60 días después de terminado el mes". Cada mes con sesiones tiene una tabla por profesional con atendidas, presentadas, rechazadas, sin presentar, esperado, neto esperado, pagado, diferencia y estado, y el total del mes.
+- [ ] Un mes con presentadas y sin pago dice "Esperando el pago" y "Se espera para el …"; pasada esa fecha, "Pago atrasado". Un mes sin nada presentado dice "Sin presentar".
+- [ ] Sin valor de sesión cargado, aparece el aviso de sesiones presentadas sin valor.
+- [ ] **Registrar pago** → elegir un profesional, monto igual a su esperado, descuentos → **Guardar pago** → "Quedaron cobradas N sesiones"; su fila dice "Pagado" y en Cobros esas sesiones figuran cobradas.
+- [ ] Con un monto menor a lo que falta cobrar y "Dar por cobradas" tildado, avisa que no alcanza y no guarda nada. Destildado, se guarda y la fila dice "Pagaron de menos".
+- [ ] Un pago "Al centro, por todos" suma al total del mes; las filas sin pago propio dicen "En el pago del mes".
+- [ ] **Borrar** → "¿Borrar este pago?" → **Sí, borrar** → el pago desaparece y las sesiones vuelven a estar por cobrar.
+- [ ] Con `profesional@demo.local` no se ve.
+
 ### 4.11 Expediente y dictado (profesional)
 
 - [ ] Entrar con `profesional@demo.local` → Pacientes → abrir uno → pestaña **Expediente** → "Escribir" → escribir y "Guardar evolución" → aparece arriba en la línea de tiempo como "Privada" y "Escrita".

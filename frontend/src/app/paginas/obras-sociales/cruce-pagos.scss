@@ -1,0 +1,60 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.periodo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.periodo__cabeza,
+.acciones,
+.pago {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.periodo__cabeza {
+  justify-content: space-between;
+}
+
+.periodo__titulo {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.detalle {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.total td {
+  font-weight: 600;
+}
+
+.pagos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}

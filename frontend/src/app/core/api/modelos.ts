@@ -100,6 +100,12 @@ export interface Financiador {
   /** Se carga sesión por sesión en su sistema (como OSEP). */
   cargaAsistida: boolean;
   instruccionesCarga: string | null;
+  /** Quién paga las sesiones, si no es la obra social (ej. Colegio de Psicólogos). */
+  pagaPor: string | null;
+  /** Porcentaje que descuenta quien paga (gastos, aportes). Lo carga el centro. */
+  descuentoPago: number | null;
+  /** Días que suele tardar el pago desde el fin del mes de las sesiones. */
+  diasEsperaPago: number | null;
   observaciones: string | null;
 }
 
@@ -909,7 +915,13 @@ export interface AvisoCarga {
   texto: string;
 }
 
-export interface ObraSocialTablero extends Omit<Financiador, 'observaciones'> {
+/** Reglas de carga de una obra social (sin lo de pagos ni las observaciones). */
+export type ReglasCarga = Omit<
+  Financiador,
+  'observaciones' | 'pagaPor' | 'descuentoPago' | 'diasEsperaPago'
+>;
+
+export interface ObraSocialTablero extends ReglasCarga {
   sesiones: { pendientes: number; cargadas: number; rechazadas: number };
   plazo: PlazoCarga;
 }
@@ -950,7 +962,7 @@ export interface SesionCarga {
 
 export interface CargaObraSocial {
   mes: string;
-  financiador: Omit<Financiador, 'observaciones'>;
+  financiador: ReglasCarga;
   plazo: PlazoCarga;
   resumen: {
     sesiones: number;
@@ -1003,4 +1015,77 @@ export interface ResumenProfesionalCarga {
   pendientes: number;
   conFaltantes: number;
   rechazadas: number;
+}
+
+/** Cómo está lo cobrado de un mes contra lo que se esperaba. */
+export type EstadoCruce =
+  'sin_presentar' | 'esperando' | 'atrasado' | 'pagado' | 'pagado_de_menos' | 'pagado_de_mas';
+
+export interface FilaCruce {
+  atendidas: number;
+  presentadas: number;
+  rechazadas: number;
+  sinPresentar: number;
+  /** Presentadas sin valor cargado (cuentan $0 en lo esperado). */
+  sinValor: number;
+  esperado: number;
+  netoEsperado: number;
+  pagadoBruto: number;
+  descuentos: number;
+  pagadoNeto: number;
+  /** Positivo: falta que paguen; negativo: pagaron de más. null: sin pagos. */
+  diferencia: number | null;
+  cobradoSesiones: number;
+  /** null: la fila no tiene estado propio (hubo un pago al centro por todos). */
+  estado: EstadoCruce | null;
+}
+
+export type ProfesionalCruce = Pick<Profesional, 'id' | 'nombre' | 'apellido'>;
+
+export interface PagoObraSocial {
+  id: string;
+  profesional: ProfesionalCruce | null;
+  fecha: string;
+  montoBruto: number;
+  descuentos: number;
+  neto: number;
+  sesiones: number | null;
+  referencia: string | null;
+  observaciones: string | null;
+  sesionesCobradas: number;
+}
+
+export interface PeriodoCruce {
+  mes: string;
+  /** Fecha en que suele llegar el pago (null: sin plazo cargado). */
+  esperadoPara: string | null;
+  total: FilaCruce;
+  profesionales: (FilaCruce & { profesional: ProfesionalCruce })[];
+  pagos: PagoObraSocial[];
+}
+
+export interface CruceObraSocial {
+  financiador: {
+    id: string;
+    nombre: string;
+    pagaPor: string | null;
+    descuentoPago: number | null;
+    diasEsperaPago: number | null;
+  };
+  desde: string;
+  hasta: string;
+  hoy: string;
+  periodos: PeriodoCruce[];
+}
+
+export interface DatosPagoObraSocial {
+  mes: string;
+  profesionalId: string | null;
+  fecha: string;
+  montoBruto: number;
+  descuentos?: number;
+  sesiones?: number | null;
+  referencia?: string | null;
+  observaciones?: string | null;
+  darPorCobradas: boolean;
 }

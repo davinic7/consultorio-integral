@@ -140,6 +140,9 @@ export class Financiadores implements OnInit {
     corteAutorizacion: [null as number | null, [Validators.min(1), Validators.max(39)]],
     cargaAsistida: [false],
     instruccionesCarga: ['', Validators.maxLength(500)],
+    pagaPor: ['', Validators.maxLength(120)],
+    descuentoPago: [null as number | null, [Validators.min(0), Validators.max(99.99)]],
+    diasEsperaPago: [null as number | null, [Validators.min(0), Validators.max(365)]],
     observaciones: ['', Validators.maxLength(500)],
   });
 
@@ -215,6 +218,9 @@ export class Financiadores implements OnInit {
       corteAutorizacion: f.corteAutorizacion,
       cargaAsistida: f.cargaAsistida,
       instruccionesCarga: f.instruccionesCarga ?? '',
+      pagaPor: f.pagaPor ?? '',
+      descuentoPago: f.descuentoPago,
+      diasEsperaPago: f.diasEsperaPago,
       observaciones: f.observaciones ?? '',
     });
     this.error.set(null);
@@ -247,6 +253,9 @@ export class Financiadores implements OnInit {
       corteAutorizacion: nuloSiVacio(v.corteAutorizacion),
       cargaAsistida: v.cargaAsistida,
       instruccionesCarga: v.instruccionesCarga.trim() || null,
+      pagaPor: v.pagaPor.trim() || null,
+      descuentoPago: nuloSiVacio(v.descuentoPago),
+      diasEsperaPago: nuloSiVacio(v.diasEsperaPago),
       observaciones: v.observaciones.trim() || null,
     };
     this.guardando.set(true);

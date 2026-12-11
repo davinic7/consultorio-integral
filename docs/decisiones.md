@@ -349,3 +349,26 @@ Pedido del responsable del proyecto (11/12/2026, rama `fotos-osep`): cargar las 
 - **Tamaño y límite de espacio.** El celular achica la foto antes de subirla (lado mayor 1600 px, JPEG): una orden queda en unos 150 a 400 KB. El servidor acepta hasta 2 MB por foto y solo JPEG, PNG o WebP (por el contenido, no por el nombre). La base gratuita de Render tiene 1 GB: alcanza para unas 2.000 a 3.000 fotos junto con el resto de los datos. Para más hay que pasar a una base paga o mover las fotos a un almacenamiento de archivos (por ejemplo, uno compatible con S3); el cambio queda en un solo servicio (`FotosCargaService`).
 - **Quién:** suben, ven y borran admin y recepción, con el módulo de obras sociales. El profesional no.
 - **Externos:** ninguno.
+
+## 29. Cruce de pagos de obras sociales
+
+Pedido del responsable del proyecto (11/12/2026, rama `cruce-obras-sociales`), por lo que contó Anita: la obra social le vende la orden al afiliado, el centro atiende, carga los tokens en OSEP y unos tres meses después el Colegio de Psicólogos le paga a cada profesional lo de sus sesiones. Hace falta cruzar cuántas sesiones se atendieron y presentaron por cada obra social, cuánto se esperaba cobrar y cuánto llegó.
+
+**Cómo llega el pago (fuentes públicas, a confirmar con RENACER y con Anita):**
+
+- El convenio entre OSEP y el Colegio de Psicólogos de Catamarca (vigente desde el 1/1/2022, se renueva solo cada año; publicado en psicologoscatamarca.com.ar/pdf/Convenio_OSEP.pdf) dice que el Colegio factura a OSEP por cada profesional, con los valores de su Anexo II (honorario más un coseguro que paga el afiliado), y OSEP le paga al Colegio una vez por mes.
+- El Colegio presenta la facturación de las sesiones de un mes en el mes siguiente. Lo que no tiene observaciones se paga dentro de los 60 días de presentado. Lo observado vuelve, el Colegio tiene 30 días para refacturarlo y después queda como débito definitivo.
+- Cada sesión se valida con el token del afiliado (o la firma en la autorización si es presencial) y tiene que consumirse y facturarse en el mismo período. No se puede cobrar plus. Topes: 8 sesiones individuales por mes y 50 por año.
+- Según el presidente del Colegio (Inforama, 7/2/2024), OSEP manda una preliquidación en los primeros 3 días del mes siguiente, el Colegio factura y el pago llega en 30 días como máximo; en la práctica los profesionales cobran a unos 90 días, y los pagos por token se atrasaron. En 2016 (El Esquiú) ya se hablaba de demoras de 64 a 75 días y de una comisión de auditoría conjunta.
+- **No se pudo confirmar:** cuánto descuenta el Colegio a cada profesional (gastos administrativos, cuota), qué retenciones impositivas hay, si el coseguro llega al profesional o se cobra aparte, y cómo le paga el Colegio a cada uno (transferencia, liquidación con detalle por sesión). Están en las preguntas para RENACER.
+
+**Qué hace el sistema:**
+
+- **Pestaña "Cruce de pagos"** en Obras sociales (y abajo de la explicación en las que no tienen carga asistida): los últimos 12 meses con sesiones, el más nuevo arriba. Por mes y por profesional: atendidas, presentadas (cargadas en OSEP), rechazadas, sin presentar, lo esperado, lo pagado, la diferencia y el estado (sin presentar, esperando el pago, atrasado, pagado, pagaron de menos o de más), con el total del mes.
+- **Lo esperado no inventa valores:** es la suma del valor de cada sesión presentada y no rechazada, el que ya toma de "Reglas y valores" (precio por obra social con su historial). Si una sesión presentada no tiene valor cargado, cuenta $0 y se avisa.
+- **Quién paga, el descuento y la espera son datos de la obra social**, en "Reglas y valores": quién les paga las sesiones (por ejemplo, el Colegio de Psicólogos), el porcentaje que descuenta (para mostrar el neto esperado) y los días que suele tardar desde el fin del mes (para marcar atrasado). Vacíos, no se calcula neto ni atraso. Ninguno viene cargado: los pone el centro cuando sepa los suyos.
+- **Pagos que se registran a mano:** mes de las sesiones, a quién le pagaron (un profesional, o el centro por todos), fecha, monto antes de descuentos, descuentos, sesiones que dice el pago, comprobante y observaciones. Se comparan contra lo esperado antes de descuentos, con $1 de tolerancia por redondeo.
+- **"Dar por cobradas las sesiones"** (tildado por defecto): crea un cobro por el saldo de cada sesión presentada y no rechazada de ese mes (y de ese profesional), así Cobros, la conciliación y la liquidación las ven cobradas. Si lo pagado no alcanza para todas, no se guarda nada y se pide marcar primero las rechazadas o guardarlo sin darlas por cobradas. Borrar el pago borra esos cobros.
+- **Quién:** admin y recepción, con el módulo de obras sociales. El profesional no lo ve todavía (ver preguntas abiertas).
+- **Externos:** ninguno.
+

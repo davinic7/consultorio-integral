@@ -50,6 +50,12 @@ Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y
   - Qué pasa con una sesión anterior a la fecha de la orden.
   - El formato de la planilla que se presenta en el Colegio.
   - Si el token llega como texto, como captura o de las dos formas.
+- **Cruce de pagos de obras sociales:** el sistema cruza lo atendido y presentado con lo que se esperaba cobrar y con los pagos que se registran, pero el descuento y los plazos los carga el centro. Faltan respuestas (de RENACER o de Anita) para dejarlo afinado:
+  - Cuánto descuenta el Colegio de Psicólogos a cada profesional (gastos administrativos, cuota) y si hay retenciones impositivas.
+  - Si el coseguro que paga el afiliado llega al profesional por el Colegio o se cobra aparte en el centro.
+  - Cuánto tarda de verdad el pago desde el fin del mes (el convenio dice 60 días desde la presentación; en la práctica se habla de unos 90).
+  - Cómo informa el Colegio cada pago: si manda una liquidación con el detalle por sesión o solo el total, y si los débitos (sesiones observadas) vienen aparte.
+  - En el centro, si el Colegio le paga a cada profesional o al centro, y si cada profesional tiene que poder ver y registrar sus propios pagos.
 - **Dictado inteligente con IA** (que ordene el texto solo, sin decir las secciones): anotado para más adelante. Hoy el esquema funciona con palabras clave.
 - **Página pública de venta y app nativa:** anotadas para más adelante.
 - **Base de datos en Render:** es la gratis y vence alrededor del 10 de enero de 2027. Para no perder datos reales hay que pasarla a un plan pago en `render.yaml`.

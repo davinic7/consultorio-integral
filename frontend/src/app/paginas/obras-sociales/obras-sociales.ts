@@ -14,10 +14,11 @@ import type {
 import { AuthService } from '../../core/auth/auth.service';
 import { nombreMes, sumarMes } from '../../core/cobros';
 import { ahoraEn } from '../../core/fechas';
+import { CrucePagos } from './cruce-pagos';
 import { LectorOrdenes } from './lector-ordenes';
 import { LectorTokens } from './lector-tokens';
 
-type Pestana = 'carga' | 'pedidos' | 'resumen';
+type Pestana = 'carga' | 'pedidos' | 'resumen' | 'cruce';
 
 /** Grupo de la carga: las sesiones del mes de un paciente con un profesional. */
 export interface GrupoCarga {
@@ -85,7 +86,7 @@ const NOMBRE_PEDIDO: Record<PedidoMes['estado'], string> = {
  */
 @Component({
   selector: 'app-obras-sociales',
-  imports: [FormsModule, RouterLink, LectorOrdenes, LectorTokens],
+  imports: [FormsModule, RouterLink, LectorOrdenes, LectorTokens, CrucePagos],
   templateUrl: './obras-sociales.html',
   styleUrl: './obras-sociales.scss',
 })
@@ -356,7 +357,7 @@ export class ObrasSociales implements OnDestroy {
       } else if (pestana === 'pedidos') {
         const d = await this.api.pedidos(id, mes);
         if (vigente()) this.pedidos.set(d);
-      } else {
+      } else if (pestana === 'resumen') {
         const d = await this.api.resumen(id, mes);
         if (vigente()) this.resumen.set(d);
       }

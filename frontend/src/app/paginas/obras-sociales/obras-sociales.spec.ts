@@ -129,6 +129,7 @@ describe('Obras sociales', () => {
     foto: vi.fn(),
     subirFotoOrden: vi.fn(),
     subirCaptura: vi.fn(),
+    cruce: vi.fn(),
   };
   const ordenes = { crear: vi.fn(), actualizar: vi.fn() };
 
@@ -138,6 +139,19 @@ describe('Obras sociales', () => {
     api.tablero.mockResolvedValue([OSEP, PREPAGA]);
     api.marcar.mockResolvedValue({});
     api.resumen.mockResolvedValue([]);
+    api.cruce.mockResolvedValue({
+      financiador: {
+        id: 'f1',
+        nombre: 'OSEP',
+        pagaPor: null,
+        descuentoPago: null,
+        diasEsperaPago: null,
+      },
+      desde: '2026-01',
+      hasta: MES,
+      hoy: HOY,
+      periodos: [],
+    });
     ordenes.crear.mockResolvedValue({});
     ordenes.actualizar.mockResolvedValue({});
   });
@@ -326,5 +340,15 @@ describe('Obras sociales', () => {
     const { el } = await crear();
     expect(el.textContent).toContain('se presenta todo junto a fin de mes');
     expect(api.carga).not.toHaveBeenCalled();
+  });
+
+  it('tiene el cruce de pagos en una pestaña y en las que no se cargan sesión por sesión', async () => {
+    api.carga.mockResolvedValue(carga([]));
+    const { fixture, el } = await crear();
+    boton(el, 'Cruce de pagos').click();
+    await esperar(fixture);
+    expect(api.cruce).toHaveBeenCalledWith('f1');
+    expect(el.textContent).toContain('Paga OSEP.');
+    expect(api.resumen).not.toHaveBeenCalled();
   });
 });

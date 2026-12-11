@@ -138,6 +138,15 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - La lectura se probó con una orden y una captura armadas (con ruido y giro): saca bien número, DNI, fechas, sesiones y token. Falta probarla con fotos reales de OSEP desde un celular.
 - Tests: 1 e2e nuevo (subir, reemplazar, cifrado, tipos y tamaños, permisos, otro centro), tests de lectura de órdenes y tokens y del visor.
 
+## Cruce de pagos de obras sociales (11/12/2026, rama `cruce-obras-sociales`)
+
+- En **Obras sociales**, pestaña **Cruce de pagos**: por mes y profesional, sesiones atendidas, presentadas, rechazadas y sin presentar, lo esperado según los valores cargados, lo pagado, la diferencia y si el pago está esperando, atrasado o completo. Por qué y cómo llega el pago de OSEP por el Colegio de Psicólogos: [decisiones.md](decisiones.md) §29.
+- **Registrar pago** de un mes (a un profesional o al centro por todos), con la opción de dar por cobradas sus sesiones presentadas; borrarlo deshace esos cobros.
+- "Reglas y valores" suma tres datos por obra social: quién paga, el descuento (%) y los días que suele tardar.
+- API `GET /obras-sociales/:id/cruce`, `POST /obras-sociales/:id/pagos` y `DELETE /obras-sociales/pagos/:id`.
+- Migración `cruce_pagos` (con `vuelta-atras.sql`): tabla `pagos_financiador`, el enlace de cada cobro a su pago y los tres datos del financiador.
+- Tests: unitarios de las reglas del cruce, 8 e2e (`cruce.e2e-spec.ts`) y de frontend (pantalla y formulario).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

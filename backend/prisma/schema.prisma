@@ -233,6 +233,7 @@ model Centro {
   sesiones          Sesion[]
   avisos            Aviso[]
   fotos             FotoCarga[]
+  pagosFinanciador  PagoFinanciador[]
 
   @@map("centros")
 }
@@ -337,6 +338,7 @@ model Profesional {
   acuerdos               AcuerdoAlquiler[]
   prestaciones           Prestacion[]
   ordenes                Orden[]
+  pagosFinanciador       PagoFinanciador[]
   notasSesion            NotaSesion[]
   borradoresNota         BorradorNota[]
   configFiscal           ConfigFiscal?
@@ -405,12 +407,20 @@ model Financiador {
   cargaAsistida       Boolean         @default(false) @map("carga_asistida")
   /// Cómo se carga en el portal, para recordarlo en la pantalla de carga.
   instruccionesCarga  String?         @map("instrucciones_carga") @db.VarChar(500)
+  /// Quién les paga a los profesionales, si no es la obra social directamente
+  /// (ej. el Colegio de Psicólogos). Solo se muestra en el cruce de pagos.
+  pagaPor             String?         @map("paga_por") @db.VarChar(120)
+  /// Porcentaje que descuenta quien paga (gastos administrativos, cuota del colegio).
+  descuentoPago       Decimal?        @map("descuento_pago") @db.Decimal(5, 2)
+  /// Días que suele tardar el pago, contados desde el fin del mes de las sesiones.
+  diasEsperaPago      Int?            @map("dias_espera_pago") @db.SmallInt
 
-  centro       Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  centro       Centro            @relation(fields: [centroId], references: [id], onDelete: Cascade)
   pacientes    Paciente[]
   prestaciones Prestacion[]
   ordenes      Orden[]
   precios      Precio[]
+  pagos        PagoFinanciador[]
 
   @@unique([centroId, id])
   @@unique([centroId, nombre])
@@ -730,23 +740,61 @@ model Prestacion {
 
 /// Pago de una prestación: lo que paga el paciente o lo que liquida la obra social.
 model Pago {
-  id            String     @id @default(uuid(7)) @db.Uuid
-  centroId      String     @map("centro_id") @db.Uuid
-  prestacionId  String     @map("prestacion_id") @db.Uuid
-  monto         Decimal    @db.Decimal(12, 2)
-  fecha         DateTime   @db.Date
-  medio         MedioPago
-  estado        EstadoPago @default(pendiente)
-  observaciones String?    @db.VarChar(200)
-  creadoEn      DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id                String     @id @default(uuid(7)) @db.Uuid
+  centroId          String     @map("centro_id") @db.Uuid
+  prestacionId      String     @map("prestacion_id") @db.Uuid
+  monto             Decimal    @db.Decimal(12, 2)
+  fecha             DateTime   @db.Date
+  medio             MedioPago
+  estado            EstadoPago @default(pendiente)
+  observaciones     String?    @db.VarChar(200)
+  /// Pago de la obra social (o de quien paga por ella) que lo generó al darlo
+  /// por cobrado: si se borra ese pago, se borra este.
+  pagoFinanciadorId String?    @map("pago_financiador_id") @db.Uuid
+  creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  centro     Centro     @relation(fields: [centroId], references: [id], onDelete: Cascade)
-  prestacion Prestacion @relation(fields: [centroId, prestacionId], references: [centroId, id], onDelete: Restrict)
+  centro          Centro           @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  prestacion      Prestacion       @relation(fields: [centroId, prestacionId], references: [centroId, id], onDelete: Restrict)
+  pagoFinanciador PagoFinanciador? @relation(fields: [centroId, pagoFinanciadorId], references: [centroId, id], onDelete: Cascade)
 
   @@unique([centroId, id])
   @@index([centroId, fecha])
   @@index([centroId, prestacionId])
   @@map("pagos")
+}
+
+/// Lo que pagó una obra social (o quien paga por ella, como el Colegio de
+/// Psicólogos) por las sesiones de un mes: para cruzarlo con lo atendido.
+model PagoFinanciador {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  centroId      String   @map("centro_id") @db.Uuid
+  financiadorId String   @map("financiador_id") @db.Uuid
+  /// Profesional al que le pagaron (null: al centro, por todos).
+  profesionalId String?  @map("profesional_id") @db.Uuid
+  /// Mes de las sesiones que paga (primer día), no el mes en que llegó.
+  periodo       DateTime @db.Date
+  /// Día en que llegó el pago.
+  fecha         DateTime @db.Date
+  /// Lo que liquidaron por las sesiones, antes de descuentos.
+  montoBruto    Decimal  @map("monto_bruto") @db.Decimal(12, 2)
+  /// Gastos administrativos, cuota del colegio, retenciones.
+  descuentos    Decimal  @default(0) @db.Decimal(12, 2)
+  /// Sesiones que dice la liquidación (si lo dice).
+  sesiones      Int?     @db.SmallInt
+  /// N.º de liquidación, recibo o transferencia.
+  referencia    String?  @db.VarChar(60)
+  observaciones String?  @db.VarChar(300)
+  creadoPorId   String?  @map("creado_por_id") @db.Uuid
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  centro      Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  financiador Financiador  @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
+  profesional Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Restrict)
+  pagos       Pago[]
+
+  @@unique([centroId, id])
+  @@index([centroId, financiadorId, periodo])
+  @@map("pagos_financiador")
 }
 
 /// Orden de autorización de una obra social para un paciente: cubre una cantidad
