@@ -2,6 +2,8 @@ import { Component, inject, input, OnInit, output, signal } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { mensajeDeError, ReglaFaltazoApi } from '../../core/api/api';
 import type { Profesional, ReglaFaltazo } from '../../core/api/modelos';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 /**
  * Regla de faltazo de un profesional: la decide él (o la administración por él).
@@ -10,17 +12,12 @@ import type { Profesional, ReglaFaltazo } from '../../core/api/modelos';
  */
 @Component({
   selector: 'app-regla-faltazo',
-  imports: [FormsModule],
+  imports: [FormsModule, CampoFormato, ResultadoAccion],
   styles: `
     .grilla {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
       gap: 0.75rem 1rem;
-    }
-    .acciones {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
     }
   `,
   template: `
@@ -61,23 +58,10 @@ import type { Profesional, ReglaFaltazo } from '../../core/api/modelos';
               @if (r.modo === 'fijo') {
                 <label class="oc-campo">
                   <span>Monto ($)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    name="monto"
-                    [(ngModel)]="r.monto"
-                    required
-                  />
+                  <input appFormato="monto" name="monto" [(ngModel)]="r.monto" required />
                 </label>
               }
             </div>
-          }
-          @if (error(); as mensaje) {
-            <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
-          }
-          @if (guardado()) {
-            <p class="oc-alerta oc-alerta--ok" role="status">Regla guardada.</p>
           }
           <div class="acciones">
             <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
@@ -86,6 +70,7 @@ import type { Profesional, ReglaFaltazo } from '../../core/api/modelos';
             <button type="button" class="oc-btn oc-btn--chico" (click)="cerrado.emit()">
               Cerrar
             </button>
+            <app-resultado [ok]="guardado() && 'Regla guardada.'" [error]="error()" />
           </div>
         </form>
       } @else if (error(); as mensaje) {

@@ -11,6 +11,10 @@ y no hay riesgo), y recién después se pasa a **producción**.
 > Los nombres de los menús de ARCA cambian cada tanto. Si algo no coincide, buscá el
 > servicio por el nombre que figura entre comillas.
 
+> **¿Querés evitar el certificado?** Hay una forma más simple: delegar en el sistema
+> (ver [Facturar por delegación](#facturar-por-delegación-sin-certificado-propio) al
+> final). Esta guía es para quien prefiere su propio certificado.
+
 ## Antes de empezar
 
 - **Clave fiscal nivel 3** en ARCA. Si tenés nivel 2, se sube con validación biométrica
@@ -89,12 +93,54 @@ Lo mismo, con el ambiente real:
    representante, elegí el alias del certificado.
 4. **"Probar conexión"** y, desde ahí, las facturas tienen validez fiscal.
 
+## Facturar por delegación (sin certificado propio)
+
+En vez de tramitar un certificado, autorizás en ARCA al sistema a facturar por vos.
+Las facturas salen igual con tu CUIT, tu punto de venta y tu razón social. Podés quitar
+la delegación cuando quieras desde ARCA.
+
+1. En el sistema, **Facturación → Datos fiscales**: completá CUIT, razón social,
+   domicilio y el **modo** (Homologación para probar, Producción para facturar de
+   verdad). Guardá. En **Conexión con ARCA** elegí **"Delegando en el sistema"**: ahí
+   figuran el CUIT del sistema y el nombre de su certificado.
+2. En ARCA, con tu clave fiscal: **"Administrador de Relaciones de Clave Fiscal"** →
+   **"Nueva relación"** → Buscar servicio: ARCA → WebServices → **"Facturación
+   electrónica"**. En **Representante**, buscá el CUIT del sistema y elegí su
+   certificado (computador fiscal). Confirmá.
+3. Creá el punto de venta de tipo web services (como en el paso 6.1) y ponelo en
+   Datos fiscales.
+4. Avisá a quien administra el sistema: tiene que **aprobar tu CUIT** en Plataforma.
+   Es una protección para que nadie pueda facturar con un CUIT ajeno. Si después
+   cambiás el CUIT, hay que aprobarlo de nuevo.
+5. Tocá **"Probar conexión"**.
+
+### Para quien administra el sistema (superadmin)
+
+En **Plataforma → Facturación ARCA por delegación**, una vez por ambiente:
+
+1. Cargá el **CUIT** del titular del sistema y un **alias** sin espacios (por ejemplo
+   `centrointegral`) y guardá.
+2. **"Generar pedido de certificado"**: se descarga el `.csr`. La clave privada se
+   genera y queda cifrada en el servidor; nunca pasa por tu PC.
+3. En ARCA, con la clave fiscal del titular:
+   - **Homologación**: en "WSASS", "Nuevo certificado" con el alias y el pedido;
+     después "Crear autorización a servicio" para `wsfe`.
+   - **Producción**: "Administración de Certificados Digitales" → agregar el alias →
+     subir el pedido → descargar el certificado. Después, en "Administrador de
+     Relaciones de Clave Fiscal", autorizá "Facturación electrónica" para ese
+     certificado.
+4. Pegá el certificado, **"Guardar certificado"** y **"Probar conexión"**.
+5. En **Delegaciones de los centros**, aprobá cada CUIT solo si sabés que es de ese
+   centro o profesional.
+
 ## Problemas comunes
 
 | Mensaje | Qué hacer |
 | --- | --- |
 | *No se pudo autenticar con ARCA* / `cms.cert.untrusted` | El certificado es de otro ambiente: el de homologación no sirve en producción ni al revés. |
-| `ns1:coe.notAuthorized` | Falta la autorización al servicio `wsfe` (paso 3.4 o 6.3). |
+| `ns1:coe.notAuthorized` | Falta la autorización al servicio `wsfe` (paso 3.4 o 6.3) o, por delegación, la relación con el CUIT del sistema. |
+| *Falta que la plataforma apruebe la delegación de este CUIT* | El superadmin tiene que aprobarlo en Plataforma (o volver a aprobarlo si cambió el CUIT). |
+| *La plataforma todavía no tiene su certificado de ARCA…* | Falta cargar el certificado del sistema en ese ambiente (Plataforma). |
 | *El certificado no corresponde a la clave generada acá* | Se generó otro pedido después; repetí el pedido y el certificado. |
 | Error 10016 / punto de venta | En producción, el punto de venta tiene que ser del tipo web services. |
 | El paciente no aparece en "Para facturar" | Tiene que ser particular, con la sesión presente y **pagada**. Sin DNI se factura a consumidor final. |

@@ -121,6 +121,7 @@ export class AvisosService {
           tipo: true,
           mensaje: true,
           turnoId: true,
+          pacienteId: true,
           creadoEn: true,
           leidoEn: true,
           autor: { select: { id: true, nombre: true } },

@@ -36,19 +36,32 @@ export const actualizarPrestacionSchema = z
       .transform((s) => (s === '' ? null : s))
       .nullable(),
     facturada: z.boolean(),
+    /** Mes en que se facturó o presentó. Se pide al marcarla facturada. */
+    periodoFacturacion: mesTexto,
     /** Fecha que se declara a la obra social; null la borra. */
     fechaDeclarada: fechaTexto.nullable(),
   })
   .partial()
-  .refine((d) => Object.keys(d).length > 0, 'sin cambios');
+  .refine((d) => Object.keys(d).length > 0, 'sin cambios')
+  .refine((d) => d.facturada !== true || d.periodoFacturacion, {
+    message: 'indicá el período de facturación',
+    path: ['periodoFacturacion'],
+  });
 export type ActualizarPrestacionDto = z.infer<
   typeof actualizarPrestacionSchema
 >;
 
-export const facturarSchema = z.object({
-  ids: z.array(z.uuid()).min(1).max(500),
-  facturada: z.boolean().default(true),
-});
+export const facturarSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1).max(500),
+    facturada: z.boolean().default(true),
+    /** Mes en que se facturan o presentan (AAAA-MM). Obligatorio al marcarlas. */
+    periodo: mesTexto.optional(),
+  })
+  .refine((d) => !d.facturada || d.periodo, {
+    message: 'indicá el período de facturación',
+    path: ['periodo'],
+  });
 
 export const crearPagoSchema = z.object({
   /** Por defecto, el saldo de la prestación. */

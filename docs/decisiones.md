@@ -146,11 +146,11 @@ Limitaciones conocidas:
 
 ## 13. Obras sociales y financiadores (paso 7)
 
-- **Una tabla genérica** (`financiadores`) en lugar de casos fijos como OSEP: cada centro carga las suyas, de tipo obra social, prepaga, CUD o particular. Un paciente sin financiador se atiende como particular.
+- **Una tabla genérica** (`financiadores`) en lugar de casos fijos como OSEP: cada centro carga las suyas, de tipo obra social, prepaga o particular. Un paciente sin financiador se atiende como particular. *Hasta el 17/11/2026 había también un tipo "CUD"; se sacó porque el CUD no paga sesiones (ver §21).*
 - **Reglas en columnas** (como pide el prototipo): código de prestación, si cada sesión necesita orden, si necesita token, cuántas sesiones por semana cubre y cuántos días vale una orden. Se usan en el paso 8 (órdenes, tokens y facturación); por ahora la ficha avisa cuando una semana tiene más sesiones de las cubiertas.
 - **No bloquea la agenda:** pasarse del máximo semanal es un aviso, no un error, porque el centro puede atender igual (como particular o con otra orden).
 - **Baja lógica:** una obra social dada de baja no se puede asignar a pacientes nuevos, pero los que ya la tienen la siguen mostrando.
-- **CUD:** sigue siendo un dato del paciente (sí/no y vencimiento). La ficha avisa 30 días antes de que venza y cuando está vencido.
+- **CUD:** es un dato del paciente, no una cobertura. Detalle en §21.
 
 ## 14. Cobros y liquidación (paso 8)
 
@@ -206,7 +206,22 @@ Limitaciones conocidas:
 - El celular solo graba y sube el audio; el servidor lo transcribe en memoria y lo descarta. Solo queda el texto, que el profesional revisa y guarda como nota cifrada. Sin señal, la grabación espera en el dispositivo.
 - No se usa el reconocimiento de voz del navegador (Chrome y Safari mandan el audio a Google o Apple).
 - Más adelante, en la app móvil nativa, se puede sumar el reconocimiento del propio teléfono **sin conexión** (solo si el equipo garantiza que es en el dispositivo).
-- Costo: el servicio de Render necesita más memoria que el plan gratis (a confirmar con una prueba).
+- **Modelo y plan: `small` en un servicio privado de Render de 1 CPU y 2 GB (USD 25 por mes).** Decisión del responsable del proyecto (10/12/2026), con la medición de `whisper/README.md` (3 min de dictado leído, con vocabulario clínico):
+
+  | | small, 1 CPU y 2 GB | small, 2 CPU y 4 GB | large-v3-turbo, 2 CPU y 4 GB |
+  | --- | --- | --- | --- |
+  | 10 min de dictado tardan | 9,2 min | 8,2 min | 42 min |
+  | Parte más lenta (la API corta a los 180 s) | 25 s | 23 s | 113 s |
+  | Memoria del servidor | 694 MB | 694 MB | 1922 MB |
+  | Palabras con error | 16,6 % | 16,6 % | 13,8 % |
+  | Términos clínicos sin reconocer | 9 de 31 | 9 de 31 | 7 de 31 |
+
+  - `large-v3-turbo` se equivoca algo menos, pero es 5 veces más lento: haría falta un plan mucho más caro, y el borrador igual se revisa antes de guardar.
+  - Con `small`, pasar de 1 a 2 CPU gana un minuto cada 10 de dictado: no justifica el triple de precio.
+  - Se midió en GitHub Codespaces (sin tarjeta), con el contenedor limitado a esas CPU y esa memoria, no en Render. Los procesadores no son los mismos: se confirma con los tiempos que registra la API (`listo en … ms`). Si un dictado de 10 min pasa de unos 15 min, se mide de nuevo con 2 CPU.
+  - Los porcentajes de error se midieron antes de arreglar el corte entre partes, que partía palabras («artic ulatorias»): con el arreglo deberían bajar algo.
+- El servicio es whisper.cpp en una versión fija (`whisper/Dockerfile`). Los pesos del modelo se bajan de Hugging Face al construir la imagen y se verifican con su suma; en ese paso no se manda ningún dato, y en marcha el servicio no se conecta a nada.
+- La dirección del servicio puede llevar un prefijo (`WHISPER_URL=http://…/prefijo`). Se usa solo en la medición, donde el servicio de prueba tiene dirección pública: sin el prefijo secreto no atiende. En producción va en la red privada.
 
 ## 20. Expediente: nada clínico legible en el dispositivo
 
@@ -223,7 +238,7 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
 - **Cómo quedó el dictado (paso 3).**
   - **Claves:** ECDH P-256 (no RSA-OAEP): claves cortas y un secreto nuevo por grabación. Tabla `claves_dictado`: una vigente por usuario y centro (índice único parcial), las anteriores se guardan. El par se crea la primera vez que se pide (`GET /dictados/clave`) y se renueva con `POST /dictados/clave/renovar`. La privada se cifra con el contexto `clave-dictado:{usuario}:{versión}`.
   - **Paquete:** `CIDA` | formato (1 byte) | versión de la clave (4 bytes) | pública de un solo uso (65 bytes) | iv (12 bytes) | audio cifrado con su etiqueta. Clave AES-256-GCM derivada con HKDF-SHA256 (sal: la pública de un solo uso). Los datos adicionales atan el paquete al centro, la persona y el paciente: subido para otro paciente, no se abre.
-  - **En el servidor:** abre el paquete en memoria, lee el WAV, lo parte en tramos de hasta 28 s, cortando en el momento más silencioso de los 4 s anteriores, transcribe y suma el texto al final del borrador del paciente, que marca como dictado. Los búferes del audio se pisan con ceros al terminar. La consulta del trabajo (`GET /dictados/:id`) devuelve estado, avance, palabras dudosas y código de error, nunca el texto: el navegador vuelve a leer el borrador.
+  - **En el servidor:** abre el paquete en memoria, lee el WAV, lo parte en tramos de hasta 28 s, cortando en la pausa (300 ms) más silenciosa de los 6 s anteriores para no partir una palabra en el cierre de una consonante, transcribe y suma el texto al final del borrador del paciente, que marca como dictado. Los búferes del audio se pisan con ceros al terminar. La consulta del trabajo (`GET /dictados/:id`) devuelve estado, avance, palabras dudosas y código de error, nunca el texto: el navegador vuelve a leer el borrador.
   - **Límites:** 10 minutos por tramo (más 5 s de margen), unos 19 MB por subida (si se pasa, responde 413 sin cortar la conexión); 6 dictados por minuto y 3 a la vez por persona; 20 en la cola del servidor; 10 subidas por minuto por IP (`DICTADO_SUBIDAS_POR_MIN`). Un trabajo terminado se borra a los 15 minutos.
   - **Quién:** profesional, o admin que atiende, con ficha de profesional activa y asignado al paciente; plan con los módulos `notas` y `dictado` (`@RequiereModulo` acepta varios).
   - **Motores:** `DICTADO_MOTOR` = `simulado` (texto de prueba, en producción no arranca), `whisper` (`WHISPER_URL`) o `apagado` (por defecto en producción). Códigos: TR-00 apagado, TR-01 el servicio no responde, TR-02 respondió con error o no pudo procesar el audio, TR-03 respuesta inválida, TR-05 no se pudo guardar en el borrador, TR-08 el servidor se reinició y perdió la cola (la grabación sigue en el teléfono y se reintenta), TR-09 otro error.
@@ -232,14 +247,58 @@ Decisión del responsable del proyecto (12/11/2026): el teléfono puede quedar e
   - **Avance de la subida:** la app usa fetch, que no informa cuánto se subió. La grabación va por XMLHttpRequest (`BackendConAvance`, en `core/api/`), con los mismos interceptores; el resto de los pedidos sigue por fetch.
   - **La cola de trabajos del servidor es en memoria:** si la API se reinicia, lo que estaba en curso se pierde, pero la grabación sigue cifrada en el teléfono.
 
-## 21. El CUD es un dato del paciente, no una obra social
+## 21. CUD: certificado del paciente, no cobertura
 
-- El CUD (Certificado Único de Discapacidad) acredita una discapacidad; no paga sesiones. Lo que paga es la cobertura del paciente: su obra social, su prepaga o una cobertura estatal como Incluir Salud, que se carga como una obra social más. Por eso se sacó el tipo `cud` de los financiadores (19/11/2026).
-- En el paciente quedan "tiene CUD", el vencimiento y, nuevo, **qué discapacidad acredita** (`cud_discapacidad`). Es un dato de salud: va cifrado con la clave de datos del centro (`CifradoService.cifrarDato`, contexto `cud_discapacidad|{paciente}`) y solo se puede cargar si tiene CUD (también lo controla la base).
-- **Quién lo ve:** administración y los profesionales que atienden al paciente. Recepción ve "tiene CUD" y el vencimiento, pero no la discapacidad: la API no la manda ni la acepta de recepción (403). No viaja en el listado de pacientes. Para abrirla a otro rol: `ROLES_VEN_DISCAPACIDAD` en `pacientes.ts` y `VEN_DISCAPACIDAD` en `core/auth/roles.ts`.
-- **Migración `cud_dato_del_paciente`, sin borrar nada:** los pacientes cubiertos por una "obra social" CUD quedan con "tiene CUD"; esas obras sociales pasan a tipo obra social con el mismo id y nombre (sus sesiones, órdenes y valores siguen igual) y una observación para que el centro revise la cobertura real; las que no usaba nadie se desactivan. El comentario de la migración dice cómo revertirla a mano.
+Decisión del responsable del proyecto (17/11/2026). El CUD (Certificado Único de Discapacidad) lo emite la junta evaluadora, que diagnostica y confirma la discapacidad en cada caso. Es un **dato del paciente**: las sesiones las paga su obra social o prepaga, y el CUD no figura como cobertura.
 
-## 22. Avisos de agenda también al profesional
+- **Unión con `main` (11/12/2026).** En `main` se había hecho antes una versión más simple (19/11/2026): sacar el tipo `cud` (migración `20261116120000_cud_dato_del_paciente`, que ya corría en producción) y guardar "qué discapacidad acredita" en `cud_discapacidad`. Al unir las ramas quedó esta versión. La migración de `main` se conserva tal cual y `20261117120000_cud_certificado` se ajustó para aplicarse después: no vuelve a tocar el tipo de financiador y pasa `cud_discapacidad` a `cud_detalle`. Esos detalles se leen con el contexto viejo (`cud_discapacidad|<pacienteId>`) hasta que se vuelven a guardar.
+- **Fuera de las coberturas.** Se sacó el tipo `cud` de `tipo_financiador` (migración `20261117120000_cud_certificado`). Lo que estaba cargado como cobertura CUD no se borró, porque tiene sesiones, pagos y precios: pasó a obra social dada de baja, y sus pacientes quedaron con "Tiene CUD". Los datos de ese momento eran de prueba; la vuelta atrás (`vuelta-atras.sql`, en la carpeta de la migración) no vuelve a marcar qué filas eran CUD.
+- **Datos del certificado** en `pacientes`: tiene CUD, emisión, vencimiento y detalle. Sin CUD no queda ninguno (CHECK `pacientes_cud_datos`); la emisión no puede ser posterior al vencimiento (`pacientes_cud_fechas`).
+- **Detalle cifrado.** El diagnóstico y lo que certifica la junta se guardan cifrados con la clave de datos del centro, en el contexto `cud:<pacienteId>`: copiado a otro paciente, no se descifra. Nunca va a los logs, al listado, a los reportes, a la planilla ni a los avisos.
+- **Quién lo ve.** Admin y los profesionales asignados al paciente leen y cargan el detalle (`PUT /pacientes/:id/cud-detalle`). Recepción ve solo si tiene CUD, la emisión y el vencimiento: la API no le manda el campo. La lista está en una sola constante, `ROLES_VEN_DETALLE_CUD` (`backend/src/pacientes/cud.ts`); para abrírselo a recepción alcanza con sumar el rol ahí. Si algún día depende de cada centro, pasa a ser una opción de configuración.
+- **Los cinco avisos** (`avisosCud`, mismo archivo):
+  1. vence en 30 días o menos;
+  2. vencido;
+  3. tiene CUD sin vencimiento cargado;
+  4. turnos pendientes después del vencimiento;
+  5. tiene CUD sin obra social ni prepaga (las sesiones se registran como particular).
+- **Dónde se ven.** La ficha muestra los cinco (los calcula el servidor). La lista de pacientes marca vencido, por vencer y sin vencimiento. La agenda avisa al agendar o mover un turno, o al repetirlo semanalmente, si cae después del vencimiento; avisa, no bloquea. La campana de admin y recepción recibe un aviso cuando el CUD entra en los 30 días y otro el día que vence, desde una tarea diaria (`AvisosCudService`). Hay uno de cada tipo por vencimiento (`pacientes.cud_avisado`), y se vuelve a empezar si cambia el vencimiento. Los avisos llevan apellido y nombre, como los de agenda, nunca el detalle.
+
+## 22. Mi jornada (etapa 1 del pedido del centro interdisciplinario)
+
+Decisión del responsable del proyecto (17/11/2026). El registro de asistencia del día suma a cada renglón la cobertura y la nota de la sesión, y avisa de las sesiones sin cargar de días anteriores. Es la misma pantalla (`/asistencia`); para el profesional se llama "Mi jornada". La arma `GET /jornada?fecha=` (módulo asistencia, que tienen todos los planes).
+
+- **Cobertura del renglón.** Si la sesión ya está registrada para cobrar (se registra al marcar "presente"), se muestra y se corrige la de la sesión (`PATCH /prestaciones/:id`), con las reglas de siempre: no se puede si tiene factura electrónica, si la liquidación de ese mes está cerrada o si tiene pagos, y el monto se recalcula con el valor de la nueva cobertura. Si todavía no está registrada, se muestra la del paciente y corregirla cambia su ficha, previa confirmación.
+- **Planes sin `cobros`** (Centro Básico): la sesión igual queda registrada al marcar presente, pero sin el módulo no se puede corregir. En esos planes Mi jornada muestra y corrige siempre la cobertura del paciente.
+- **Quién corrige.** Admin y recepción. El profesional ve la cobertura, pero no la cambia.
+- **La nota.** La escribe y la edita el profesional en su renglón (o el admin que atiende, en sus sesiones), con la opción de compartirla; es la misma nota cifrada del expediente, vinculada al turno. Admin y recepción ven solo "con nota" o "sin nota", nunca el texto. El texto no viaja en la jornada: se pide al abrir el editor (`GET /notas/turno/:turnoId`, solo el autor).
+- **Sesiones sin cargar.** De los últimos 30 días, sin contar hoy: turnos sin asistencia marcada (todos los del centro para admin y recepción, los propios para el profesional) y, para quien escribe notas, sus sesiones presentes sin nota. Se listan hasta 100 de cada tipo; el total se informa igual.
+- **"No atiende particulares"** es una opción del centro (`centros.atiende_particulares`, por defecto sí), no algo fijo de un centro. La cambia el admin en Usuarios → "Cómo trabaja el centro" (`PATCH /centro/opciones`). Si está apagada, un paciente sin cobertura aparece en Mi jornada como dato que falta cargar, en lugar de "Particular". Hoy no cambia nada más: el cobro, la facturación y ARCA siguen igual.
+
+## 23. Conciliación (etapa 2 del pedido del centro interdisciplinario)
+
+Decisión del responsable del proyecto (19/11/2026). Pantalla nueva **Cobros → Conciliación** que compara, por profesional y por cobertura, las sesiones asistidas del mes con las facturadas y las cobradas, resalta las diferencias (ámbar: falta facturar; rojo: falta cobrar) y lista lo sin facturar. La arma `GET /conciliacion?mes=&profesionalId=&financiadorId=` (`financiadorId=particular` para las sin cobertura). Admin y recepción ven todo; el profesional, lo suyo.
+
+- **Módulo propio, `conciliacion`.** El alcance pedido (Centro Intermedio y Full, e Individual Full) no coincide con ningún módulo anterior: `cobros` lo tienen también Individual Básico e Intermedio, y `obras_sociales` no lo tiene Centro Intermedio. La migración `modulo_conciliacion` se lo suma a esos tres planes en las bases que ya existen; después el superadmin lo puede prender o apagar por plan.
+- **Convive con "Para revisar".** La conciliación anterior de Cobros (por profesional, con los avisos de cada sesión) queda como estaba, porque la usan todos los planes con `cobros`.
+- **Período de facturación por sesión** (`prestaciones.periodo_facturacion`, primer día del mes). Se pide al marcar facturadas a mano: en Cobros (en lote y en el detalle de la sesión), en Presentación a obras sociales y desde la conciliación; por defecto, el mes actual. Con factura electrónica de ARCA se completa solo con el mes en que se emite. Desmarcar la borra; la base exige que haya período si y solo si está facturada. Las que ya estaban facturadas al migrar tomaron el mes de la sesión. Corregir el período de una sesión con factura electrónica no se puede: lo pone la factura.
+- **Qué se compara.** Siempre las mismas sesiones: de las asistidas del mes, cuántas se facturaron (en el período que sea) y cuántas se cobraron. Así "sin facturar" y "sin cobrar" son diferencias reales. Las facturadas en un período distinto al de la sesión se cuentan y se listan aparte. Las presentes que no se registraron para cobrar cuentan como asistidas sin monto. Los faltazos se informan aparte: se cobran, pero no son sesiones.
+- **Lo cobrado por fecha de pago** se muestra solo como dato informativo ("cobrado en el mes", con lo que corresponde a sesiones de otros meses). Si lo cobrado entra en el mes en que llega el pago es una pregunta pendiente para el centro; la opción configurable va en la etapa 3, donde cambia la base de la liquidación.
+- **La liquidación no cambia.** El período de facturación no entra en su cálculo (hay test que lo comprueba).
+
+## 24. ARCA por delegación en el CUIT de la plataforma
+
+Decisión del responsable del proyecto (26/11/2026). Además del certificado propio de cada emisor (que sigue igual), un centro o profesional puede **delegar** en ARCA el servicio «Facturación electrónica» en el CUIT de la plataforma, y el sistema factura en su nombre con un solo certificado. En ARCA es un paso, sin archivos; las facturas salen con el CUIT, el punto de venta y la razón social del emisor, y no suman a la facturación del titular de la plataforma (lo que cuenta para su monotributo es lo que cobra por el sistema). Quedó pendiente confirmarlo con un contador antes de producción.
+
+- **El certificado se carga desde Plataforma**, no en variables del servidor: la clave privada se genera en el servidor (el superadmin solo descarga el pedido y sube el certificado), así no queda copiada en una PC ni en el panel de Render. Se guarda cifrada con una clave derivada de `DATOS_CLAVE_MAESTRA`, distinta de las claves de los centros. Hay uno por ambiente (homologación y producción), en la tabla global `proveedor_arca`.
+- **Un ticket de WSAA para todos.** ARCA da un ticket por certificado: se guarda en `proveedor_arca` y lo comparten todos los emisores; si dos piden uno nuevo a la vez, el segundo espera al primero (WSAA rechaza el segundo pedido).
+- **Cada CUIT lo aprueba el superadmin.** Sin esto, un centro podría escribir en sus datos el CUIT de otro contribuyente que también delegó en la plataforma y facturar en su nombre (con certificado propio eso es imposible). La aprobación guarda el CUIT aprobado en `config_fiscal.delegacion_cuit`: si el emisor cambia el CUIT, deja de coincidir y vuelve a quedar pendiente (aunque después vuelva al anterior). La lista de pendientes se arma centro por centro con `paraCentro`, porque los datos fiscales son de cada centro.
+- **Riesgo aceptado:** con el certificado de la plataforma y las delegaciones aprobadas se puede facturar por todos esos emisores. Por eso importan la clave maestra del servidor y la contraseña del superadmin. Cada emisor puede quitar la delegación desde ARCA cuando quiera.
+- **Externos:** no agrega ninguno; sigue siendo ARCA, ahora también con el certificado de la plataforma.
+
+## 25. Avisos de agenda también al profesional
+
+Decisión del responsable del proyecto (19/11/2026, en `main`; se unió con la etapa 2 el 11/12/2026).
 
 - Antes solo se avisaba a administración y recepción cuando un profesional cambiaba su propia agenda. Desde el 19/11/2026, si **otra persona** le crea, mueve, cancela o pasa un turno a un profesional, el aviso le llega a él, con el nombre de quien hizo el cambio y qué cambió (de qué horario, duración o sala a cuál).
 - Si el turno pasa a otro profesional, se enteran los dos. Si solo cambian las observaciones, no se avisa. Nadie recibe aviso por un cambio que hizo él mismo (por ejemplo, un admin que también atiende), y un profesional sin cuenta no recibe nada.

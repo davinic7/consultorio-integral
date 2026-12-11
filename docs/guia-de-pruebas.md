@@ -49,7 +49,7 @@ Todos usan la misma contraseña: el valor de `DEMO_PASSWORD` en `backend/.env` (
 | `recepcion@demo.local` | Recepción | — |
 | `profesional@demo.local` | Profesional | Recepción |
 
-Datos ya cargados en Centro Demo durante las pruebas: la sala "Sala 1", el profesional "Pérez, Pablo" (vinculado a `profesional@demo.local`) y la paciente "Gómez, Juana" (con CUD, asignada a Pérez).
+Datos ya cargados en Centro Demo durante las pruebas: la sala "Sala 1", el profesional "Pérez, Pablo" (vinculado a `profesional@demo.local`) y la paciente "Gómez, Juana" (con OSEP y con CUD, asignada a Pérez).
 
 Para volver a crear los usuarios demo (no borra nada): `cd backend && npm run db:demo`.
 
@@ -180,8 +180,8 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 
 - [ ] "Nuevo paciente": nombre, apellido, DNI con puntos (`40.222.333`), fecha de nacimiento, tutor → al crear abre la ficha y el DNI queda sin puntos.
 - [ ] DNI repetido (otra persona con `30111222`) → "Ya existe un registro con ese dni".
-- [ ] Tildar "Tiene CUD" → aparece el vencimiento (y, como admin, "Qué discapacidad acredita"); destildar y guardar → se borran los dos.
-- [ ] La discapacidad del CUD la ven admin y los profesionales del paciente ("Acredita" en Resumen); recepción ve solo "CUD: Sí" y el vencimiento.
+- [ ] Tildar "Tiene CUD" → aparecen "Emitido el" y "Vence el". Un vencimiento anterior a la emisión → "El vencimiento no puede ser anterior a la emisión".
+- [ ] Destildar "Tiene CUD" y guardar → pregunta antes de borrar la emisión, el vencimiento y el detalle; al aceptar, se borran.
 - [ ] Asignar y quitar profesionales en la ficha → "Cambios guardados" y la lista muestra los apellidos.
 - [ ] **Búsqueda:** probar `gomez` (sin tilde), `GÓMEZ`, `30.111`, `juana gom`, parte del teléfono → encuentra a Juana; `xyz` → "No hay pacientes que coincidan".
 - [ ] "Dar de baja" en la ficha → desaparece de la lista; "Ver dados de baja" la muestra.
@@ -189,7 +189,7 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 ### 4.6 Profesional y sus pacientes
 
 - [ ] Entrar con `profesional@demo.local` en **Centro Demo** → Pacientes muestra solo a Juana (la tiene asignada) y el aviso "Ves los pacientes que tenés asignados".
-- [ ] Abrir la ficha → todos los campos deshabilitados, sin Guardar ni Dar de baja.
+- [ ] Abrir la ficha → todos los campos deshabilitados, sin Guardar ni Dar de baja. La única excepción es **Detalle del CUD** (Resumen), que el profesional asignado puede escribir y guardar.
 - [ ] Como admin, quitarle a Juana el profesional → al volver como profesional, la lista queda vacía.
 
 ### 4.7 Aislamiento entre centros
@@ -236,19 +236,39 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 - [ ] Las flechas cambian de día; "Hoy" vuelve al día actual.
 - [ ] Como profesional, solo aparecen sus turnos.
 
+### 4.10 bis bis Mi jornada (cobertura, nota y pendientes)
+
+- [ ] Como profesional, el menú dice **Mi jornada** y el título también; para admin y recepción sigue siendo "Asistencia".
+- [ ] **Cobertura:** cada renglón muestra la cobertura. Como recepción, en un turno todavía sin marcar dice "(del paciente)"; cambiarla pide confirmar y cambia la ficha del paciente. Marcado "Llegó", la cobertura es la de la sesión: cambiarla actualiza el valor en Cobros.
+- [ ] Una sesión con un pago, con factura o con la liquidación del mes cerrada → la cobertura se ve sin selector (el motivo aparece al pasar el mouse).
+- [ ] Como profesional, la cobertura se ve sin selector.
+- [ ] **Nota:** como profesional, "Escribir nota" → texto, "Compartir…" opcional → "Guardar nota" → el botón pasa a "Ver nota" y la nota aparece en el Expediente del paciente, vinculada a la sesión. "Ver nota" la abre para editarla.
+- [ ] Como recepción o admin, el renglón dice "Con nota" o "Sin nota", sin el texto.
+- [ ] **Pendientes:** con turnos de días anteriores sin marcar → "Hay N sesiones sin cargar de días anteriores"; al tocarlo, la lista por día, y tocar un día lleva a ese día. Como profesional, también cuentan sus sesiones presentes sin nota.
+- [ ] **No atiende particulares:** como admin, Usuarios → "Cómo trabaja el centro" → destildar "Atiende pacientes particulares" → en Mi jornada, un paciente sin obra social aparece como "Falta la cobertura" (o "Falta cargar la cobertura" en el selector). Recepción no puede cambiar la opción.
+
 ### 4.10 ter Obras sociales (admin)
 
-- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP, Prepaga Salud e Incluir Salud (datos demo; el CUD ya no es un tipo, se marca en el paciente) con sus reglas como etiquetas.
+- [ ] Menú **Obras sociales** (admin y recepción) → aparecen OSEP y Prepaga Salud (datos demo) con sus reglas como etiquetas. El CUD no está: es un dato de la ficha. En "Tipo" solo hay obra social, prepaga y particular.
 - [ ] Como admin, "Nueva obra social": nombre, tipo, código de prestación, sesiones por semana, validez de la orden, "necesita orden" o "necesita token" → "Agregar". Un nombre repetido → "Ya existe un registro con ese nombre".
 - [ ] "Editar" carga los datos en el formulario; "Dar de baja" la oculta (tildar "Ver dadas de baja" para verla).
 - [ ] Como recepción, se ve la lista pero no el formulario.
 - [ ] En la ficha de un paciente → "Editar datos" → **Obra social** → elegir OSEP y guardar → el encabezado muestra OSEP. "Particular (sin obra social)" la quita.
 - [ ] Con OSEP (hasta 3 por semana), agendar 4 turnos al paciente en la misma semana → la ficha avisa qué semana se pasa.
-- [ ] Con CUD que vence en menos de 30 días (o vencido), la ficha muestra el aviso para pedir la renovación.
+
+### 4.10 ter bis CUD (certificado de discapacidad)
+
+- [ ] **Los cinco avisos de la ficha:** con CUD que vence en 30 días o menos → "conviene pedir la renovación"; vencido → aviso rojo; sin vencimiento → "falta cargar el vencimiento"; con turnos agendados después del vencimiento → cuántos y el primero; sin obra social → "sus sesiones se registran como particular".
+- [ ] **Lista de pacientes:** etiqueta "CUD vencido" (roja), "CUD por vencer" o "CUD sin vencimiento" (ámbar); vigente, "CUD".
+- [ ] **Agenda:** agendar a un paciente con CUD en una fecha posterior al vencimiento → aviso ámbar en el panel; se puede agendar igual. Con "Repetir todas las semanas" hasta después del vencimiento → avisa que los semanales posteriores quedan afuera.
+- [ ] **Detalle, como admin:** en Resumen, "Detalle del CUD" → escribir y "Guardar detalle" → "Detalle guardado".
+- [ ] **Detalle, como profesional asignado:** lo ve y lo puede editar. Un profesional no asignado no ve al paciente.
+- [ ] **Detalle, como recepción:** ve "Tiene CUD", la emisión y el vencimiento, y el texto "lo ven solo administración y los profesionales asignados"; no ve el detalle.
+- [ ] **Campana:** al arrancar la API (y una vez por día), admin y recepción reciben "El CUD de … vence el …" cuando entra en los 30 días, y "… venció el …" cuando vence. No se repite; si se cambia el vencimiento, vuelve a avisar. "Ver ficha" abre al paciente.
 
 ### 4.10 quater Cobros y liquidación (admin o recepción)
 
-Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000, Incluir Salud $ 10.500). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
+Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, Prepaga Salud $ 11.000). Para probar hacen falta turnos ya pasados marcados como presentes: agendar algunos en días anteriores del mes y marcarlos "Llegó" en Asistencia.
 
 - [ ] **Obras sociales** → sección "Valor de la sesión": se ve el valor vigente de cada cobertura. Como admin, cargar un aumento con fecha de hoy → "Valor guardado" y, si había sesiones sin cobrar desde esa fecha, cuántas se actualizaron. Recepción la ve sin el formulario.
 - [ ] Marcar presente un turno → menú **Cobros y liquidación** → aparece la sesión con el valor de su cobertura, "Por cobrar". Volverla a "Por llegar" en Asistencia → desaparece de Cobros.
@@ -256,13 +276,25 @@ Los datos demo traen el valor de la sesión (particular $ 12.000, OSEP $ 9.500, 
 - [ ] **Detalle**: registrar un pago parcial (monto menor) → "Pago parcial" y "debe $ …". Un monto mayor al saldo → error. "Rechazado" en un pago → la sesión queda "Rechazada". "Borrar" lo quita.
 - [ ] Paciente con **OSEP** (pide orden): su sesión muestra "Falta la orden". En la ficha → pestaña **Pagos** → "Agregar orden" (número, emisión, sesiones) → la sesión toma la orden sola; el indicador "Orden de OSEP" muestra las sesiones libres y el vencimiento (emisión + 30 días).
 - [ ] Paciente con **Prepaga Salud** (pide token): "Falta el token" → en el detalle cargar el token → el aviso se va.
-- [ ] Elegir varias sesiones con las casillas → "Marcar presentadas" y "Cobrar el saldo" en lote.
+- [ ] Elegir varias sesiones con las casillas → "Marcar presentadas" (pide el **período**, por defecto el mes actual) y "Cobrar el saldo" en lote. Cada presentada dice "Presentada en <mes>". En el detalle de una sesión de obra social, la casilla "Presentada" usa el período de al lado, que también se puede corregir.
 - [ ] **Para revisar** muestra cuántas sesiones tienen cada problema; tocar uno filtra la tabla.
 - [ ] Ficha → **Saldo**: suma lo que falta cobrar del paciente.
 - [ ] **Panel**: "Cobrado este mes" y lo que falta cobrar.
 - [ ] **Liquidación** (admin): una tarjeta por profesional con sesiones, facturado, cada renglón del alquiler según su acuerdo y el saldo ("El centro le paga" o "Le debe al centro"). Con turnos del mes sin marcar, "Generar liquidación" está desactivado y lo explica.
 - [ ] En un mes ya terminado y todo marcado, "Generar liquidación" → "Generada". Cambiar la asistencia de un turno de ese mes → error "La liquidación de ese mes ya está cerrada". "Reabrir" lo vuelve a permitir; "Marcar pagada" la deja cerrada para siempre.
 - [ ] Como profesional vinculado a una ficha: ve solo sus sesiones y su liquidación, sin botones para cobrar ni liquidar. Recepción no ve la pestaña Liquidación.
+
+### 4.10 quater bis Conciliación (admin, recepción o profesional; Centro Intermedio y Full, Individual Full)
+
+Hacen falta sesiones presentes del mes, algunas presentadas o cobradas (ver 4.10 quater).
+
+- [ ] **Cobros** → pestaña **Conciliación** → tarjetas de asistidas, facturadas, cobradas y "cobrado en el mes" (por fecha de pago; si hay pagos de sesiones de otros meses lo aclara).
+- [ ] La tabla tiene una fila por profesional y cobertura: "Sin facturar" en ámbar y "Sin cobrar" en rojo cuando hay diferencias; la fila Total al pie.
+- [ ] Filtrar por profesional y por cobertura (también "Particular") → la tabla y las tarjetas cambian.
+- [ ] Marcar una sesión presentada con período del mes siguiente → en la fila aparece "1 en otro período" y abajo, "Facturadas en otro período".
+- [ ] En "Sin facturar", elegir sesiones → elegir el período → "Marcar facturadas" → desaparecen de la lista y suben las facturadas.
+- [ ] Como profesional: ve solo sus filas, sin el filtro de profesional ni las casillas para marcar.
+- [ ] Con un plan sin el módulo (Individual Básico o Intermedio, Centro Básico) no aparece la pestaña.
 
 ### 4.10 quinquies Planes y módulos (superadmin)
 
@@ -288,7 +320,7 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] Con una orden de OSEP emitida después de algunas sesiones del mes: "Completar fechas sugeridas" → las sesiones anteriores a la orden se declaran desde la emisión, una por día y hasta 3 por semana; cada una dice por qué se movió.
 - [ ] Cambiar a mano una fecha a declarar → queda guardada.
 - [ ] Prepaga Salud (pide token): "Cargar tokens" → pegar `AB12CD 30111222` (token y DNI) → "Revisar" muestra a qué paciente y sesión va → "Guardar". Un token repetido aparece como "Repetido".
-- [ ] "Marcar presentadas" en un paciente → sus sesiones con fecha quedan presentadas (también en Cobros).
+- [ ] "Marcar presentadas" en un paciente → sus sesiones con fecha quedan presentadas en el **período de presentación** elegido arriba (por defecto, el mes actual; también en Cobros).
 
 ### 4.11 Expediente y dictado (profesional)
 

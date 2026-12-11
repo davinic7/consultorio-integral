@@ -433,6 +433,29 @@ export class NotasService {
     });
   }
 
+  /**
+   * Mi nota de una sesión (para editarla desde Mi jornada), o null si todavía no
+   * la escribí. El turno tiene que ser mío.
+   */
+  async deTurno(centroId: string, quien: UsuarioAutenticado, turnoId: string) {
+    const db = this.prisma.paraCentro(centroId);
+    const turno = await db.turno.findUnique({
+      where: { id: turnoId },
+      select: { pacienteId: true, profesionalId: true },
+    });
+    if (!turno) throw new NotFoundException('Turno no encontrado');
+    const yo = await profesionalAsignado(db, quien, turno.pacienteId);
+    if (turno.profesionalId !== yo) {
+      throw new NotFoundException('Turno no encontrado');
+    }
+    const nota = await db.notaSesion.findFirst({
+      where: { turnoId, profesionalId: yo },
+      include: INCLUDE,
+      orderBy: { creadaEn: 'desc' },
+    });
+    return { pacienteId: turno.pacienteId, nota: nota ? await this.vista(nota, yo) : null };
+  }
+
   private async vista(n: NotaCompleta, yo: string, textoEnClaro?: string) {
     return {
       id: n.id,
@@ -545,6 +568,16 @@ export class NotasDePacienteController {
 @Controller('notas')
 export class NotasController {
   constructor(private readonly notas: NotasService) {}
+
+  /** Mi nota de una sesión, o null (Mi jornada). */
+  @Get('turno/:turnoId')
+  deTurno(
+    @CentroActual() centroId: string,
+    @UsuarioActual() quien: UsuarioAutenticado,
+    @Param('turnoId', { schema: idParam }) turnoId: string,
+  ) {
+    return this.notas.deTurno(centroId, quien, turnoId);
+  }
 
   @Patch(':id')
   @ApiBodyZod(editarNotaSchema)

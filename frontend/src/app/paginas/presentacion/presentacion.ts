@@ -10,6 +10,7 @@ import type {
 } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { nombreMes, sumarMes } from '../../core/cobros';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 import { ahoraEn } from '../../core/fechas';
 
 const ESTADO_TOKEN: Record<ResultadoToken['estado'], string> = {
@@ -27,7 +28,7 @@ const ESTADO_TOKEN: Record<ResultadoToken['estado'], string> = {
  */
 @Component({
   selector: 'app-presentacion',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ResultadoAccion],
   templateUrl: './presentacion.html',
   styles: `
     .cabecera,
@@ -61,7 +62,14 @@ const ESTADO_TOKEN: Record<ResultadoToken['estado'], string> = {
       color: var(--oc-aviso-texto);
       font-size: 0.75rem;
     }
+    .periodo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+    }
     input[type='date'],
+    input[type='month'],
     input.token {
       min-height: 2.25rem;
       padding: 0 0.5rem;
@@ -92,12 +100,16 @@ export class Presentacion implements OnInit {
   protected readonly mes = signal(
     ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha.slice(0, 7),
   );
+  /** Período en que se presentan ("AAAA-MM"); por defecto, el mes actual. */
+  protected periodo = this.mes();
   protected readonly financiadores = signal<Financiador[]>([]);
   protected readonly financiadorId = signal<string>('');
   protected readonly datos = signal<DatosPresentacion | null>(null);
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly mensaje = signal<string | null>(null);
+  /** Junto a qué botones va el resultado: los de arriba, los de tokens o arriba de todo (null). */
+  protected readonly origen = signal<'controles' | 'tokens' | null>(null);
   protected readonly verTokens = signal(false);
   protected readonly resultadoTokens = signal<ResultadoToken[] | null>(null);
   protected textoTokens = '';
@@ -137,7 +149,7 @@ export class Presentacion implements OnInit {
   }
 
   protected completarFechas() {
-    return this.hacer(async () => {
+    return this.hacer('controles', async () => {
       const r = await this.api.completarFechas(this.mes(), this.financiadorId());
       this.mensaje.set(
         r.asignadas
@@ -148,20 +160,27 @@ export class Presentacion implements OnInit {
   }
 
   protected cambiarFecha(s: SesionPresentacion, fecha: string) {
-    return this.hacer(() =>
+    return this.hacer(null, () =>
       this.cobros.actualizar(s.prestacionId, { fechaDeclarada: fecha || null }),
     );
   }
 
   protected guardarToken(s: SesionPresentacion, token: string) {
     if ((s.token ?? '') === token.trim().toUpperCase()) return;
-    return this.hacer(() =>
+    return this.hacer(null, () =>
       this.cobros.actualizar(s.prestacionId, { token: token.trim() || null }),
     );
   }
 
   protected alternarPresentada(s: SesionPresentacion) {
-    return this.hacer(() => this.cobros.facturar([s.prestacionId], !s.presentada));
+    if (!s.presentada && !this.periodo) {
+      this.origen.set(null);
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(null, () =>
+      this.cobros.facturar([s.prestacionId], s.presentada ? null : this.periodo),
+    );
   }
 
   /** Marca presentadas todas las sesiones de un paciente que tienen fecha a declarar. */
@@ -170,14 +189,20 @@ export class Presentacion implements OnInit {
       .filter((s) => !s.presentada && s.fechaDeclarada)
       .map((s) => s.prestacionId);
     if (!ids.length) {
+      this.origen.set(null);
       this.error.set('Primero completá la fecha a declarar de las sesiones.');
       return;
     }
-    return this.hacer(() => this.cobros.facturar(ids, true));
+    if (!this.periodo) {
+      this.origen.set(null);
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(null, () => this.cobros.facturar(ids, this.periodo));
   }
 
   protected async probarTokens(guardar: boolean): Promise<void> {
-    await this.hacer(async () => {
+    await this.hacer(guardar ? 'controles' : 'tokens', async () => {
       const r = await this.api.tokens(this.mes(), this.financiadorId(), this.textoTokens, guardar);
       this.resultadoTokens.set(r.items);
       if (guardar) {
@@ -191,7 +216,11 @@ export class Presentacion implements OnInit {
     });
   }
 
-  private async hacer(op: () => Promise<unknown>): Promise<void> {
+  private async hacer(
+    origen: 'controles' | 'tokens' | null,
+    op: () => Promise<unknown>,
+  ): Promise<void> {
+    this.origen.set(origen);
     this.ocupado.set(true);
     this.error.set(null);
     this.mensaje.set(null);

@@ -23,6 +23,7 @@ interface Prestacion {
   monto: number;
   montoManual: boolean;
   facturada: boolean;
+  periodoFacturacion: string | null;
   token: string | null;
   orden: { id: string; numero: string } | null;
   financiador: { id: string; nombre: string } | null;
@@ -417,11 +418,23 @@ describe.skipIf(!url)('Cobros y liquidación (e2e)', () => {
       expect(auto.body).toMatchObject({ monto: 8000, montoManual: false });
 
       const deJuan = (await prestaciones()).filter((p) => p.financiador);
+      // Sin período no se marcan.
       await http()
         .post('/api/v1/prestaciones/facturar')
         .set(como('recep@a.com'))
         .send({ ids: deJuan.map((p) => p.id) })
+        .expect(400);
+      await http()
+        .post('/api/v1/prestaciones/facturar')
+        .set(como('recep@a.com'))
+        .send({ ids: deJuan.map((p) => p.id), periodo: '2026-12' })
         .expect(200, { actualizadas: 3 });
+      const facturadas = (await prestaciones()).filter((p) => p.financiador);
+      expect(facturadas.map((p) => p.periodoFacturacion)).toEqual([
+        '2026-12',
+        '2026-12',
+        '2026-12',
+      ]);
       const lote = await http()
         .post('/api/v1/pagos/lote')
         .set(como('recep@a.com'))

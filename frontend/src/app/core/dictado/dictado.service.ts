@@ -147,6 +147,14 @@ export class DictadoService {
   readonly ocupado = computed(() =>
     ['grabando', 'pausado', 'enviando', 'transcribiendo'].includes(this.fase()),
   );
+  /** Grabaciones que fallaron 3 veces: ya no se mandan solas, decide la persona. */
+  readonly fallidas = computed(() => this.pendientes().filter((p) => p.intentos >= MAX_INTENTOS));
+  /** Avance de lo que está en pantalla, de 0 a 100 (subida o transcripción). */
+  readonly avance = computed(() => {
+    if (this.fase() === 'enviando') return Math.round(this.subida() * 100);
+    const t = this.trabajo();
+    return t?.duracionSeg ? Math.round((t.procesadoSeg / t.duracionSeg) * 100) : 0;
+  });
   /** Escribe notas (profesional, o admin que atiende) y el plan incluye notas y dictado. */
   readonly puedeDictar = computed(() => {
     const s = this.auth.sesion();
@@ -361,6 +369,34 @@ export class DictadoService {
     this.enCurso = null;
     this.limpiarError();
     this.fase.set('listo');
+    await this.refrescarPendientes();
+  }
+
+  /**
+   * Una grabación de la lista «En espera» que falló en el servidor: vuelve a probar
+   * desde cero (los intentos se reinician y la manda la cola, en segundo plano).
+   */
+  async reintentarEnCola(id: string): Promise<void> {
+    const sesion = this.sesionActual();
+    if (!sesion) return;
+    const p = (await listarPendientes(sesion.centroId, sesion.usuarioId)).find((x) => x.id === id);
+    if (!p) return void this.refrescarPendientes();
+    p.intentos = 0;
+    p.trabajoId = undefined;
+    await guardarPendiente(p);
+    await this.procesarCola();
+  }
+
+  /** Borra del dispositivo una grabación de la lista «En espera». */
+  async descartarEnCola(id: string): Promise<void> {
+    await borrarPendiente(id);
+    if (this.enCurso === id) {
+      this.enCurso = null;
+      if (this.fase() === 'error' || this.fase() === 'sin_conexion') {
+        this.limpiarError();
+        this.fase.set('listo');
+      }
+    }
     await this.refrescarPendientes();
   }
 

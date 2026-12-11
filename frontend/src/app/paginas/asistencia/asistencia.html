@@ -3,14 +3,47 @@
     <div class="asistencia__cabecera">
       <div>
         <div class="oc-etiqueta">{{ titulo() }}</div>
-        <h1 class="asistencia__titulo">Registro de asistencia</h1>
+        <h1 class="asistencia__titulo">{{ esProfesional() ? 'Mi jornada' : 'Registro de asistencia' }}</h1>
       </div>
       <p class="oc-suave asistencia__ayuda">
         Tocá <strong>Llegó</strong> cuando el paciente entra. Si no vino, marcá
         <strong>Ausente</strong> o <strong>Justificada</strong>. Tocar de nuevo el botón marcado lo
         vuelve a "Por llegar".
+        @if (esProfesional()) {
+          En cada sesión podés escribir su nota.
+        }
       </p>
     </div>
+
+    @if (pendientes().total > 0) {
+      <div class="oc-alerta oc-alerta--aviso asistencia__pendientes" role="status">
+        <button
+          type="button"
+          class="enlace"
+          [attr.aria-expanded]="verPendientes()"
+          (click)="verPendientes.set(!verPendientes())"
+        >
+          {{ pendientes().total === 1 ? 'Hay 1 sesión sin cargar' : 'Hay ' + pendientes().total + ' sesiones sin cargar' }}
+          de días anteriores
+        </button>
+        @if (verPendientes()) {
+          <ul class="asistencia__pendientes-lista">
+            @for (d of pendientes().dias; track d.fecha) {
+              <li>
+                <button type="button" class="enlace" (click)="irA(d.fecha)">{{ diaCorto(d.fecha) }}</button>:
+                @for (x of d.items; track x.p.turnoId + x.tipo; let ultimo = $last) {
+                  {{ x.p.hora }} {{ x.p.paciente.apellido }}
+                  @if (!esProfesional()) {
+                    ({{ x.p.profesional.apellido }})
+                  }
+                  · <em>{{ x.tipo.toLowerCase() }}</em>{{ ultimo ? '' : ';' }}
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
 
     <div class="asistencia__controles">
       <div class="asistencia__dia" role="group" aria-label="Día">
@@ -86,6 +119,96 @@
               </button>
             }
           </div>
+          <div class="asistencia__extra">
+            <div class="asistencia__cobertura" [attr.data-faltante]="t.cobertura.faltante">
+              @if (puedeCorregir() && t.cobertura.editable) {
+                <label class="asistencia__etiqueta">
+                  Cobertura{{ t.cobertura.origen === 'paciente' ? ' (del paciente)' : '' }}
+                  <select
+                    [attr.aria-label]="'Cobertura de ' + t.paciente.nombre + ' ' + t.paciente.apellido"
+                    [disabled]="guardando() === t.id"
+                    (change)="corregirCobertura(t, $any($event.target).value)"
+                  >
+                    <option value="" [selected]="!t.cobertura.financiador">
+                      {{ jornada()?.atiendeParticulares ? 'Particular' : 'Falta cargar la cobertura' }}
+                    </option>
+                    @for (f of financiadores(); track f.id) {
+                      <option [value]="f.id" [selected]="f.id === t.cobertura.financiador?.id">{{ f.nombre }}</option>
+                    }
+                    @if (t.cobertura.financiador; as actual) {
+                      @if (!enLista(actual.id)) {
+                        <option [value]="actual.id" selected>{{ actual.nombre }}</option>
+                      }
+                    }
+                  </select>
+                </label>
+              } @else {
+                <span class="asistencia__etiqueta" [title]="t.cobertura.motivo ?? ''">
+                  @if (t.cobertura.faltante) {
+                    <span class="oc-estado oc-estado--aviso">Falta la cobertura</span>
+                  } @else {
+                    {{ t.cobertura.financiador?.nombre ?? 'Particular' }}
+                  }
+                </span>
+              }
+            </div>
+            @if (t.nota; as nota) {
+              <div class="asistencia__nota-celda">
+                @if (nota.puedeEscribir) {
+                  <button
+                    type="button"
+                    class="oc-btn oc-btn--chico"
+                    [attr.aria-expanded]="editor()?.turnoId === t.id"
+                    (click)="alternarNota(t)"
+                  >
+                    {{ nota.tiene ? 'Ver nota' : 'Escribir nota' }}
+                  </button>
+                } @else {
+                  <span class="oc-suave asistencia__etiqueta" [attr.data-nota]="nota.tiene">
+                    {{ nota.tiene ? 'Con nota' : 'Sin nota' }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+          @if (editor(); as ed) {
+            @if (ed.turnoId === t.id) {
+              <div class="asistencia__editor">
+                @if (ed.cargando) {
+                  <p class="oc-suave">Abriendo la nota…</p>
+                } @else {
+                  <textarea
+                    rows="4"
+                    maxlength="20000"
+                    [attr.aria-label]="'Nota de la sesión de ' + t.paciente.nombre + ' ' + t.paciente.apellido"
+                    [value]="ed.texto"
+                    (input)="editarNota({ texto: $any($event.target).value })"
+                  ></textarea>
+                  <div class="asistencia__editor-pie">
+                    <label class="oc-check">
+                      <input
+                        type="checkbox"
+                        [checked]="ed.compartida"
+                        (change)="editarNota({ compartida: $any($event.target).checked })"
+                      />
+                      Compartir con los demás profesionales del paciente
+                    </label>
+                    <button
+                      type="button"
+                      class="oc-btn oc-btn--primario oc-btn--chico"
+                      [disabled]="ed.guardando || !ed.texto.trim()"
+                      (click)="guardarNota()"
+                    >
+                      Guardar nota
+                    </button>
+                  </div>
+                  @if (ed.error; as m) {
+                    <p class="oc-alerta oc-alerta--error" role="alert">{{ m }}</p>
+                  }
+                }
+              </div>
+            }
+          }
         </div>
       } @empty {
         <div class="asistencia__vacio">

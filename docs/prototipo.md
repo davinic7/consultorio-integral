@@ -41,9 +41,9 @@ Dos líneas de planes (decididas el 12/11/2026), cada una con tres niveles:
 | --- | --- | --- | --- |
 | Individual Básico | Un profesional que trabaja solo | Agenda, asistencia, pacientes, notas cifradas, cobros a particulares | 1 profesional, sin salas, 2 personas |
 | Individual Intermedio | | Básico + Factura C con ARCA | ídem |
-| Individual Full | | Intermedio + obras sociales y CUD, dictado, reportes propios | ídem |
+| Individual Full | | Intermedio + obras sociales y CUD, dictado, reportes propios, conciliación por cobertura | ídem |
 | Centro Básico | Centros con varios profesionales | Agenda con salas y asistencia, pacientes, notas, recepción | sin límites |
-| Centro Intermedio | | Básico + cobros, conciliación y liquidación con acuerdos de alquiler | sin límites |
+| Centro Intermedio | | Básico + cobros, conciliación por profesional y cobertura, y liquidación con acuerdos de alquiler | sin límites |
 | Centro Full | | Intermedio + obras sociales, ARCA (del centro o de cada profesional), reportes del centro | sin límites |
 
 Los centros de los planes de la versión 1.0 (Básico, Profesional, Integral) pasaron a Centro Básico, Intermedio y Full; los consultorios de un profesional solo, a Individual Intermedio o Full.
@@ -85,7 +85,7 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 ## Módulo 4 — Ficha del paciente
 
 - Datos personales y de contacto, responsable o tutor (pacientes infantiles).
-- Financiador y número de afiliado; CUD sí/no con vencimiento y qué discapacidad acredita (cifrada; la ven administración y sus profesionales).
+- Financiador y número de afiliado; CUD sí/no con emisión, vencimiento y detalle (cifrado; lo ven administración y sus profesionales).
 - Profesionales que lo atienden.
 - Notas de sesión: privadas del profesional por defecto, con opción de compartir con el equipo.
 - **Expediente con dictado** (por hacer): la pestaña de notas pasa a ser el expediente del paciente (evoluciones por sesión), con dictado por voz que se transcribe a texto. Los profesionales dictan sobre todo desde el celular, así que la transcripción corre en el propio servidor con un modelo abierto: el audio no va a terceros y no se guarda; queda solo el texto, revisado y cifrado como cualquier nota. Más adelante, en la app móvil, reconocimiento del propio teléfono sin conexión.
@@ -97,8 +97,8 @@ Primer caso a migrar más adelante: el consultorio de la psicóloga, como un cen
 - **profesionales**: id, usuario\_id, disciplina, matricula, regla de faltazo (activa, tolerancia, modo, monto)
 - **acuerdos\_alquiler**: id, profesional\_id, vigente\_desde, monto\_fijo, porcentaje, monto\_por\_sesion, monto\_por\_hora, sesiones\_equivalentes, cobra\_el\_centro
 - **salas**: id, nombre, descripcion, activa
-- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento, cud\_discapacidad (cifrada)
-- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga). El CUD es un dato del paciente (decisiones.md §21)
+- **pacientes**: id, nombre, apellido, dni, fecha\_nacimiento, telefono, email, responsable\_nombre, responsable\_telefono, financiador\_id, nro\_afiliado, tiene\_cud, cud\_vencimiento (más tarde: cud\_emision y cud\_detalle cifrado)
+- **financiadores**: id, nombre, tipo (particular, obra\_social, prepaga). *El CUD salió de esta lista el 17/11/2026: es un dato del paciente, no una cobertura (decisiones.md §21).*
 - **paciente\_profesional**: paciente\_id, profesional\_id
 - **turnos**: id, paciente\_id, profesional\_id, sala\_id, inicio, fin, recurrencia\_id, estado\_asistencia, observaciones
 - **recurrencias**: id, dia\_semana, hora, duracion, fecha\_desde, fecha\_hasta

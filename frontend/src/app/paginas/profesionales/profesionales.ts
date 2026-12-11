@@ -7,10 +7,11 @@ import { tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { AcuerdoProfesional } from './acuerdo-profesional';
 import { ReglaFaltazoForm } from './regla-faltazo';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 @Component({
   selector: 'app-profesionales',
-  imports: [ReactiveFormsModule, AcuerdoProfesional, ReglaFaltazoForm],
+  imports: [ReactiveFormsModule, AcuerdoProfesional, ReglaFaltazoForm, ResultadoAccion],
   templateUrl: './profesionales.html',
 })
 export class Profesionales implements OnInit {
@@ -39,6 +40,9 @@ export class Profesionales implements OnInit {
   protected readonly formAbierto = signal(false);
   protected readonly editando = signal<Profesional | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Error del formulario (junto a su botón) y aviso de guardado (junto a «Nuevo profesional»). */
+  protected readonly errorForm = signal<string | null>(null);
+  protected readonly guardado = signal<string | null>(null);
   protected readonly guardando = signal(false);
   /** Usuarios del centro con rol profesional o administración, para vincular su cuenta. */
   protected readonly cuentas = signal<Miembro[]>([]);
@@ -93,6 +97,7 @@ export class Profesionales implements OnInit {
     this.form.reset();
     this.formAbierto.set(true);
     this.error.set(null);
+    this.errorForm.set(null);
   }
 
   protected editar(p: Profesional): void {
@@ -124,6 +129,7 @@ export class Profesionales implements OnInit {
     this.formAbierto.set(false);
     this.editando.set(null);
     this.error.set(null);
+    this.errorForm.set(null);
   }
 
   protected async guardar(): Promise<void> {
@@ -132,7 +138,8 @@ export class Profesionales implements OnInit {
       return;
     }
     this.guardando.set(true);
-    this.error.set(null);
+    this.errorForm.set(null);
+    this.guardado.set(null);
     try {
       const { usuarioId, ...resto } = this.form.getRawValue();
       const datos = { ...resto, usuarioId: usuarioId || null };
@@ -140,9 +147,10 @@ export class Profesionales implements OnInit {
       if (actual) await this.api.actualizar(actual.id, datos);
       else await this.api.crear(datos);
       this.cerrar();
+      this.guardado.set(actual ? 'Cambios guardados.' : 'Profesional agregado.');
       await this.cargar();
     } catch (e) {
-      this.error.set(mensajeDeError(e));
+      this.errorForm.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }

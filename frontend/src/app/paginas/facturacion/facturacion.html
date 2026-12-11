@@ -64,11 +64,13 @@
         </p>
       }
     }
-    @if (error(); as e) {
-      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-    }
-    @if (mensaje(); as m) {
-      <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+    @if (origen() === null) {
+      @if (error(); as e) {
+        <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+      }
+      @if (mensaje(); as m) {
+        <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+      }
     }
 
     <div class="oc-pestanas" role="tablist" aria-label="Secciones">
@@ -305,7 +307,11 @@
           </section>
         }
         @if (editaDatos() && config()) {
-          <form class="oc-tarjeta seccion" (ngSubmit)="guardarDatos()">
+          <form
+            class="oc-tarjeta seccion"
+            #fDatos="ngForm"
+            (ngSubmit)="fDatos.valid && guardarDatos()"
+          >
             <h2>
               @if (cadaProfesional()) {
                 Datos fiscales {{ esProfesional() ? 'tuyos' : 'del profesional' }}
@@ -317,10 +323,17 @@
               <label class="oc-campo"
                 >CUIT<input
                   name="cuit"
+                  appFormato="cuit"
                   [(ngModel)]="datos.cuit"
-                  inputmode="numeric"
+                  #cuit="ngModel"
                   placeholder="20-12345678-9"
-              /></label>
+                />
+                @if (cuit.invalid && (cuit.touched || fDatos.submitted)) {
+                  <small class="oc-campo__error"
+                    >El CUIT no es válido: revisá los 11 dígitos.</small
+                  >
+                }
+              </label>
               <label class="oc-campo"
                 >Razón social<input name="razon" [(ngModel)]="datos.razonSocial"
               /></label>
@@ -348,102 +361,230 @@
             <label class="oc-campo"
               >Texto del ítem<input name="item" [(ngModel)]="datos.textoItem"
             /></label>
-            <div>
+            <div class="acciones">
               <button type="submit" class="oc-btn oc-btn--primario" [disabled]="ocupado()">
-                Guardar
+                {{ ocupado() && origen() === 'datos' ? 'Guardando…' : 'Guardar' }}
               </button>
+              <app-resultado
+                [ok]="origen() === 'datos' && mensaje()"
+                [error]="
+                  origen() === 'datos'
+                    ? error()
+                    : fDatos.submitted && fDatos.invalid
+                      ? 'Revisá los datos marcados.'
+                      : null
+                "
+              />
             </div>
           </form>
 
-          <section class="oc-tarjeta seccion">
-            <h2>Certificado de ARCA</h2>
+          <section class="oc-tarjeta seccion" aria-labelledby="con-t">
+            <h2 id="con-t">Conexión con ARCA</h2>
             @if (config(); as c) {
-              <p>
-                @if (c.tieneCertificado) {
-                  <span class="oc-estado oc-estado--ok">Certificado cargado</span>
-                  vence el {{ dmy(c.certificadoVence?.slice(0, 10) ?? null) }}.
-                } @else if (c.tieneClave) {
-                  <span class="oc-estado oc-estado--aviso">Falta el certificado</span>
-                  Ya se generó el pedido: falta cargar el certificado que da ARCA.
-                } @else {
-                  <span class="oc-estado">Sin certificado</span>
-                }
-              </p>
-            }
-            <ol class="pasos">
-              <li>
-                Guardá el CUIT y tocá
-                <button
-                  type="button"
-                  class="oc-btn oc-btn--chico"
-                  (click)="pedirCertificado()"
-                  [disabled]="ocupado()"
-                >
-                  Generar pedido de certificado
-                </button>
-                . Se descarga <span class="oc-mono">pedido-arca.csr</span>; la clave privada queda
-                guardada acá, cifrada.
-              </li>
-              <li>
-                En ARCA, con clave fiscal:
-                <ul>
-                  <li>
-                    <b>Para probar (homologación)</b>: adherí el servicio "WSASS - Autogestión
-                    Certificados Homologación", creá un DN con el pedido y descargá el certificado.
-                    En el mismo WSASS, "Crear autorización a servicio": tu CUIT, el alias y el
-                    servicio <span class="oc-mono">wsfe</span>. Elegí modo Homologación arriba.
-                  </li>
-                  <li>
-                    <b>Para facturar de verdad (producción)</b>: "Administración de certificados
-                    digitales" → agregar alias → subir el pedido → descargar el certificado (<span
-                      class="oc-mono"
-                      >.crt</span
-                    >). Después, en "Administrador de relaciones de clave fiscal", autorizar
-                    "Facturación electrónica" para ese certificado.
-                  </li>
-                </ul>
-              </li>
-              <li>
-                Cargá el certificado:
-                <input
-                  type="file"
-                  accept=".crt,.pem,.cer"
-                  (change)="leerArchivo($event)"
-                  aria-label="Archivo del certificado"
+              <fieldset class="conexion">
+                <legend class="oc-suave">¿Cómo se conecta con ARCA?</legend>
+                <label class="oc-check">
+                  <input
+                    type="radio"
+                    name="conexion"
+                    value="delegacion"
+                    [checked]="c.conexion === 'delegacion'"
+                    (change)="elegirConexion('delegacion')"
+                    [disabled]="ocupado()"
+                  />
+                  <span
+                    ><b>Delegando en el sistema</b> (más simple): en ARCA autorizás al sistema a
+                    facturar por vos, en un solo paso y sin archivos.</span
+                  >
+                </label>
+                <label class="oc-check">
+                  <input
+                    type="radio"
+                    name="conexion"
+                    value="certificado_propio"
+                    [checked]="c.conexion === 'certificado_propio'"
+                    (change)="elegirConexion('certificado_propio')"
+                    [disabled]="ocupado()"
+                  />
+                  <span
+                    ><b>Con un certificado propio</b>: generás tu certificado en ARCA y lo cargás
+                    acá.</span
+                  >
+                </label>
+                <app-resultado
+                  [ok]="origen() === 'conexion' && mensaje()"
+                  [error]="origen() === 'conexion' ? error() : null"
                 />
-                <textarea
-                  [(ngModel)]="certificado"
-                  name="crt"
-                  placeholder="-----BEGIN CERTIFICATE-----"
-                  aria-label="Certificado"
-                ></textarea>
-                <button
-                  type="button"
-                  class="oc-btn oc-btn--chico oc-btn--primario"
-                  (click)="guardarCertificado()"
-                  [disabled]="ocupado() || !certificado"
-                >
-                  Guardar certificado
-                </button>
-              </li>
-              <li>
-                Creá en ARCA un punto de venta "RECE para aplicativo y web services", ponelo arriba
-                y probá:
-                <button
-                  type="button"
-                  class="oc-btn oc-btn--chico"
-                  (click)="probar()"
-                  [disabled]="ocupado()"
-                >
-                  Probar conexión
-                </button>
-              </li>
-            </ol>
-            @if (csr(); as pem) {
-              <details>
-                <summary class="oc-suave">Ver el pedido generado</summary>
-                <textarea readonly [value]="pem" aria-label="Pedido de certificado"></textarea>
-              </details>
+              </fieldset>
+
+              @if (c.conexion === 'delegacion') {
+                @let pl = plataformaDelModo();
+                <p>
+                  @if (c.delegacionAprobada) {
+                    <span class="oc-estado oc-estado--ok">Delegación aprobada</span>
+                    El sistema factura en nombre del CUIT {{ formatoCuit(c.cuit) }}.
+                  } @else if (!c.cuit) {
+                    <span class="oc-estado oc-estado--aviso">Falta el CUIT</span>
+                    Cargá el CUIT arriba y guardá.
+                  } @else {
+                    <span class="oc-estado oc-estado--aviso">Falta la aprobación</span>
+                    Cuando hayas delegado en ARCA, avisá a quien administra el sistema para que la
+                    apruebe.
+                  }
+                </p>
+                @if (!pl.listo && c.modo !== 'simulado') {
+                  <p class="oc-alerta oc-alerta--aviso">
+                    El sistema todavía no tiene su certificado de
+                    {{ c.modo === 'produccion' ? 'producción' : 'homologación' }}. Podés delegar
+                    igual: se puede facturar cuando lo cargue quien lo administra.
+                  </p>
+                }
+                <ol class="pasos">
+                  <li>
+                    Guardá arriba el CUIT, la razón social y el modo (<b>Homologación</b> para
+                    probar, <b>Producción</b> para facturar de verdad).
+                  </li>
+                  <li>
+                    En ARCA, con tu clave fiscal, entrá a
+                    <b>"Administrador de Relaciones de Clave Fiscal"</b> → <b>"Nueva relación"</b> →
+                    Buscar servicio: ARCA → WebServices → <b>"Facturación electrónica"</b>.
+                  </li>
+                  <li>
+                    En <b>Representante</b> buscá el CUIT
+                    @if (pl.cuit) {
+                      <span class="oc-mono">{{ formatoCuit(pl.cuit) }}</span>
+                    } @else {
+                      del sistema (todavía no está cargado)
+                    }
+                    @if (pl.alias) {
+                      y elegí el computador fiscal <span class="oc-mono">{{ pl.alias }}</span>
+                    }
+                    y confirmá.
+                  </li>
+                  <li>
+                    Creá en ARCA un punto de venta "RECE para aplicativo y web services" y ponelo
+                    arriba.
+                  </li>
+                  <li>
+                    Avisá a quien administra el sistema para que apruebe tu CUIT. Después probá:
+                    <button
+                      type="button"
+                      class="oc-btn oc-btn--chico"
+                      (click)="probar()"
+                      [disabled]="ocupado() || !c.delegacionAprobada"
+                    >
+                      Probar conexión
+                    </button>
+                    <app-resultado
+                      [ok]="origen() === 'probar' && mensaje()"
+                      [error]="origen() === 'probar' ? error() : null"
+                    />
+                  </li>
+                </ol>
+                <p class="oc-suave nota">
+                  Las facturas salen con tu CUIT, tu punto de venta y tu razón social. Podés quitar
+                  la delegación cuando quieras desde el mismo servicio de ARCA.
+                </p>
+              } @else {
+                <p>
+                  @if (c.tieneCertificado) {
+                    <span class="oc-estado oc-estado--ok">Certificado cargado</span>
+                    vence el {{ dmy(c.certificadoVence?.slice(0, 10) ?? null) }}.
+                  } @else if (c.tieneClave) {
+                    <span class="oc-estado oc-estado--aviso">Falta el certificado</span>
+                    Ya se generó el pedido: falta cargar el certificado que da ARCA.
+                  } @else {
+                    <span class="oc-estado">Sin certificado</span>
+                  }
+                </p>
+                <ol class="pasos">
+                  <li>
+                    Guardá el CUIT y tocá
+                    <button
+                      type="button"
+                      class="oc-btn oc-btn--chico"
+                      (click)="pedirCertificado()"
+                      [disabled]="ocupado()"
+                    >
+                      Generar pedido de certificado
+                    </button>
+                    <app-resultado
+                      [ok]="origen() === 'pedido' && mensaje()"
+                      [error]="origen() === 'pedido' ? error() : null"
+                    />
+                    . Se descarga <span class="oc-mono">pedido-arca.csr</span>; la clave privada
+                    queda guardada acá, cifrada.
+                  </li>
+                  <li>
+                    En ARCA, con clave fiscal:
+                    <ul>
+                      <li>
+                        <b>Para probar (homologación)</b>: adherí el servicio "WSASS - Autogestión
+                        Certificados Homologación", creá un DN con el pedido y descargá el
+                        certificado. En el mismo WSASS, "Crear autorización a servicio": tu CUIT, el
+                        alias y el servicio <span class="oc-mono">wsfe</span>. Elegí modo
+                        Homologación arriba.
+                      </li>
+                      <li>
+                        <b>Para facturar de verdad (producción)</b>: "Administración de certificados
+                        digitales" → agregar alias → subir el pedido → descargar el certificado
+                        (<span class="oc-mono">.crt</span>). Después, en "Administrador de
+                        relaciones de clave fiscal", autorizar "Facturación electrónica" para ese
+                        certificado.
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    Cargá el certificado:
+                    <input
+                      type="file"
+                      accept=".crt,.pem,.cer"
+                      (change)="leerArchivo($event)"
+                      aria-label="Archivo del certificado"
+                    />
+                    <textarea
+                      [(ngModel)]="certificado"
+                      name="crt"
+                      placeholder="-----BEGIN CERTIFICATE-----"
+                      aria-label="Certificado"
+                    ></textarea>
+                    <button
+                      type="button"
+                      class="oc-btn oc-btn--chico oc-btn--primario"
+                      (click)="guardarCertificado()"
+                      [disabled]="ocupado() || !certificado"
+                    >
+                      Guardar certificado
+                    </button>
+                    <app-resultado
+                      [ok]="origen() === 'certificado' && mensaje()"
+                      [error]="origen() === 'certificado' ? error() : null"
+                    />
+                  </li>
+                  <li>
+                    Creá en ARCA un punto de venta "RECE para aplicativo y web services", ponelo
+                    arriba y probá:
+                    <button
+                      type="button"
+                      class="oc-btn oc-btn--chico"
+                      (click)="probar()"
+                      [disabled]="ocupado()"
+                    >
+                      Probar conexión
+                    </button>
+                    <app-resultado
+                      [ok]="origen() === 'probar' && mensaje()"
+                      [error]="origen() === 'probar' ? error() : null"
+                    />
+                  </li>
+                </ol>
+                @if (csr(); as pem) {
+                  <details>
+                    <summary class="oc-suave">Ver el pedido generado</summary>
+                    <textarea readonly [value]="pem" aria-label="Pedido de certificado"></textarea>
+                  </details>
+                }
+              }
             }
           </section>
         } @else {

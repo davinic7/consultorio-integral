@@ -91,7 +91,11 @@ export class PrestacionesController {
     @CentroActual() centroId: string,
     @Body({ schema: facturarSchema }) dto: z.infer<typeof facturarSchema>,
   ) {
-    return this.prestaciones.facturar(centroId, dto.ids, dto.facturada);
+    return this.prestaciones.facturar(
+      centroId,
+      dto.ids,
+      dto.facturada ? dto.periodo! : null,
+    );
   }
 
   @Patch(':id')

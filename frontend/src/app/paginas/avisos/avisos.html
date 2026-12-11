@@ -7,7 +7,10 @@
       </button>
     }
   </div>
-  <p class="oc-suave">Cambios de agenda que hicieron los profesionales en sus propios turnos.</p>
+  <p class="oc-suave">
+    Cambios de agenda que hicieron los profesionales en sus propios turnos, y certificados de
+    discapacidad (CUD) por vencer o vencidos.
+  </p>
 
   @if (error(); as mensaje) {
     <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
@@ -24,7 +27,12 @@
           <span class="aviso-item__icono" aria-hidden="true">{{ icono[a.tipo] }}</span>
           <div class="aviso-item__texto">
             <div>{{ a.mensaje }}</div>
-            <small class="oc-suave">{{ cuando(a.creadoEn) }}</small>
+            <small class="oc-suave">
+              {{ cuando(a.creadoEn) }}
+              @if (a.pacienteId) {
+                · <a [routerLink]="['/pacientes', a.pacienteId]">Ver ficha</a>
+              }
+            </small>
           </div>
           @if (!a.leidoEn) {
             <button type="button" class="enlace" (click)="marcar(a)">Marcar leído</button>

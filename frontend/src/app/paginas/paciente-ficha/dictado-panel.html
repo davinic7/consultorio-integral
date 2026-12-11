@@ -89,6 +89,27 @@
   </div>
 } @else if (enGrabacion()) {
   <div class="dic dic--grabando" [class.dic--vivo]="grabando()">
+    <button
+      type="button"
+      class="oc-btn oc-btn--fantasma oc-btn--chico dic__achicar"
+      title="Volver al expediente: la grabación sigue"
+      (click)="achicar.emit()"
+    >
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+      </svg>
+      Achicar
+    </button>
     <p class="dic__franja" role="status">
       @if (grabando()) {
         <span class="dic__punto" aria-hidden="true"></span>GRABANDO
@@ -216,6 +237,9 @@
         </button>
       }
     </div>
+    <p class="oc-mono oc-suave dic__nota dic__atajos" aria-hidden="true">
+      Espacio {{ grabando() ? 'pausa' : 'reanuda' }} · Enter termina · Esc sale
+    </p>
   </div>
 } @else if (fase === 'enviando' || fase === 'transcribiendo') {
   <div class="dic dic--centrado">
@@ -275,16 +299,7 @@
         transcribe sola cuando vuelva la conexión.</span
       >
     </div>
-    <h3 class="dic__etiqueta oc-mono">EN ESPERA · {{ pendientes().length }}</h3>
-    <ul class="dic__cola">
-      @for (p of pendientes(); track p.id) {
-        <li>
-          <span class="dic__cola-quien">{{ p.quien }}</span>
-          <span class="oc-suave">{{ p.detalle }}</span>
-          <span class="oc-mono dic__cola-estado">{{ p.error ? 'ERROR' : 'ESPERA' }}</span>
-        </li>
-      }
-    </ul>
+    <ng-container *ngTemplateOutlet="cola" />
     <p class="oc-suave dic__nota">
       Solo se abren en el servidor, con tu sesión. Si cerrás la sesión, se borran de este
       dispositivo.
@@ -372,5 +387,45 @@
         Mejor la escribo
       </button>
     </div>
+    @if (pendientes().length) {
+      <div class="dic__pendientes">
+        <ng-container *ngTemplateOutlet="cola" />
+      </div>
+    }
   </div>
 }
+
+<!-- Grabaciones guardadas en el dispositivo que todavía no se transcribieron. -->
+<ng-template #cola>
+  <h3 class="dic__etiqueta oc-mono">EN ESPERA · {{ pendientes().length }}</h3>
+  <ul class="dic__cola">
+    @for (p of pendientes(); track p.id) {
+      <li [class.dic__cola-item--error]="p.error">
+        <span class="dic__cola-quien">{{ p.quien }}</span>
+        <span class="oc-suave">{{ p.detalle }}</span>
+        <span class="oc-mono dic__cola-estado">{{ p.error ? 'ERROR' : 'ESPERA' }}</span>
+        @if (p.error) {
+          <span class="dic__cola-acciones">
+            <span class="oc-suave">No se pudo transcribir después de 3 intentos.</span>
+            <button
+              type="button"
+              class="oc-btn oc-btn--chico"
+              [attr.aria-label]="'Reintentar la grabación de las ' + p.detalle"
+              (click)="d.reintentarEnCola(p.id)"
+            >
+              Reintentar
+            </button>
+            <button
+              type="button"
+              class="oc-btn oc-btn--chico oc-btn--fantasma dic__peligro"
+              [attr.aria-label]="'Descartar la grabación de las ' + p.detalle"
+              (click)="d.descartarEnCola(p.id)"
+            >
+              Descartar
+            </button>
+          </span>
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

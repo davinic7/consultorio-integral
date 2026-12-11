@@ -28,6 +28,7 @@
             Cancelar
           </button>
         }
+        <app-resultado [ok]="guardado()" [error]="errorForm()" />
       </div>
       @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
         <small class="oc-campo__error">El nombre es obligatorio.</small>

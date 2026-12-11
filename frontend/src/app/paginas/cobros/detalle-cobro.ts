@@ -11,9 +11,12 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CobrosApi, mensajeDeError } from '../../core/api/api';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 import type { MedioPago, Prestacion } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { puede } from '../../core/auth/roles';
+import { ahoraEn } from '../../core/fechas';
 import {
   CLASE_COBRO,
   MEDIOS,
@@ -29,9 +32,12 @@ import {
  * Se abre al asignar `prestacion` y avisa cada cambio con `cambio`.
  * Lo usan Cobros y la ficha del paciente.
  */
+/** Formulario junto al que se muestra el resultado; null: al pie del detalle. */
+type OrigenDetalle = 'pago' | 'token' | 'monto' | 'anular' | null;
+
 @Component({
   selector: 'app-detalle-cobro',
-  imports: [FormsModule],
+  imports: [FormsModule, CampoFormato, ResultadoAccion],
   templateUrl: './detalle-cobro.html',
   styleUrl: './detalle-cobro.scss',
 })
@@ -50,9 +56,14 @@ export class DetalleCobro {
   );
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Resultado de la última acción y el formulario junto al que se muestra (null: abajo). */
+  protected readonly ok = signal<string | null>(null);
+  protected readonly origen = signal<OrigenDetalle>(null);
   protected pago = { medio: 'efectivo' as MedioPago, monto: null as number | null, fecha: '' };
   protected token = '';
   protected montoManual: number | null = null;
+  /** Período de facturación ("AAAA-MM"): el de la sesión o, si no está presentada, el mes actual. */
+  protected periodo = '';
   /** Motivo para anular un faltazo. */
   protected motivo = '';
 
@@ -83,7 +94,7 @@ export class DetalleCobro {
   }
 
   protected async registrarPago(p: Prestacion): Promise<void> {
-    await this.hacer(() =>
+    await this.hacer('pago', 'Pago registrado.', () =>
       this.api.pagar(p.id, {
         medio: this.pago.medio,
         monto: this.pago.monto ?? undefined,
@@ -94,49 +105,80 @@ export class DetalleCobro {
   }
 
   protected rechazarPago(id: string) {
-    return this.hacer(() => this.api.actualizarPago(id, { estado: 'rechazado' }));
+    return this.hacer(null, null, () => this.api.actualizarPago(id, { estado: 'rechazado' }));
   }
 
   protected borrarPago(id: string) {
-    return this.hacer(() => this.api.borrarPago(id));
+    return this.hacer(null, null, () => this.api.borrarPago(id));
   }
 
   protected guardarToken(p: Prestacion) {
-    return this.hacer(() => this.api.actualizar(p.id, { token: this.token.trim() || null }));
+    return this.hacer('token', 'Token guardado.', () =>
+      this.api.actualizar(p.id, { token: this.token.trim() || null }),
+    );
   }
 
   protected alternarFacturada(p: Prestacion) {
-    return this.hacer(() => this.api.actualizar(p.id, { facturada: !p.facturada }));
+    if (p.facturada)
+      return this.hacer(null, null, () => this.api.actualizar(p.id, { facturada: false }));
+    if (!this.periodo) {
+      this.origen.set(null);
+      this.error.set('Elegí el período de presentación.');
+      return;
+    }
+    return this.hacer(null, null, () =>
+      this.api.actualizar(p.id, { facturada: true, periodoFacturacion: this.periodo }),
+    );
+  }
+
+  /** Corrige el período de una sesión ya presentada. */
+  protected cambiarPeriodo(p: Prestacion) {
+    if (!p.facturada || !this.periodo || this.periodo === p.periodoFacturacion) return;
+    return this.hacer(null, null, () =>
+      this.api.actualizar(p.id, { periodoFacturacion: this.periodo }),
+    );
   }
 
   protected async guardarMonto(p: Prestacion, automatico = false): Promise<void> {
     const monto = automatico ? null : this.montoManual;
     if (!automatico && (monto === null || monto < 0)) return;
-    await this.hacer(() => this.api.actualizar(p.id, { monto }));
+    await this.hacer('monto', automatico ? 'Volvió al precio vigente.' : 'Monto actualizado.', () =>
+      this.api.actualizar(p.id, { monto }),
+    );
     this.montoManual = this.prestacion()?.monto ?? null;
   }
 
   private reiniciar(p: Prestacion): void {
     this.error.set(null);
+    this.ok.set(null);
     this.pago = { medio: p.financiador ? 'transferencia' : 'efectivo', monto: null, fecha: '' };
     this.token = p.token ?? '';
+    this.periodo =
+      p.periodoFacturacion ?? ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha.slice(0, 7);
     this.montoManual = p.monto;
   }
 
   protected async anular(p: Prestacion): Promise<void> {
     const motivo = this.motivo.trim();
     if (motivo.length < 3) return;
-    await this.hacer(() => this.api.anular(p.id, motivo));
+    await this.hacer('anular', 'Faltazo anulado.', () => this.api.anular(p.id, motivo));
     this.motivo = '';
   }
 
-  private async hacer(op: () => Promise<Prestacion>): Promise<void> {
+  private async hacer(
+    origen: OrigenDetalle,
+    ok: string | null,
+    op: () => Promise<Prestacion>,
+  ): Promise<void> {
     this.ocupado.set(true);
+    this.origen.set(origen);
     this.error.set(null);
+    this.ok.set(null);
     try {
       const p = await op();
       this.prestacion.set(p);
       this.cambio.emit(p);
+      this.ok.set(ok);
     } catch (e) {
       this.error.set(mensajeDeError(e));
     } finally {

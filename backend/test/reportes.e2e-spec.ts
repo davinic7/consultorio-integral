@@ -86,7 +86,14 @@ describe.skipIf(!url)('Reportes (e2e)', () => {
     ).id;
     ids.ana = (
       await prisma.paciente.create({
-        data: { centroId: a.id, nombre: 'Ana', apellido: 'T' },
+        data: {
+          centroId: a.id,
+          nombre: 'Ana',
+          apellido: 'T',
+          // Fecha fija dentro del período del reporte: si no, el conteo de
+          // nuevos depende del día en que se corre el test.
+          creadoEn: new Date('2026-10-01T12:00:00Z'),
+        },
       })
     ).id;
     ids.juan = (
@@ -96,6 +103,7 @@ describe.skipIf(!url)('Reportes (e2e)', () => {
           nombre: 'Juan',
           apellido: 'T',
           financiadorId: ids.osep,
+          creadoEn: new Date('2026-10-01T12:00:00Z'),
         },
       })
     ).id;

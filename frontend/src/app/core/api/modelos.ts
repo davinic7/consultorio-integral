@@ -52,10 +52,10 @@ export interface ReglaFaltazo {
 
 export type ProfesionalResumen = Pick<Profesional, 'id' | 'nombre' | 'apellido' | 'disciplina'>;
 
-/** El CUD no es un tipo: es un dato del paciente (decisiones.md §21). */
+/** El CUD no es una cobertura: es un dato del paciente (Paciente.tieneCud). */
 export type TipoFinanciador = 'particular' | 'obra_social' | 'prepaga';
 
-/** Obra social o prepaga (también las coberturas estatales, como Incluir Salud) con sus reglas. */
+/** Obra social o prepaga con sus reglas. */
 export interface Financiador {
   id: string;
   nombre: string;
@@ -91,20 +91,35 @@ export interface Paciente {
     requiereToken: boolean;
   } | null;
   nroAfiliado: string | null;
+  /** Certificado Único de Discapacidad (lo emite la junta evaluadora). */
   tieneCud: boolean;
   /** AAAA-MM-DD */
   cudVencimiento: string | null;
-  /**
-   * Qué discapacidad acredita el CUD. Solo viaja a los roles de VEN_DISCAPACIDAD;
-   * para el resto la API no lo manda.
-   */
-  cudDiscapacidad?: string | null;
+  /** AAAA-MM-DD */
+  cudEmision: string | null;
+  estadoCud: EstadoCud | null;
   activo: boolean;
   profesionales: ProfesionalResumen[];
 }
 
+export type EstadoCud = 'vigente' | 'por_vencer' | 'vencido' | 'sin_vencimiento';
+
+export interface AvisoCud {
+  caso: 'por_vencer' | 'vencido' | 'sin_vencimiento' | 'turnos_despues' | 'sin_cobertura';
+  nivel: 'error' | 'aviso';
+  texto: string;
+}
+
+/** Ficha del paciente: lo del listado, los avisos del CUD y, si el rol lo permite, el detalle. */
+export interface PacienteFicha extends Paciente {
+  avisosCud: AvisoCud[];
+  puedeVerDetalleCud: boolean;
+  /** Solo llega a admin y a los profesionales asignados. */
+  cudDetalle?: string | null;
+}
+
 export type DatosPaciente = Partial<
-  Omit<Paciente, 'id' | 'financiador' | 'profesionales'> & {
+  Omit<Paciente, 'id' | 'financiador' | 'profesionales' | 'estadoCud'> & {
     financiadorId: string | null;
     profesionalIds: string[];
   }
@@ -171,9 +186,11 @@ export interface ResultadoRecurrencia {
 
 export interface Aviso {
   id: string;
-  tipo: 'turno_creado' | 'turno_movido' | 'turno_cancelado';
+  tipo: 'turno_creado' | 'turno_movido' | 'turno_cancelado' | 'cud_por_vencer' | 'cud_vencido';
   mensaje: string;
   turnoId: string | null;
+  /** En los avisos de CUD: el paciente, para abrir su ficha. */
+  pacienteId: string | null;
   creadoEn: string;
   leidoEn: string | null;
   autor: { id: string; nombre: string } | null;
@@ -355,6 +372,8 @@ export interface Prestacion {
   monto: number;
   montoManual: boolean;
   facturada: boolean;
+  /** Mes en que se facturó o presentó ("AAAA-MM"); null si no está facturada. */
+  periodoFacturacion: string | null;
   token: string | null;
   /** Fecha que se declara a la obra social. */
   fechaDeclarada: string | null;
@@ -414,6 +433,51 @@ export interface Conciliacion {
     profesional: ProfesionalResumen;
   }[];
   diferencias: Prestacion[];
+}
+
+/** Cantidad de sesiones y su monto. */
+export interface CantidadConciliacion {
+  sesiones: number;
+  monto: number;
+}
+
+/** Una fila de la conciliación: un profesional con una cobertura (null: particular). */
+export interface FilaConciliacion {
+  profesional: ProfesionalResumen;
+  financiador: { id: string; nombre: string; tipo: TipoFinanciador } | null;
+  asistidas: CantidadConciliacion;
+  /** Presentes sin registrar para cobrar (sin monto). */
+  sinRegistrar: number;
+  facturadas: CantidadConciliacion & { otroPeriodo: number };
+  cobradas: CantidadConciliacion;
+  sinFacturar: CantidadConciliacion;
+  /** Facturadas sin terminar de cobrar (monto: el saldo). */
+  sinCobrar: CantidadConciliacion;
+  faltazos: CantidadConciliacion & { cobrado: number };
+}
+
+export interface RenglonConciliacion {
+  prestacionId: string | null;
+  turnoId: string;
+  fecha: string;
+  hora: string;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: ProfesionalResumen;
+  financiador: FilaConciliacion['financiador'];
+  monto: number;
+  sinRegistrar: boolean;
+  periodoFacturacion: string | null;
+}
+
+/** GET /conciliacion: asistidas, facturadas y cobradas del mes (módulo conciliacion). */
+export interface ConciliacionMes {
+  mes: string;
+  filas: FilaConciliacion[];
+  totales: Omit<FilaConciliacion, 'profesional' | 'financiador'>;
+  /** Informativo: lo cobrado con fecha de pago en el mes. */
+  cobradoEnElMes: { pagos: number; monto: number; deOtrosMeses: number };
+  sinFacturar: RenglonConciliacion[];
+  otroPeriodo: RenglonConciliacion[];
 }
 
 export type EstadoLiquidacion = 'borrador' | 'cerrada' | 'pagada';
@@ -543,6 +607,40 @@ export interface CentroPlataforma {
 // ───────── Facturación ARCA ─────────
 
 export type ModoArca = 'simulado' | 'homologacion' | 'produccion';
+/** Certificado propio del emisor, o delegación en el CUIT de la plataforma. */
+export type ConexionArca = 'certificado_propio' | 'delegacion';
+export type ModoArcaReal = Exclude<ModoArca, 'simulado'>;
+
+/** A quién delegar en ARCA, por ambiente (nada secreto). */
+export interface PlataformaArcaPublica {
+  cuit: string | null;
+  alias: string | null;
+  /** La plataforma tiene su certificado cargado y vigente. */
+  listo: boolean;
+}
+
+/** Certificado de la plataforma en un ambiente (superadmin). */
+export interface ProveedorArca {
+  modo: ModoArcaReal;
+  cuit: string | null;
+  alias: string | null;
+  tieneClave: boolean;
+  tieneCertificado: boolean;
+  certificadoVence: string | null;
+}
+
+/** Emisor que eligió facturar por delegación (superadmin). */
+export interface DelegacionArca {
+  centroId: string;
+  centro: string;
+  configId: string;
+  /** null: el centro; si no, "Apellido, Nombre" del profesional. */
+  emisor: string | null;
+  cuit: string | null;
+  razonSocial: string | null;
+  modo: ModoArca;
+  aprobada: boolean;
+}
 
 export interface ConfigFiscal {
   /** null: datos del centro. */
@@ -559,6 +657,10 @@ export interface ConfigFiscal {
   tieneClave: boolean;
   tieneCertificado: boolean;
   certificadoVence: string | null;
+  conexion: ConexionArca;
+  /** El superadmin aprobó la delegación para el CUIT cargado. */
+  delegacionAprobada: boolean;
+  plataforma: Record<ModoArcaReal, PlataformaArcaPublica>;
 }
 
 // ───────── Reportes ─────────
@@ -683,4 +785,58 @@ export interface ResultadoToken {
   prestacionId: string | null;
   fecha: string | null;
   estado: 'ok' | 'duplicado' | 'sin_paciente' | 'sin_sesion' | 'invalido';
+}
+
+// ───────── Mi jornada ─────────
+
+/** Cobertura de un renglón de Mi jornada. */
+export interface CoberturaJornada {
+  /** De la sesión (registrada para cobrar) o, si todavía no hay, del paciente. */
+  origen: 'sesion' | 'paciente';
+  financiador: { id: string; nombre: string; tipo: TipoFinanciador } | null;
+  /** Sin cobertura en un centro que no atiende particulares. */
+  faltante: boolean;
+  prestacionId: string | null;
+  editable: boolean;
+  motivo: string | null;
+}
+
+export interface RenglonJornada {
+  id: string;
+  /** AAAA-MM-DD */
+  fecha: string;
+  hora: string;
+  horaFin: string;
+  inicio: string;
+  estado: EstadoTurno;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: ProfesionalResumen;
+  sala: { id: string; nombre: string } | null;
+  cobertura: CoberturaJornada;
+  /** null si el plan no incluye notas. */
+  nota: { tiene: boolean; puedeEscribir: boolean } | null;
+}
+
+export interface PendienteJornada {
+  turnoId: string;
+  fecha: string;
+  hora: string;
+  paciente: { id: string; nombre: string; apellido: string };
+  profesional: { id: string; apellido: string };
+}
+
+export interface Jornada {
+  fecha: string;
+  atiendeParticulares: boolean;
+  turnos: RenglonJornada[];
+  pendientes: {
+    sinAsistencia: PendienteJornada[];
+    sinNota: PendienteJornada[];
+    total: number;
+  };
+}
+
+/** Opciones de cómo trabaja el centro (las cambia el admin). */
+export interface OpcionesCentro {
+  atiendeParticulares: boolean;
 }

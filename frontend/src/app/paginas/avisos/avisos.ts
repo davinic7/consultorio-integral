@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AvisosApi, mensajeDeError } from '../../core/api/api';
 import type { Aviso } from '../../core/api/modelos';
 import { AvisosService } from '../../core/avisos.service';
@@ -7,10 +8,13 @@ const ICONO: Record<Aviso['tipo'], string> = {
   turno_creado: '＋',
   turno_movido: '↔',
   turno_cancelado: '✕',
+  cud_por_vencer: '⏳',
+  cud_vencido: '!',
 };
 
 @Component({
   selector: 'app-avisos',
+  imports: [RouterLink],
   templateUrl: './avisos.html',
 })
 export class Avisos implements OnInit {

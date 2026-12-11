@@ -50,7 +50,7 @@
           </svg>
         </button>
       </div>
-      @if (veLiquidacion()) {
+      @if (veLiquidacion() || veConciliacion()) {
         <div class="oc-segmentado" role="tablist" aria-label="Sección">
           <button
             type="button"
@@ -60,15 +60,29 @@
           >
             Cobros
           </button>
-          <button
-            type="button"
-            role="tab"
-            [attr.aria-selected]="seccion() === 'liquidacion'"
-            (click)="seccion.set('liquidacion')"
-          >
-            Liquidación
-          </button>
+          @if (veConciliacion()) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="seccion() === 'conciliacion'"
+              (click)="seccion.set('conciliacion')"
+            >
+              Conciliación
+            </button>
+          }
+          @if (veLiquidacion()) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="seccion() === 'liquidacion'"
+              (click)="seccion.set('liquidacion')"
+            >
+              Liquidación
+            </button>
+          }
         </div>
+      }
+      @if (veLiquidacion()) {
         @if (seccion() === 'liquidacion') {
           <button
             type="button"
@@ -83,11 +97,13 @@
     </div>
   </div>
 
-  @if (error(); as e) {
-    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
-  }
-  @if (mensaje(); as m) {
-    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  @if (origen() === null) {
+    @if (error(); as e) {
+      <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+    }
+    @if (mensaje(); as m) {
+      <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+    }
   }
 
   <!-- Indicadores -->
@@ -219,6 +235,10 @@
             >
               Cobrar el saldo ({{ nombreMedio[medioLote()] }})
             </button>
+            <label class="cobros__medio">
+              Período
+              <input type="month" name="periodoLote" [(ngModel)]="periodoLote" required />
+            </label>
             <button
               type="button"
               class="oc-btn oc-btn--chico"
@@ -235,6 +255,11 @@
             >
               Desmarcar
             </button>
+          </div>
+        }
+        @if (origen() === 'lote' && (mensaje() || error())) {
+          <div class="acciones">
+            <app-resultado [ok]="mensaje()" [error]="error()" />
           </div>
         }
 
@@ -307,7 +332,11 @@
                       <div class="oc-suave cobros__nota">Orden {{ p.orden.numero }}</div>
                     }
                     @if (p.facturada) {
-                      <div class="oc-suave cobros__nota">Presentada</div>
+                      <div class="oc-suave cobros__nota">
+                        Presentada{{
+                          p.periodoFacturacion ? ' en ' + nombreMesDe(p.periodoFacturacion) : ''
+                        }}
+                      </div>
                     }
                   </td>
                   <td class="cobros__num oc-mono">
@@ -396,6 +425,8 @@
         </section>
       </aside>
     </div>
+  } @else if (seccion() === 'conciliacion') {
+    <app-conciliacion-mes [mes]="mes()" (cambio)="recargar()" />
   } @else {
     <!-- Liquidación -->
     @if (!esProfesional() && porProfesional().length) {

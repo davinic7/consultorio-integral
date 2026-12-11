@@ -39,6 +39,7 @@ import {
 } from '../common/tiempo.js';
 import { ApiBodyZod } from '../common/zod.js';
 import {
+  ConexionArca,
   EstadoFactura,
   ModoArca,
   Modulo,
@@ -59,6 +60,7 @@ import {
   type Transporte,
 } from './arca.js';
 import { pdfFactura } from './pdf.js';
+import { ProveedorArcaController, ProveedorArcaService } from './proveedor.js';
 
 // ───────── Schemas ─────────
 
@@ -74,6 +76,8 @@ export const configSchema = z.object({
   inicioActividades: fechaTexto.nullable().optional(),
   ptoVta: z.number().int().min(1).max(99998).optional(),
   modo: z.enum(ModoArca).optional(),
+  /** Certificado propio o delegación en la plataforma (docs/decisiones.md §24). */
+  conexion: z.enum(ConexionArca).optional(),
   textoItem: z.string().trim().min(1).max(200).optional(),
   /** Solo en los datos del centro: cada profesional factura con su propio CUIT. */
   facturaCadaProfesional: z.boolean().optional(),
@@ -143,6 +147,7 @@ export class FacturacionService {
     private readonly prisma: PrismaService,
     private readonly cifrado: CifradoService,
     private readonly modulos: ModulosCentro,
+    private readonly proveedor: ProveedorArcaService,
   ) {}
 
   /** Datos fiscales del emisor (para un profesional, los suyos). */
@@ -153,7 +158,7 @@ export class FacturacionService {
   ) {
     const centro = await this.configCentro(centroId);
     const e = await this.emisorDatos(centroId, quien, profesionalId, centro);
-    return this.vistaConfig(e.config, centro);
+    return await this.vistaConfig(e.config, centro);
   }
 
   /** Profesionales del centro y si ya cargaron sus datos fiscales (admin y recepción). */
@@ -222,12 +227,16 @@ export class FacturacionService {
       where: { id: e.config.id },
       data: {
         ...datos,
-        ...(dto.modo
+        ...(dto.modo || dto.conexion
           ? { ticketToken: null, ticketSign: null, ticketVence: null }
+          : {}),
+        // Otro CUIT: la delegación aprobada era para el anterior.
+        ...(dto.cuit !== undefined && dto.cuit !== e.config.cuit
+          ? { delegacionCuit: null }
           : {}),
       },
     });
-    return this.vistaConfig(
+    return await this.vistaConfig(
       c,
       e.profesionalId ? centro : await this.conPlan(centroId, c),
     );
@@ -305,7 +314,7 @@ export class FacturacionService {
         ticketVence: null,
       },
     });
-    return this.vistaConfig(act, act.profesionalId ? centro : act);
+    return await this.vistaConfig(act, act.profesionalId ? centro : act);
   }
 
   /** Prueba la conexión: el estado de los servidores y el último número del punto de venta. */
@@ -500,7 +509,12 @@ export class FacturacionService {
         if (r.ok) {
           await tx.prestacion.updateMany({
             where: { id: { in: g.prestacionIds }, facturaId: null },
-            data: { facturaId: f.id, facturada: true },
+            // El período de facturación es el mes en que se emite.
+            data: {
+              facturaId: f.id,
+              facturada: true,
+              periodoFacturacion: periodoDe(hoy.slice(0, 7)),
+            },
           });
         }
         return f;
@@ -817,6 +831,23 @@ export class FacturacionService {
     centroId: string,
     c: ConfigFiscal,
   ): Promise<ClienteArca> {
+    const modoReal = c.modo as 'homologacion' | 'produccion';
+    if (c.conexion === ConexionArca.delegacion) {
+      if (!c.cuit)
+        throw new ConflictException(
+          'Falta el CUIT (cargalo en Facturación → Datos fiscales)',
+        );
+      if (c.delegacionCuit !== c.cuit)
+        throw new ConflictException(
+          'Falta que la plataforma apruebe la delegación de este CUIT. Avisá a quien la administra después de delegar en ARCA',
+        );
+      return this.proveedor.cliente(
+        modoReal,
+        c.cuit,
+        c.ptoVta,
+        this.transporte,
+      );
+    }
     const clave = c.clavePrivada
       ? await this.cifrado.descifrarDato(
           centroId,
@@ -829,7 +860,7 @@ export class FacturacionService {
         'Falta el CUIT, la clave o el certificado de ARCA (cargalos en Facturación → Datos fiscales)',
       );
     }
-    const modo = c.modo as 'homologacion' | 'produccion';
+    const modo = modoReal;
     return new ClienteArca({
       modo,
       cuit: c.cuit,
@@ -859,7 +890,10 @@ export class FacturacionService {
   }
 
   /** `centro`: fila del centro, para informar si factura cada profesional. */
-  private vistaConfig(c: ConfigFiscal | null, centro: ConfigFiscal | null) {
+  private async vistaConfig(
+    c: ConfigFiscal | null,
+    centro: ConfigFiscal | null,
+  ) {
     return {
       profesionalId: c?.profesionalId ?? null,
       facturaCadaProfesional: centro?.facturaCadaProfesional ?? false,
@@ -873,6 +907,10 @@ export class FacturacionService {
       tieneClave: !!c?.clavePrivada,
       tieneCertificado: !!c?.certificado,
       certificadoVence: c?.certificadoVence?.toISOString() ?? null,
+      conexion: c?.conexion ?? ConexionArca.certificado_propio,
+      delegacionAprobada: !!c?.cuit && c.delegacionCuit === c.cuit,
+      /** A quién delegar en ARCA (CUIT y certificado de la plataforma). */
+      plataforma: await this.proveedor.publico(),
     };
   }
 
@@ -1040,7 +1078,7 @@ export class FacturacionController {
 }
 
 @Module({
-  controllers: [FacturacionController],
-  providers: [FacturacionService, CifradoService],
+  controllers: [FacturacionController, ProveedorArcaController],
+  providers: [FacturacionService, ProveedorArcaService, CifradoService],
 })
 export class FacturacionModule {}

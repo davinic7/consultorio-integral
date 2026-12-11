@@ -5,7 +5,12 @@ import { environment } from '../../../environments/environment';
 import type { Modulo } from '../auth/auth.models';
 import type {
   Aviso,
+  Jornada,
+  OpcionesCentro,
   ConfigFiscal,
+  DelegacionArca,
+  ModoArcaReal,
+  ProveedorArca,
   EmisorProfesional,
   Factura,
   PendienteFactura,
@@ -15,6 +20,7 @@ import type {
   CentroPlataforma,
   Plan,
   Conciliacion,
+  ConciliacionMes,
   DatosOrden,
   DatosPago,
   LiquidacionProfesional,
@@ -47,6 +53,7 @@ import type {
   Ocupacion,
   Pagina,
   Paciente,
+  PacienteFicha,
   Profesional,
   ResultadoRecurrencia,
   Sala,
@@ -146,7 +153,15 @@ export class PacientesApi {
     );
   }
   obtener(id: string) {
-    return firstValueFrom(this.http.get<Paciente>(`${API}/pacientes/${id}`));
+    return firstValueFrom(this.http.get<PacienteFicha>(`${API}/pacientes/${id}`));
+  }
+  /** Detalle del CUD (cifrado en el servidor). Solo admin y profesionales asignados. */
+  guardarDetalleCud(id: string, detalle: string | null) {
+    return firstValueFrom(
+      this.http.put<{ cudDetalle: string | null }>(`${API}/pacientes/${id}/cud-detalle`, {
+        detalle,
+      }),
+    );
   }
   crear(datos: DatosPaciente) {
     return firstValueFrom(this.http.post<Paciente>(`${API}/pacientes`, datos));
@@ -302,6 +317,12 @@ export class NotasApi {
   editar(id: string, datos: { texto?: string; compartida?: boolean }) {
     return firstValueFrom(this.http.patch<Nota>(`${API}/notas/${id}`, datos));
   }
+  /** Mi nota de una sesión (Mi jornada), o null si todavía no la escribí. */
+  deTurno(turnoId: string) {
+    return firstValueFrom(
+      this.http.get<{ pacienteId: string; nota: Nota | null }>(`${API}/notas/turno/${turnoId}`),
+    );
+  }
   /** Mis sesiones recientes con el paciente, para vincular la evolución. */
   sesiones(pacienteId: string) {
     return firstValueFrom(
@@ -370,14 +391,26 @@ export class CobrosApi {
       ordenId: string | null;
       token: string | null;
       facturada: boolean;
+      /** "AAAA-MM": se pide al marcarla facturada. */
+      periodoFacturacion: string;
       fechaDeclarada: string | null;
     }>,
   ) {
     return firstValueFrom(this.http.patch<Prestacion>(`${API}/prestaciones/${id}`, datos));
   }
-  facturar(ids: string[], facturada = true) {
+  /** Marca facturadas en un período ("AAAA-MM"), o las desmarca con null. */
+  facturar(ids: string[], periodo: string | null) {
+    const cuerpo = periodo ? { ids, facturada: true, periodo } : { ids, facturada: false };
     return firstValueFrom(
-      this.http.post<{ actualizadas: number }>(`${API}/prestaciones/facturar`, { ids, facturada }),
+      this.http.post<{ actualizadas: number }>(`${API}/prestaciones/facturar`, cuerpo),
+    );
+  }
+  /** Asistidas, facturadas y cobradas del mes (módulo conciliacion). */
+  conciliacionMes(mes: string, filtro: { profesionalId?: string; financiadorId?: string } = {}) {
+    return firstValueFrom(
+      this.http.get<ConciliacionMes>(`${API}/conciliacion`, {
+        params: params({ mes, ...filtro }),
+      }),
     );
   }
   generarFaltantes(mes: string) {
@@ -583,6 +616,42 @@ export class PlataformaApi {
   ) {
     return firstValueFrom(this.http.patch<Plan>(`${API}/planes/${id}`, datos));
   }
+
+  // ARCA por delegación: certificado de la plataforma y aprobación de cada CUIT.
+  arca() {
+    return firstValueFrom(this.http.get<ProveedorArca[]>(`${API}/plataforma/arca`));
+  }
+  guardarArca(modo: ModoArcaReal, datos: { cuit: string; alias?: string | null }) {
+    return firstValueFrom(this.http.put<ProveedorArca[]>(`${API}/plataforma/arca/${modo}`, datos));
+  }
+  pedirCertificadoArca(modo: ModoArcaReal) {
+    return firstValueFrom(
+      this.http.post<{ csr: string }>(`${API}/plataforma/arca/${modo}/pedido-certificado`, {}),
+    );
+  }
+  guardarCertificadoArca(modo: ModoArcaReal, certificado: string) {
+    return firstValueFrom(
+      this.http.put<ProveedorArca[]>(`${API}/plataforma/arca/${modo}/certificado`, {
+        certificado,
+      }),
+    );
+  }
+  probarArca(modo: ModoArcaReal) {
+    return firstValueFrom(
+      this.http.post<{ ok: boolean; mensaje: string }>(`${API}/plataforma/arca/${modo}/probar`, {}),
+    );
+  }
+  delegaciones() {
+    return firstValueFrom(this.http.get<DelegacionArca[]>(`${API}/plataforma/arca/delegaciones`));
+  }
+  aprobarDelegacion(d: DelegacionArca, aprobada: boolean) {
+    return firstValueFrom(
+      this.http.put<DelegacionArca[]>(
+        `${API}/plataforma/arca/delegaciones/${d.centroId}/${d.configId}`,
+        { aprobada },
+      ),
+    );
+  }
 }
 
 /** Factura electrónica C con ARCA. */
@@ -603,7 +672,15 @@ export class FacturacionApi {
   }
   guardarConfig(
     datos: Partial<
-      Omit<ConfigFiscal, 'profesionalId' | 'tieneClave' | 'tieneCertificado' | 'certificadoVence'>
+      Omit<
+        ConfigFiscal,
+        | 'profesionalId'
+        | 'tieneClave'
+        | 'tieneCertificado'
+        | 'certificadoVence'
+        | 'delegacionAprobada'
+        | 'plataforma'
+      >
     >,
     profesionalId?: string,
   ) {
@@ -740,4 +817,26 @@ export function mensajeDeError(
     if (e.status === 403) return 'No tenés permiso para esta acción.';
   }
   return porDefecto;
+}
+
+@Injectable({ providedIn: 'root' })
+export class JornadaApi {
+  private readonly http = inject(HttpClient);
+
+  /** Mi jornada: los turnos del día con cobertura y nota, y lo pendiente de días anteriores. */
+  dia(fecha: string) {
+    return firstValueFrom(this.http.get<Jornada>(`${API}/jornada`, { params: { fecha } }));
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class OpcionesCentroApi {
+  private readonly http = inject(HttpClient);
+
+  obtener() {
+    return firstValueFrom(this.http.get<OpcionesCentro>(`${API}/centro/opciones`));
+  }
+  actualizar(datos: Partial<OpcionesCentro>) {
+    return firstValueFrom(this.http.patch<OpcionesCentro>(`${API}/centro/opciones`, datos));
+  }
 }

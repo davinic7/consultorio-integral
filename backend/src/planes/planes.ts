@@ -43,6 +43,7 @@ export const NOMBRE_MODULO: Record<Modulo, string> = {
   salas: 'Salas',
   dictado: 'Dictado',
   arca_por_profesional: 'ARCA por profesional',
+  conciliacion: 'Conciliación',
 };
 
 /** Qué cuenta cada límite del plan (siempre solo lo activo). */
@@ -57,6 +58,14 @@ const TEXTO_RECURSO: Record<RecursoLimitado, [string, string]> = {
 /** Cliente (o transacción) del centro: lo que hace falta para contar. */
 type Contador = Pick<ClienteDeCentro, 'profesional' | 'sala' | 'miembro'>;
 
+/** Lo que hace falta del plan para controlar los límites. */
+export interface LimitesDelPlan {
+  nombre: string;
+  maxProfesionales: number | null;
+  maxSalas: number | null;
+  maxUsuarios: number | null;
+}
+
 /**
  * Límites del plan del centro: máximo de profesionales, salas y personas con
  * acceso. Se controlan al sumar uno o al reactivarlo; bajar de plan no da de baja
@@ -66,12 +75,8 @@ type Contador = Pick<ClienteDeCentro, 'profesional' | 'sala' | 'miembro'>;
 export class LimitesPlan {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Falla con 403 si sumar uno más del recurso pasaría el límite del plan. */
-  async exigirLugar(
-    centroId: string,
-    recurso: RecursoLimitado,
-    db: Contador = this.prisma.paraCentro(centroId),
-  ): Promise<void> {
+  /** Límites del plan del centro (null si el centro no tiene plan). */
+  async limitesDe(centroId: string): Promise<LimitesDelPlan | null> {
     const centro = await this.prisma.centro.findUnique({
       where: { id: centroId },
       select: {
@@ -85,7 +90,26 @@ export class LimitesPlan {
         },
       },
     });
-    const plan = centro?.plan;
+    return centro?.plan ?? null;
+  }
+
+  /**
+   * Falla con 403 si sumar uno más del recurso pasaría el límite del plan.
+   *
+   * Dentro de una transacción (`db` = tx), pasar también `plan`, leído con
+   * `limitesDe` antes de abrirla: los planes son una tabla global y se leen con el
+   * cliente común, que no puede usar la conexión que tiene tomada la transacción.
+   * Con una base de una sola conexión (`prisma dev`) esa lectura esperaría hasta
+   * que la transacción venza.
+   */
+  async exigirLugar(
+    centroId: string,
+    recurso: RecursoLimitado,
+    db: Contador = this.prisma.paraCentro(centroId),
+    planLeido?: LimitesDelPlan | null,
+  ): Promise<void> {
+    const plan =
+      planLeido !== undefined ? planLeido : await this.limitesDe(centroId);
     if (!plan) return;
     const max = {
       profesionales: plan.maxProfesionales,

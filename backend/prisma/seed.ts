@@ -31,6 +31,7 @@ const INDIVIDUAL_FULL: Modulo[] = [
   M.obras_sociales,
   M.dictado,
   M.reportes,
+  M.conciliacion,
 ];
 
 const CENTRO_BASICO: Modulo[] = [
@@ -40,7 +41,12 @@ const CENTRO_BASICO: Modulo[] = [
   M.notas,
   M.salas,
 ];
-const CENTRO_INTERMEDIO: Modulo[] = [...CENTRO_BASICO, M.cobros, M.liquidacion];
+const CENTRO_INTERMEDIO: Modulo[] = [
+  ...CENTRO_BASICO,
+  M.cobros,
+  M.liquidacion,
+  M.conciliacion,
+];
 const CENTRO_FULL: Modulo[] = [
   ...CENTRO_INTERMEDIO,
   M.obras_sociales,

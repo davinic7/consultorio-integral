@@ -378,7 +378,24 @@ export class PrestacionesService {
       data.ordenId = dto.ordenId;
     }
     if (dto.token !== undefined) data.token = dto.token;
-    if (dto.facturada !== undefined) data.facturada = dto.facturada;
+    if (dto.facturada === false) {
+      if (p.facturaId) {
+        throw new ConflictException(
+          'La sesión tiene factura electrónica: no se puede desmarcar',
+        );
+      }
+      data.facturada = false;
+      data.periodoFacturacion = null;
+    } else if (dto.periodoFacturacion !== undefined) {
+      // Al marcarla facturada, o para corregir el período de una que ya lo está.
+      if (!dto.facturada && !p.facturada) {
+        throw new ConflictException(
+          'El período de facturación es solo para sesiones facturadas',
+        );
+      }
+      data.facturada = true;
+      data.periodoFacturacion = periodoDe(dto.periodoFacturacion);
+    }
     if (dto.fechaDeclarada !== undefined)
       data.fechaDeclarada = dto.fechaDeclarada ? dia(dto.fechaDeclarada) : null;
 
@@ -390,12 +407,17 @@ export class PrestacionesService {
     return vistaPrestacion(act, await this.zona(centroId), cerrada);
   }
 
-  /** Marca (o desmarca) varias prestaciones como presentadas o facturadas. */
-  async facturar(centroId: string, ids: string[], facturada: boolean) {
+  /**
+   * Marca varias prestaciones como presentadas o facturadas en un período
+   * ("AAAA-MM"), o las desmarca (periodo null). Las que tienen factura
+   * electrónica no se tocan: su período lo pone la factura.
+   */
+  async facturar(centroId: string, ids: string[], periodo: string | null) {
     const r = await this.db(centroId).prestacion.updateMany({
-      // Las que tienen factura electrónica no se desmarcan.
-      where: { id: { in: ids }, ...(facturada ? {} : { facturaId: null }) },
-      data: { facturada },
+      where: { id: { in: ids }, facturaId: null },
+      data: periodo
+        ? { facturada: true, periodoFacturacion: periodoDe(periodo) }
+        : { facturada: false, periodoFacturacion: null },
     });
     return { actualizadas: r.count };
   }

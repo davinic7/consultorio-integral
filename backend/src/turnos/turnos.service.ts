@@ -843,7 +843,7 @@ export class TurnosService {
   }
 
   /**
-   * Avisa un cambio de agenda a quien corresponde (decisiones.md §22):
+   * Avisa un cambio de agenda a quien corresponde (decisiones.md §25):
    * - el profesional cambió su propia agenda: se enteran admin y recepción
    *   (texto `equipo`);
    * - otra persona le cambió la agenda: se entera el profesional, si tiene cuenta

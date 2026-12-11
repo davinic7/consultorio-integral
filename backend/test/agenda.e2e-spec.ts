@@ -264,7 +264,7 @@ describe.skipIf(!url)('Agenda y avisos (e2e)', () => {
     });
 
     it('agenda un turno propio y admin y recepción reciben un aviso', async () => {
-      // Los turnos que le agendó el admin antes sí le avisaron a él (decisiones §22).
+      // Los turnos que le agendó el admin antes sí le avisaron a él (decisiones §25).
       const propiosAntes = (await avisosDe('prof@a.com')).noLeidos;
       expect(propiosAntes).toBeGreaterThan(0);
       const res = await http()

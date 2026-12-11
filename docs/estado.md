@@ -17,7 +17,7 @@ Cómo probar todo: [guia-de-pruebas.md](guia-de-pruebas.md).
 
 ## Paso 7 — Financiadores (hecho)
 
-Obras sociales, prepagas y CUD por centro con sus reglas (código de prestación, orden por sesión, token por sesión, máximo semanal y validez de la orden); pantalla "Obras sociales"; selector en la ficha; avisos de CUD por vencer y de semanas con más sesiones de las que cubre la obra social. Datos demo: OSEP, Prepaga Salud y CUD.
+Obras sociales y prepagas por centro con sus reglas (código de prestación, orden por sesión, token por sesión, máximo semanal y validez de la orden); pantalla "Obras sociales"; selector en la ficha; avisos de CUD por vencer y de semanas con más sesiones de las que cubre la obra social. Datos demo: OSEP y Prepaga Salud. (El CUD era un tipo de cobertura hasta el 17/11/2026; ahora es un dato del paciente, ver abajo).
 
 ## Paso 8 — Conciliación y liquidación (hecho)
 
@@ -58,17 +58,52 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Etapa 2, acuerdos de alquiler**: reemplazan al porcentaje fijo. Suma de componentes (fijo, porcentaje, por sesión, por hora de sala, N sesiones) con vigencia por mes, y quién cobra. La liquidación muestra el alquiler y el saldo, y guarda su cálculo al cerrar. Pantalla en Profesionales → Acuerdo.
 - **Etapa 3, faltazos**: regla de cada profesional (Profesionales → Faltazos), cobro pendiente solo a particulares, anulable con motivo, en la liquidación y, si se elige, en la factura.
 
-## 19 de noviembre de 2026
+## CUD como certificado del paciente (17/11/2026, rama `cud-detalle`)
 
-- **El CUD es un dato del paciente** ([decisiones.md](decisiones.md) §21): ya no es un tipo de obra social. La ficha guarda qué discapacidad acredita, cifrada; la ven administración y los profesionales del paciente, no recepción. Migración `cud_dato_del_paciente` (las obras sociales CUD pasan a obra social, sin borrar nada). Datos demo: Incluir Salud en lugar de CUD.
-- **Avisos de agenda al profesional** (§22): si otra persona le cambia la agenda, se entera él, con qué cambió.
+- El CUD dejó de ser un tipo de cobertura: es un dato del paciente con emisión, vencimiento y detalle (diagnóstico de la junta) cifrado. El detalle lo ven y cargan admin y los profesionales asignados; recepción ve solo si tiene CUD y las fechas. Migración `cud_certificado` (con `vuelta-atras.sql`). Por qué: [decisiones.md](decisiones.md) §21.
+- Cinco avisos: por vencer, vencido, sin vencimiento, turnos después del vencimiento y sin obra social. Se ven en la ficha, en la lista de pacientes, al agendar y en la campana (tarea diaria).
+- Tests: 11 unitarios (`cud.spec.ts`) y 10 e2e (`cud.e2e-spec.ts`), más el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend (ficha, lista y agenda).
+- **Arreglado de paso:** dar de alta una persona (`POST /usuarios`) leía el plan del centro por fuera de su transacción. Con una base de una sola conexión (`prisma dev`) esa lectura esperaba a que la transacción venciera (5 s) y la API respondía 500; por eso fallaban 3 tests e2e también en `main` (desde la etapa 1). En Render no se notaba porque el Postgres real tiene varias conexiones. Ahora el plan se lee antes de abrir la transacción (`LimitesPlan.limitesDe`), con test unitario (`limites.spec.ts`).
+
+## Etapa 1 del centro interdisciplinario: Mi jornada (17/11/2026, rama `etapa-1-mi-jornada`)
+
+- El registro de asistencia del día (para el profesional, "Mi jornada") suma a cada renglón la cobertura, corregible ahí por admin y recepción, y la nota de la sesión, que el profesional escribe en el mismo renglón; los demás ven solo si tiene. Avisa de las sesiones sin cargar de los últimos 30 días. API `GET /jornada`, `GET /notas/turno/:turnoId` y `GET|PATCH /centro/opciones`.
+- Opción del centro "atiende particulares" (migración `atiende_particulares`, con `vuelta-atras.sql`). Por qué: [decisiones.md](decisiones.md) §22.
+- Tests: 5 unitarios (`jornada/reglas.spec.ts`), 9 e2e (`jornada.e2e-spec.ts`, con la corrección de cobertura que recalcula el monto y el bloqueo con la liquidación cerrada) y el caso en `aislamiento-centros.e2e-spec.ts`; 7 de frontend.
+- Sale de la rama `cud-detalle` (en `main` desde la unión del 11/12/2026).
+
+## Etapa 2 del centro interdisciplinario: Conciliación (19/11/2026, rama `etapa-2-conciliacion`)
+
+- Pestaña **Conciliación** en Cobros: asistidas, facturadas y cobradas del mes por profesional y cobertura, con filtros, las diferencias resaltadas, el detalle de lo sin facturar (se marca facturado desde ahí) y lo facturado en otro período. API `GET /conciliacion` con el módulo nuevo `conciliacion` (Centro Intermedio y Full, Individual Full).
+- Período de facturación por sesión: se pide al marcar facturadas (Cobros, detalle de la sesión, Presentación y la conciliación); ARCA lo completa con el mes de la factura. Migraciones `periodo_facturacion` y `modulo_conciliacion` (con `vuelta-atras.sql`; las facturadas que ya había toman el mes de la sesión). Por qué: [decisiones.md](decisiones.md) §23.
+- Tests: 5 unitarios (`conciliacion/reglas.spec.ts`), 8 e2e (`conciliacion.e2e-spec.ts`: totales y diferencias, filtros, alcance del profesional, período obligatorio y borrado al desmarcar, la liquidación no cambia, 403 sin el módulo), el período de ARCA en `facturacion.e2e-spec.ts`, el período obligatorio en `cobros.e2e-spec.ts` y el caso en `aislamiento-centros.e2e-spec.ts`; 5 de frontend.
+- Pendiente con el centro: si lo cobrado cuenta en el mes en que llega el pago (se decide en la etapa 3). Sale de `etapa-1-mi-jornada` (en `main` desde la unión del 11/12/2026).
+
+## Carga de datos más intuitiva (20/11/2026)
+
+- **Formato mientras se escribe** (`frontend/src/app/core/formulario/`): directiva `appFormato` para CUIT (20-12345678-6, con dígito verificador), DNI (30.111.222), teléfono (383 412-3456, 11 4123-4567, +54 9 …) y montos (12.500,50). Funciona con `formControlName` y `ngModel`; al formulario llega el valor limpio (dígitos o número), así que la API no cambia. El cursor queda en su lugar, borrar sobre un punto o guion borra el dígito, y en montos el punto del teclado numérico es la coma. Aplicada en la ficha del paciente, Facturación (CUIT), Obras sociales (valor de la sesión), detalle del cobro (pago y monto), acuerdos, faltazos y planes.
+- **Resultado al lado del botón** (`<app-resultado>`): «guardado» en verde (se va solo a los 4 s) o el error en rojo, junto al botón que lo disparó, en la ficha, Facturación (datos fiscales, pedido, certificado, probar), Obras sociales, Profesionales, Salas, Usuarios, órdenes del paciente, detalle del cobro, acuerdos, faltazos, Plataforma, la barra de elegidas en Cobros, la conciliación y Presentación. Los errores de acciones sobre listas siguen arriba de la página.
+- Tests: 8 de frontend (`formato.spec.ts`). Probado en el navegador con la base local.
+
+## ARCA por delegación (26/11/2026)
+
+- Un emisor puede elegir en **Facturación → Datos fiscales → Conexión con ARCA** facturar «delegando en el sistema» en vez de usar su propio certificado: en ARCA delega «Facturación electrónica» en el CUIT de la plataforma, y la pantalla le muestra ese CUIT y el nombre del certificado. Los que ya usaban certificado propio siguen igual.
+- **Plataforma → Facturación ARCA por delegación** (superadmin): CUIT y alias del sistema, pedido de certificado con la clave generada y cifrada en el servidor, certificado y prueba, por ambiente; y la lista de delegaciones de los centros para aprobar o quitar cada CUIT. Sin aprobación no se factura (ver por qué en [decisiones.md](decisiones.md) §24). API `/plataforma/arca`.
+- Migración `arca_delegacion` (con `vuelta-atras.sql`): `config_fiscal.conexion` y `delegacion_cuit`, y la tabla global `proveedor_arca`. Guía: [arca-paso-a-paso.md](arca-paso-a-paso.md), «Facturar por delegación».
+- Tests: 7 e2e (`arca-delegacion.e2e-spec.ts`: solo superadmin, clave cifrada y certificado que corresponde, aprobación, factura con el CUIT del centro y el ticket compartido, cambio de CUIT, otro centro con un CUIT ajeno, sin certificado de producción), 1 unitario del cifrado de la plataforma y 1 de frontend.
+- Falta: probarlo de punta a punta en homologación con un certificado real del sistema, y consultar con un contador antes de usarlo en producción.
+
+## Unión de la etapa 2 con main (11/12/2026)
+
+- La rama `etapa-2-conciliacion` (con Mi jornada, el CUD como certificado, la conciliación, ARCA por delegación y el dictado) se unió con lo que había en `main` desde el 13/11: los **avisos de agenda al profesional** ([decisiones.md](decisiones.md) §25).
+- El CUD estaba hecho dos veces. Queda el de la etapa 2; la migración de `main` (`cud_dato_del_paciente`) se conserva y la de la etapa 2 se ajustó para ir después (§21). Una base de prueba que ya tenía aplicada la etapa 2 hay que recrearla.
 
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
 
 - ARCA: probar en homologación con un certificado real (seguir [arca-paso-a-paso.md](arca-paso-a-paso.md)) antes de pasar a producción.
-- **Expediente con dictado** (etapa 4): transcripción en el propio servidor ([decisiones.md](decisiones.md) §19 y §20). Diseño en [diseno/expediente-dictado.md](diseno/expediente-dictado.md). Hecho el paso 2: la pestaña Expediente (línea de tiempo por mes, búsqueda y filtros, leer y editar, privada o compartida, sesión vinculada, guía de estructura) con borradores en el servidor que vencen a los 30 días (migración `expediente`). Hecho el paso 3: grabación en el navegador (WAV de 16 kHz cifrado con la clave pública de cada persona), cola sin señal en el teléfono, API del dictado con motor simulado, el texto directo al borrador y la píldora de la barra superior (migración `claves_dictado`). Falta el paso 4: Whisper de verdad, la medición en Render (`small` contra `large-v3-turbo`) y la elección del plan. Detalles del lienzo que quedaron para después: [diseno/expediente-dictado.md](diseno/expediente-dictado.md), «Cómo quedó hecho».
+- **Expediente con dictado** (etapa 4): transcripción en el propio servidor ([decisiones.md](decisiones.md) §19 y §20). Diseño en [diseno/expediente-dictado.md](diseno/expediente-dictado.md). Hecho el paso 2: la pestaña Expediente (línea de tiempo por mes, búsqueda y filtros, leer y editar, privada o compartida, sesión vinculada, guía de estructura) con borradores en el servidor que vencen a los 30 días (migración `expediente`). Hecho el paso 3: grabación en el navegador (WAV de 16 kHz cifrado con la clave pública de cada persona), cola sin señal en el teléfono, API del dictado con motor simulado, el texto directo al borrador y la píldora de la barra superior (migración `claves_dictado`). Hechos los detalles del lienzo (26/11): Achicar con la tarjeta «Borrador en camino» en la línea de tiempo, atajos Espacio, Enter y Esc, teléfono girado, y reintentar o descartar las grabaciones que fallaron 3 veces. Paso 4: el servicio (`whisper/Dockerfile`, ya construido y probado), el script (`npm run medir-whisper` en `backend`) y la guía en [whisper/README.md](../whisper/README.md). Medido el 10/12 en Codespaces: se eligió **`small` con 1 CPU y 2 GB** ([decisiones.md](decisiones.md) §19). El corte entre partes ya no parte palabras. **Falta, a cargo del responsable del proyecto:** crear el servicio privado de producción en Render y poner `DICTADO_MOTOR=whisper` y `WHISPER_URL` en la API, cuando vuelva a haber base (la gratis venció; tenía datos de prueba).
 - **Dictado y planes:** hoy solo Individual Full trae el módulo `dictado` (Centro Full no). Definir si los planes de centro lo incluyen.
 - Precios de los planes: hoy en 0, falta la política comercial.
 - Alta de centros por cuenta propia (registro público con plan y cobro del servicio): hoy solo el superadmin crea centros.
@@ -106,7 +141,7 @@ La migración del rediseño está completa.
 Desde el 9 de noviembre de 2026 en **https://centro-integral.onrender.com** (Render, plan gratis, Blueprint de [render.yaml](../render.yaml); guía en [publicar.md](publicar.md)). Con datos demo y el superadmin del dueño. Se vuelve a publicar solo con cada push a `main`.
 
 - El servicio se duerme tras 15 minutos sin uso; el primer arranque tardó unos 13 minutos en levantar el contenedor.
-- La base gratis vence a los 30 días de creada (alrededor del 9 de diciembre de 2026).
+- La base gratis vence a los 30 días de creada. La primera venció el 9 de diciembre de 2026 (eran datos de prueba) y se recreó el 11 de diciembre con el mismo nombre desde el Blueprint, así que la nueva vence alrededor del 10 de enero de 2027. Para que no venza hay que pasarla a un plan pago en `render.yaml` (ver AGENTS.md).
 
 ## Cómo retomar
 

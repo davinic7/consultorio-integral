@@ -7,6 +7,8 @@ import { tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { plata } from '../../core/cobros';
 import { ahoraEn } from '../../core/fechas';
+import { CampoFormato } from '../../core/formulario/campo-formato';
+import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
 export const NOMBRE_TIPO: Record<TipoFinanciador, string> = {
   obra_social: 'Obra social',
@@ -18,13 +20,13 @@ const nuloSiVacio = (v: number | null | string) =>
   v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 
 /**
- * Obras sociales y prepagas del centro (también las coberturas estatales) con sus reglas, y el valor de la
+ * Obras sociales y prepagas del centro con sus reglas, y el valor de la
  * sesión de cada una (y de particular) con su historial. Las ven todos; las
  * administra el admin. Las órdenes y los tokens se cargan en cobros y en la ficha.
  */
 @Component({
   selector: 'app-financiadores',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CampoFormato, ResultadoAccion],
   templateUrl: './financiadores.html',
   styles: `
     .reglas {
@@ -67,6 +69,9 @@ const nuloSiVacio = (v: number | null | string) =>
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       align-items: end;
       gap: 0.75rem;
+    }
+    .form-precio .acciones {
+      grid-column: 1 / -1;
     }
   `,
 })
@@ -112,6 +117,9 @@ export class Financiadores implements OnInit {
   protected readonly editando = signal<Financiador | null>(null);
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Resultado del formulario de alta/edición, junto a su botón. */
+  protected readonly errorForm = signal<string | null>(null);
+  protected readonly guardado = signal<string | null>(null);
   protected readonly nombreTipo = NOMBRE_TIPO;
   protected readonly tipos = Object.keys(NOMBRE_TIPO) as TipoFinanciador[];
 
@@ -217,15 +225,17 @@ export class Financiadores implements OnInit {
       observaciones: v.observaciones.trim() || null,
     };
     this.guardando.set(true);
-    this.error.set(null);
+    this.errorForm.set(null);
+    this.guardado.set(null);
     try {
       const actual = this.editando();
       if (actual) await this.api.actualizar(actual.id, datos);
       else await this.api.crear(datos);
       this.cancelar();
+      this.guardado.set(actual ? 'Cambios guardados.' : 'Obra social agregada.');
       await this.cargar();
     } catch (e) {
-      this.error.set(mensajeDeError(e));
+      this.errorForm.set(mensajeDeError(e));
     } finally {
       this.guardando.set(false);
     }

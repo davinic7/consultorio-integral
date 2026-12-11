@@ -126,6 +126,149 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'P2003' });
   });
 
+  it('avisos de CUD: cada centro ve los suyos y no apuntan a un paciente ajeno', async () => {
+    const usuario = await prisma.usuario.create({
+      data: { email: 'avisos-cud@a.com', nombre: 'Avisos', passwordHash: 'x' },
+    });
+    await a.db.aviso.create({
+      data: {
+        destinatarioId: usuario.id,
+        tipo: 'cud_vencido',
+        mensaje: 'aviso de prueba',
+        pacienteId: a.paciente.id,
+      } as any,
+    });
+    expect(await a.db.aviso.count({ where: { tipo: 'cud_vencido' } })).toBe(1);
+    expect(await b.db.aviso.count({ where: { tipo: 'cud_vencido' } })).toBe(0);
+    // La clave compuesta (centro_id, paciente_id) impide cruzar centros.
+    await expect(
+      a.db.aviso.create({
+        data: {
+          destinatarioId: usuario.id,
+          tipo: 'cud_vencido',
+          mensaje: 'aviso de prueba',
+          pacienteId: b.paciente.id,
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+  });
+
+  it('Mi jornada: los turnos del día y sus notas son solo del centro', async () => {
+    const inicio = new Date('2026-03-02T13:00:00Z');
+    const fin = new Date('2026-03-02T13:45:00Z');
+    for (const c of [a, b]) {
+      const t = await c.db.turno.create({
+        data: {
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          inicio,
+          fin,
+        } as any,
+      });
+      await c.db.notaSesion.create({
+        data: {
+          turnoId: t.id,
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          texto: 'v1:cifrado',
+        } as any,
+      });
+    }
+    // La misma consulta que arma la jornada, desde el centro A.
+    const delDia = await a.db.turno.findMany({
+      where: { inicio: { lt: fin }, fin: { gt: inicio } },
+      include: { prestacion: true, _count: { select: { notasSesion: true } } },
+    });
+    expect(delDia.map((t) => t.pacienteId)).toEqual([a.paciente.id]);
+    expect(delDia[0]._count.notasSesion).toBe(1);
+    // Una nota no puede apuntar a un turno de otro centro.
+    await expect(
+      a.db.notaSesion.create({
+        data: {
+          turnoId: (await b.db.turno.findFirstOrThrow({ where: { inicio } }))
+            .id,
+          pacienteId: a.paciente.id,
+          profesionalId: a.profesional.id,
+          texto: 'v1:cifrado',
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+    // Sin rastro para los casos siguientes, que cuentan turnos.
+    for (const c of [a, b]) {
+      await c.db.notaSesion.deleteMany({ where: { turno: { inicio } } });
+      await c.db.turno.deleteMany({ where: { inicio } });
+    }
+  });
+
+  it('conciliación: sesiones facturadas y pagos del mes son solo del centro', async () => {
+    const inicio = new Date('2026-04-06T13:00:00Z');
+    const fin = new Date('2026-04-06T13:45:00Z');
+    const periodo = new Date('2026-04-01T00:00:00Z');
+    for (const c of [a, b]) {
+      const t = await c.db.turno.create({
+        data: {
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          inicio,
+          fin,
+          estadoAsistencia: 'presente',
+        } as any,
+      });
+      const p = await c.db.prestacion.create({
+        data: {
+          turnoId: t.id,
+          pacienteId: c.paciente.id,
+          profesionalId: c.profesional.id,
+          fecha: periodo,
+          periodo,
+          monto: 8000,
+          facturada: true,
+          periodoFacturacion: periodo,
+        } as any,
+      });
+      await c.db.pago.create({
+        data: {
+          prestacionId: p.id,
+          monto: 8000,
+          fecha: periodo,
+          medio: 'transferencia',
+          estado: 'cobrado',
+        } as any,
+      });
+    }
+    // Las mismas consultas que arma la conciliación, desde el centro A.
+    const delMes = await a.db.prestacion.findMany({
+      where: { periodo, anuladaEn: null },
+      include: { pagos: true },
+    });
+    expect(delMes.map((p) => p.pacienteId)).toEqual([a.paciente.id]);
+    const pagos = await a.db.pago.findMany({
+      where: {
+        estado: 'cobrado',
+        fecha: periodo,
+        prestacion: { anuladaEn: null },
+      },
+    });
+    expect(pagos).toHaveLength(1);
+    // Un pago no puede apuntar a una sesión de otro centro.
+    const deB = await b.db.prestacion.findFirstOrThrow({ where: { periodo } });
+    await expect(
+      a.db.pago.create({
+        data: {
+          prestacionId: deB.id,
+          monto: 1,
+          fecha: periodo,
+          medio: 'efectivo',
+        } as any,
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+    for (const c of [a, b]) {
+      await c.db.pago.deleteMany({ where: { fecha: periodo } });
+      await c.db.prestacion.deleteMany({ where: { periodo } });
+      await c.db.turno.deleteMany({ where: { inicio } });
+    }
+  });
+
   it('claves del dictado: cada centro ve las suyas y hay una sola vigente por persona', async () => {
     const usuario = await prisma.usuario.create({
       data: { email: 'dicta@x.com', nombre: 'Dicta', passwordHash: 'x' },

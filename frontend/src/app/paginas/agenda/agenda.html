@@ -442,6 +442,10 @@
                 </label>
               </div>
 
+              @if (avisoCudTurno(); as aviso) {
+                <p class="oc-alerta oc-alerta--aviso" role="status" data-aviso="cud">{{ aviso }}</p>
+              }
+
               @if (panel() === 'nuevo') {
                 <label class="oc-check">
                   <input type="checkbox" name="repetir" [(ngModel)]="form.repetir" />

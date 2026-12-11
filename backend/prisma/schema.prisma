@@ -43,6 +43,8 @@ enum Modulo {
   dictado
   /// Cada profesional factura con su propio CUIT (requiere facturacion_arca).
   arca_por_profesional
+  /// Asistidas contra facturadas y cobradas, por profesional y financiador.
+  conciliacion
 
   @@map("modulo")
 }
@@ -126,6 +128,16 @@ enum ModoArca {
   @@map("modo_arca")
 }
 
+/// Cómo se conecta un emisor con ARCA (docs/decisiones.md §24).
+enum ConexionArca {
+  /// Certificado del propio emisor, generado y cargado en Facturación.
+  certificado_propio
+  /// El emisor delegó el servicio de factura electrónica en el CUIT de la plataforma.
+  delegacion
+
+  @@map("conexion_arca")
+}
+
 enum EstadoFactura {
   emitida
   rechazada
@@ -177,6 +189,9 @@ model Centro {
   planId      String   @map("plan_id") @db.Uuid
   zonaHoraria String   @default("America/Argentina/Catamarca") @map("zona_horaria") @db.VarChar(60)
   activo      Boolean  @default(true)
+  /// Atiende pacientes particulares (sin obra social). Si no, un paciente sin
+  /// cobertura se muestra como dato faltante (Mi jornada).
+  atiendeParticulares Boolean @default(true) @map("atiende_particulares")
   /// Clave de datos del centro (AES-256) para cifrar notas clínicas, guardada
   /// cifrada con DATOS_CLAVE_MAESTRA. Se crea con la primera nota.
   claveDatos  String?  @map("clave_datos") @db.VarChar(200)
@@ -334,7 +349,7 @@ model Sala {
 }
 
 /// Quién paga la sesión: obra social o prepaga (también las coberturas estatales,
-/// como Incluir Salud), con las reglas
+/// como Incluir Salud) o particular, con las reglas
 /// de cada una. Las órdenes (tabla ordenes) y los tokens (en cada prestación) se
 /// cargan desde cobros.
 model Financiador {
@@ -380,12 +395,17 @@ model Paciente {
   responsableTelefono String?   @map("responsable_telefono") @db.VarChar(30)
   financiadorId       String?   @map("financiador_id") @db.Uuid
   nroAfiliado         String?   @map("nro_afiliado") @db.VarChar(40)
+  /// Certificado Único de Discapacidad: lo emite la junta evaluadora. Es un dato del
+  /// paciente, no una cobertura (las sesiones las paga su obra social o prepaga).
   tieneCud            Boolean   @default(false) @map("tiene_cud")
   cudVencimiento      DateTime? @map("cud_vencimiento") @db.Date
-  /// Qué discapacidad acredita el CUD. Dato de salud: cifrado con la clave del centro
-  /// (CifradoService.cifrarDato), solo si tiene CUD.
-  cudDiscapacidad     String?   @map("cud_discapacidad")
-  activo              Boolean   @default(true)
+  cudEmision          DateTime? @map("cud_emision") @db.Date
+  /// Diagnóstico y lo que certifica la junta, cifrado (CifradoService, contexto
+  /// "cud:<pacienteId>"). Lo leen solo los roles de ROLES_VEN_DETALLE_CUD.
+  cudDetalle          String?   @map("cud_detalle")
+  /// Último aviso de vencimiento enviado para el vencimiento actual (se limpia al cambiarlo).
+  cudAvisado          AvisoCud? @map("cud_avisado")
+  activo             Boolean   @default(true)
   creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   /// Nombre, apellido, DNI y teléfono sin tildes y en minúsculas, para buscar.
   /// Lo mantiene la app (src/common/texto.ts).
@@ -402,6 +422,7 @@ model Paciente {
   facturas      Factura[]
   notasSesion   NotaSesion[]
   borradores    BorradorNota[]
+  avisos        Aviso[]
 
   @@unique([centroId, id])
   @@unique([centroId, dni])
@@ -493,13 +514,23 @@ enum TipoAviso {
   turno_creado
   turno_movido
   turno_cancelado
+  cud_por_vencer
+  cud_vencido
 
   @@map("tipo_aviso")
 }
 
-/// Aviso para una persona del centro: cambios de agenda. Si el profesional cambia su
-/// agenda, van a admin y recepción; si otra persona se la cambia, van al profesional.
-/// Uno por destinatario, para saber quién lo leyó.
+enum AvisoCud {
+  por_vencer
+  vencido
+
+  @@map("aviso_cud")
+}
+
+/// Aviso para una persona del centro: cambios de agenda y CUD por vencer o vencidos.
+/// Si el profesional cambia su agenda, van a admin y recepción; si otra persona se la
+/// cambia, van al profesional. Los del CUD van a admin y recepción. Uno por
+/// destinatario, para saber quién lo leyó.
 model Aviso {
   id             String    @id @default(uuid(7)) @db.Uuid
   centroId       String    @map("centro_id") @db.Uuid
@@ -508,13 +539,15 @@ model Aviso {
   tipo           TipoAviso
   mensaje        String    @db.VarChar(400)
   turnoId        String?   @map("turno_id") @db.Uuid
+  pacienteId     String?   @map("paciente_id") @db.Uuid
   creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   leidoEn        DateTime? @map("leido_en") @db.Timestamptz(3)
 
-  centro       Centro   @relation(fields: [centroId], references: [id], onDelete: Cascade)
-  destinatario Usuario  @relation("AvisosRecibidos", fields: [destinatarioId], references: [id], onDelete: Cascade)
-  autor        Usuario? @relation("AvisosEnviados", fields: [autorId], references: [id], onDelete: SetNull)
-  turno        Turno?   @relation(fields: [centroId, turnoId], references: [centroId, id], onDelete: Restrict)
+  centro       Centro    @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  destinatario Usuario   @relation("AvisosRecibidos", fields: [destinatarioId], references: [id], onDelete: Cascade)
+  autor        Usuario?  @relation("AvisosEnviados", fields: [autorId], references: [id], onDelete: SetNull)
+  turno        Turno?    @relation(fields: [centroId, turnoId], references: [centroId, id], onDelete: Restrict)
+  paciente     Paciente? @relation(fields: [centroId, pacienteId], references: [centroId, id], onDelete: Cascade)
 
   @@unique([centroId, id])
   @@index([centroId, destinatarioId, leidoEn, creadoEn])
@@ -561,6 +594,8 @@ model Prestacion {
   montoManual     Boolean        @default(false) @map("monto_manual")
   /// Presentada a la obra social o con factura emitida.
   facturada       Boolean        @default(false)
+  /// Mes en que se facturó o presentó (primer día). Solo si está facturada.
+  periodoFacturacion DateTime?   @map("periodo_facturacion") @db.Date
   /// Orden de autorización que cubre la sesión (si el financiador la pide).
   ordenId         String?        @map("orden_id") @db.Uuid
   /// Token que da el paciente en cada sesión (si el financiador lo pide).
@@ -755,6 +790,11 @@ model ConfigFiscal {
   ticketModo             ModoArca? @map("ticket_modo")
   /// Solo en la fila del centro: cada profesional factura sus sesiones con sus datos.
   facturaCadaProfesional Boolean   @default(false) @map("factura_cada_profesional")
+  /// Con qué certificado se conecta a ARCA: el propio o el de la plataforma (delegación).
+  conexion               ConexionArca @default(certificado_propio)
+  /// CUIT que el superadmin aprobó para facturar por delegación. Si el CUIT de
+  /// arriba cambia, deja de coincidir y la delegación queda sin aprobar.
+  delegacionCuit         String?   @map("delegacion_cuit") @db.VarChar(11)
 
   centro      Centro       @relation(fields: [centroId], references: [id], onDelete: Cascade)
   profesional Profesional? @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Cascade)
@@ -765,6 +805,26 @@ model ConfigFiscal {
   /// asegura un índice parcial en la migración.
   @@unique([centroId, profesionalId])
   @@map("config_fiscal")
+}
+
+/// Certificado de ARCA de la plataforma, para facturar por delegación (tabla global,
+/// una fila por ambiente). La clave privada se genera en el servidor y queda cifrada.
+/// El ticket de WSAA es uno solo para todos los emisores que delegaron.
+model ProveedorArca {
+  modo             ModoArca  @id
+  /// CUIT del titular del certificado (quien recibe las delegaciones).
+  cuit             String?   @db.VarChar(11)
+  /// Nombre del certificado en ARCA ("computador fiscal"), para la guía de los centros.
+  alias            String?   @db.VarChar(60)
+  clavePrivada     String?   @map("clave_privada")
+  certificado      String?
+  certificadoVence DateTime? @map("certificado_vence") @db.Timestamptz(3)
+  ticketToken      String?   @map("ticket_token")
+  ticketSign       String?   @map("ticket_sign")
+  ticketVence      DateTime? @map("ticket_vence") @db.Timestamptz(3)
+  actualizado      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("proveedor_arca")
 }
 
 /// Factura C (monotributo) a un paciente particular por las sesiones de un mes.

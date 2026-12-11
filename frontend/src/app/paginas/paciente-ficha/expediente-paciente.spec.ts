@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NotasApi } from '../../core/api/api';
 import type { Nota } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
+import { DictadoService } from '../../core/dictado/dictado.service';
 import { ExpedientePaciente } from './expediente-paciente';
 
 const ZONA = 'America/Argentina/Catamarca';
@@ -209,5 +210,39 @@ describe('Expediente del paciente', () => {
     expect(el.querySelector('.pan__opcion[aria-pressed="true"]')?.textContent).toContain(
       'Compartida',
     );
+  });
+
+  it('con el dictado achicado, la línea de tiempo muestra el borrador en camino', async () => {
+    api.listar.mockResolvedValue([PROPIA]);
+    const { fixture, el } = await crear();
+    const dictado = TestBed.inject(DictadoService);
+    dictado.paciente.set({ id: 'pac-1', nombre: 'Lucía' });
+    dictado.fase.set('grabando');
+    dictado.segundos.set(73);
+    await refrescar(fixture);
+    expect(el.querySelector('.exp__en-camino')?.textContent).toContain('Grabando el dictado');
+    expect(el.querySelector('.exp__en-camino')?.textContent).toContain('01:13');
+
+    dictado.fase.set('transcribiendo');
+    dictado.trabajo.set({
+      id: 't1',
+      estado: 'transcribiendo',
+      duracionSeg: 100,
+      procesadoSeg: 40,
+      antes: 0,
+      dudosas: [],
+      codigo: null,
+      sinTexto: false,
+    });
+    await refrescar(fixture);
+    const tarjeta = el.querySelector('.exp__en-camino')!;
+    expect(tarjeta.textContent).toContain('Borrador en camino');
+    expect(tarjeta.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('40');
+
+    // De otro paciente, no se muestra acá.
+    dictado.paciente.set({ id: 'otro', nombre: 'X' });
+    await refrescar(fixture);
+    expect(el.querySelector('.exp__en-camino')).toBeNull();
+    dictado.fase.set('inactivo');
   });
 });

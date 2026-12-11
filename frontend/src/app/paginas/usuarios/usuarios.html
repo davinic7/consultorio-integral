@@ -43,6 +43,7 @@
       <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
         Agregar usuario
       </button>
+      <app-resultado [ok]="avisoAlta()" [error]="errorAlta()" />
     </div>
     <small class="oc-suave" style="flex-basis: 100%">
       Si la persona ya tiene cuenta (por ejemplo, en otro centro), dejá la contraseña vacía: entra
@@ -114,5 +115,22 @@
         </li>
       }
     </ul>
+  }
+
+  @if (opciones(); as o) {
+    <section class="oc-tarjeta" aria-labelledby="opciones-t">
+      <h2 id="opciones-t">Cómo trabaja el centro</h2>
+      <label class="oc-check">
+        <input
+          type="checkbox"
+          [checked]="o.atiendeParticulares"
+          (change)="cambiarOpcion({ atiendeParticulares: $any($event.target).checked })"
+        />
+        Atiende pacientes particulares (sin obra social)
+      </label>
+      <p class="oc-suave">
+        Si no, en Mi jornada un paciente sin cobertura aparece como dato que falta cargar.
+      </p>
+    </section>
   }
 </main>

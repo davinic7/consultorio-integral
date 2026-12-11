@@ -16,6 +16,7 @@ export const NOMBRE_MODULO: Record<Modulo, string> = {
   salas: 'Salas',
   dictado: 'Dictado',
   arca_por_profesional: 'ARCA por profesional',
+  conciliacion: 'Conciliación',
 };
 export const MODULOS = Object.keys(NOMBRE_MODULO) as Modulo[];
 
