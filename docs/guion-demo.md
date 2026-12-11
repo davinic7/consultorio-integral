@@ -12,7 +12,7 @@ Para mostrar Centro Integral en **https://centro-integral.onrender.com** con los
 
 1. **Panel:** turnos de hoy, anillo de asistencia, salas en tiempo real con el color de cada disciplina y el próximo turno.
 2. **Agenda → Semana:** turnos de Pablo Profesional (Psicología) y Lucía Fonseca (Fonoaudiología). Cambiar a la vista **Salas**. Arrastrar un turno a otra hora: pide confirmación y lo mueve.
-3. **Nuevo turno** desde un hueco: paciente, profesional, sala; tildar "Repetir cada semana".
+3. **Nuevo turno** desde un hueco: paciente, profesional, sala; tildar "Repetir todas las semanas".
 4. **Profesionales → Nuevo profesional:** mostrar el alta en un solo paso, con la ficha y la cuenta para entrar juntas.
 5. **Pacientes → Martina Gómez:** ficha con OSEP, orden con vencimiento y cupo, CUD, historial de asistencia.
 6. **Cobros y liquidación:** cobros del mes, conciliación y liquidación por profesional con su comprobante.
@@ -35,7 +35,7 @@ Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y
 
 ## Cierre (1 minuto)
 
-- Funciona en el celular: barra inferior con Panel, Agenda, Asistencia, Pacientes y "Más".
+- Funciona en el celular: el menú pasa a una barra abajo, con "Más" para el resto.
 - Los datos clínicos van cifrados y cada centro ve solo lo suyo.
 
 ## Lo que todavía no está listo
