@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { mensajeDeError, OpcionesCentroApi, UsuariosApi } from '../../core/api/api';
 import type { DatosMiembro, Miembro, OpcionesCentro } from '../../core/api/modelos';
@@ -50,6 +51,9 @@ export class Usuarios implements OnInit {
     email: ['', [Validators.required, Validators.email]],
     rol: ['recepcion' as Rol, Validators.required],
     password: ['', [Validators.minLength(10), Validators.maxLength(200)]],
+  });
+  protected readonly rolElegido = toSignal(this.form.controls.rol.valueChanges, {
+    initialValue: this.form.controls.rol.value,
   });
 
   ngOnInit(): void {

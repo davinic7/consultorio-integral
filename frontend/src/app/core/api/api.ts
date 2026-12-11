@@ -116,7 +116,8 @@ export class ProfesionalesApi {
       }),
     );
   }
-  crear(datos: Partial<Profesional>) {
+  /** Con cuenta, le crea la suya (o suma la que ya tiene) y la vincula en un paso. */
+  crear(datos: Partial<Profesional> & { cuenta?: { email: string; password?: string } }) {
     return firstValueFrom(this.http.post<Profesional>(`${API}/profesionales`, datos));
   }
   actualizar(id: string, datos: Partial<Profesional>) {

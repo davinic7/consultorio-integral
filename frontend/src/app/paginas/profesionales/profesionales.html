@@ -34,22 +34,77 @@
         <span>Matrícula</span>
         <input formControlName="matricula" placeholder="Opcional" />
       </label>
-      <label class="oc-campo">
-        <span>Cuenta para iniciar sesión</span>
-        <select formControlName="usuarioId">
-          <option value="">Sin cuenta</option>
-          @for (c of cuentas(); track c.usuario.id) {
-            <option [value]="c.usuario.id">{{ c.usuario.nombre }} ({{ c.usuario.email }})</option>
+      @if (editando()) {
+        <label class="oc-campo">
+          <span>Cuenta para iniciar sesión</span>
+          <select formControlName="usuarioId">
+            <option value="">Sin cuenta</option>
+            @for (c of cuentas(); track c.usuario.id) {
+              <option [value]="c.usuario.id">{{ c.usuario.nombre }} ({{ c.usuario.email }})</option>
+            }
+          </select>
+          <small class="oc-suave"
+            >Usuarios del centro con rol profesional. Con la cuenta vinculada ve sus
+            pacientes.</small
+          >
+        </label>
+      } @else {
+        <fieldset class="cuenta campo--completo">
+          <legend>¿Cómo entra al sistema?</legend>
+          <label class="oc-check">
+            <input type="radio" formControlName="modoCuenta" value="crear" />
+            <span><b>Crearle su cuenta</b>: entra con su email y la contraseña que le pases.</span>
+          </label>
+          @if (cuentasLibres().length) {
+            <label class="oc-check">
+              <input type="radio" formControlName="modoCuenta" value="existente" />
+              <span>Con una cuenta que ya está en el centro</span>
+            </label>
           }
-        </select>
-        <small class="oc-suave"
-          >Usuarios del centro con rol profesional. Con la cuenta vinculada ve sus pacientes.</small
-        >
-      </label>
-      @if (form.touched && form.invalid) {
-        <small class="oc-campo__error campo--completo">
-          Completá nombre, apellido y disciplina.
-        </small>
+          <label class="oc-check">
+            <input type="radio" formControlName="modoCuenta" value="ninguna" />
+            <span>Sin cuenta por ahora: figura en la agenda, pero no entra al sistema</span>
+          </label>
+        </fieldset>
+        @if (modoCuenta() === 'crear') {
+          <label class="oc-campo">
+            <span>Email</span>
+            <input
+              formControlName="email"
+              type="email"
+              placeholder="ana@centro.com"
+              autocomplete="off"
+            />
+          </label>
+          <label class="oc-campo">
+            <span>Contraseña inicial</span>
+            <input
+              formControlName="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="10 caracteres o más"
+            />
+          </label>
+          <small class="oc-suave campo--completo">
+            Si ya tiene cuenta (por ejemplo, en otro centro), dejá la contraseña vacía: entra con la
+            suya.
+          </small>
+        } @else if (modoCuenta() === 'existente') {
+          <label class="oc-campo">
+            <span>Cuenta</span>
+            <select formControlName="usuarioId">
+              <option value="">Elegí una cuenta</option>
+              @for (c of cuentasLibres(); track c.usuario.id) {
+                <option [value]="c.usuario.id">
+                  {{ c.usuario.nombre }} ({{ c.usuario.email }})
+                </option>
+              }
+            </select>
+          </label>
+        }
+      }
+      @if (faltante(); as mensaje) {
+        <small class="oc-campo__error campo--completo">{{ mensaje }}</small>
       }
       <div class="acciones campo--completo">
         <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">

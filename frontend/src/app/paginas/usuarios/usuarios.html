@@ -49,6 +49,12 @@
       Si la persona ya tiene cuenta (por ejemplo, en otro centro), dejá la contraseña vacía: entra
       con la suya.
     </small>
+    @if (rolElegido() === 'profesional') {
+      <small class="oc-suave" style="flex-basis: 100%">
+        ¿Es un profesional que atiende? Cargalo desde Profesionales, en «Nuevo profesional»: ahí se
+        crean su cuenta y su ficha juntas, con disciplina y matrícula.
+      </small>
+    }
     @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
       <small class="oc-campo__error">El nombre es obligatorio.</small>
     }

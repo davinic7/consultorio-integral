@@ -179,8 +179,13 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 ### 4.4 Profesionales (admin)
 
 - [ ] Crear un profesional con porcentaje 150 → el formulario no lo acepta (0 a 100).
-- [ ] Crear "Laura Fernández", Fonoaudiología, 55 % → aparece en la lista con su porcentaje.
+- [ ] Crear "Laura Fernández", Fonoaudiología, 55 %, con "Sin cuenta por ahora" → aparece en la lista con su porcentaje.
+- [ ] **Alta en un paso:** "Nuevo profesional" → nombre, apellido, disciplina y matrícula; "Crearle su cuenta" viene marcado → email nuevo y contraseña de 10 caracteres → "Profesional agregado. Entra con …". En Usuarios aparece con rol Profesional, y al entrar con ese email ve sus pacientes.
+- [ ] Mismo alta con el email de alguien que ya tiene cuenta en otro centro y la contraseña vacía → se agrega; entra con su contraseña de siempre.
+- [ ] Con el email de `recepcion@demo.local` → "Esa persona ya está en el centro con otro rol". Con un email nuevo y sin contraseña → pide la contraseña.
+- [ ] "Con una cuenta que ya está en el centro" solo aparece si hay cuentas de profesional sin ficha, y lista solo esas.
 - [ ] Editar y vincular la cuenta: en "Cuenta para iniciar sesión" solo aparecen usuarios con rol profesional.
+- [ ] En Usuarios, al elegir el rol Profesional aparece el aviso de cargarlo desde Profesionales.
 - [ ] Entrar como `recepcion@demo.local` → ve los profesionales **sin** porcentaje.
 
 ### 4.5 Pacientes (admin o recepción)
