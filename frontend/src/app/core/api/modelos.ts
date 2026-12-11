@@ -296,9 +296,17 @@ export interface BorradorNota {
 
 // ───────── Dictado ─────────
 
+/**
+ * Dónde se pasa la voz a texto: en nuestro servidor (Whisper), en el navegador de
+ * quien dicta (Web Speech API, decisiones §19) o en ningún lado.
+ */
+export type MotorDictado = 'servidor' | 'navegador' | 'apagado';
+
 export interface EstadoDictado {
-  /** Hay motor de transcripción en el servidor. */
+  /** El servidor recibe grabaciones y las transcribe. */
   disponible: boolean;
+  /** Lo elige el servidor (DICTADO_MOTOR); falta en versiones anteriores de la API. */
+  motor?: MotorDictado;
   /** Máximo de un tramo, en segundos. */
   maxSegundos: number;
 }

@@ -331,6 +331,10 @@ describe.skipIf(!url)('Dictado (e2e)', () => {
       .get('/api/v1/dictados/estado')
       .set(como('prof1@a.com'))
       .expect(200);
-    expect(res.body).toEqual({ disponible: true, maxSegundos: 600 });
+    expect(res.body).toEqual({
+      disponible: true,
+      motor: 'servidor',
+      maxSegundos: 600,
+    });
   });
 });

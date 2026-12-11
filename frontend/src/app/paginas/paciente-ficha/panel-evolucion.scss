@@ -1,5 +1,11 @@
 // Panel de nueva evolución (docs/diseno/referencia/expediente/Main.dc.html y Celular.dc.html).
 
+@keyframes titila {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 :host {
   display: block;
   flex: 1 1 360px;
@@ -36,6 +42,34 @@ h2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: 0.625rem;
+  }
+
+  // Dictado del navegador: escuchando = punto cian que titila + texto; nunca solo el color.
+  &__voz {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--oc-acento);
+    border-radius: var(--oc-radio-chico);
+  }
+
+  &__voz-punto {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 999px;
+    background: var(--oc-acento);
+    animation: titila 1.4s ease-in-out infinite;
+  }
+
+  &__voz-texto {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__dudosas {
@@ -331,5 +365,11 @@ h2 {
       border-radius: 1.75rem 1.75rem 0 0;
       padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pan__voz-punto {
+    animation: none;
   }
 }

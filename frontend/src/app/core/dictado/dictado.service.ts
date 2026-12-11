@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { DictadoApi, mensajeDeError } from '../api/api';
-import type { TrabajoDictado } from '../api/modelos';
+import type { MotorDictado, TrabajoDictado } from '../api/modelos';
 import { AuthService } from '../auth/auth.service';
 import { tieneModulo } from '../auth/modulos';
 import { aWav16k } from './audio';
@@ -142,6 +142,8 @@ export class DictadoService {
   readonly resultado = signal<ResultadoDictado | null>(null);
   /** null: todavía no se preguntó al servidor. */
   readonly disponible = signal<boolean | null>(null);
+  /** Motor que eligió el servidor; null hasta preguntarlo. */
+  readonly motor = signal<MotorDictado | null>(null);
 
   readonly casiLimite = computed(() => this.segundos() >= AVISO_SEGUNDOS);
   readonly ocupado = computed(() =>
@@ -201,14 +203,7 @@ export class DictadoService {
     this.paciente.set(paciente);
     this.turnoId = turnoId;
     this.limpiarError();
-    if (this.disponible() === null) {
-      try {
-        this.disponible.set((await this.api.estado()).disponible);
-      } catch (e) {
-        // Sin señal se puede grabar igual: queda cifrado en la cola.
-        if (!esCorte(e)) this.disponible.set(false);
-      }
-    }
+    await this.cargarEstado();
     if (this.disponible() === false) {
       this.fase.set('no_disponible');
       return;
@@ -217,6 +212,19 @@ export class DictadoService {
     if (permiso === 'denied') this.fase.set('negado');
     else if (permiso === 'granted' || yaSeExplico()) this.fase.set('listo');
     else this.fase.set('permiso');
+  }
+
+  /** Pregunta una vez al servidor si hay dictado y con qué motor. */
+  async cargarEstado(): Promise<void> {
+    if (this.disponible() !== null) return;
+    try {
+      const e = await this.api.estado();
+      this.disponible.set(e.disponible);
+      this.motor.set(e.motor ?? (e.disponible ? 'servidor' : 'apagado'));
+    } catch (e) {
+      // Sin señal se puede grabar igual: queda cifrado en la cola.
+      if (!esCorte(e)) this.disponible.set(false);
+    }
   }
 
   /** "Permitir el micrófono": el navegador pregunta; se suelta enseguida. */

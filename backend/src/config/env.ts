@@ -27,11 +27,14 @@ export const envSchema = z.object({
    */
   FRONTEND_DIR: z.string().optional(),
   /**
-   * Motor del dictado: `whisper` (servicio propio de transcripción), `simulado`
-   * (texto fijo, solo desarrollo y tests) o `apagado`. Sin definir: simulado fuera
-   * de producción y apagado en producción.
+   * Motor del dictado: `navegador` (reconocimiento de voz del navegador, que manda
+   * el audio a Google o Apple; decisiones §19), `whisper` (servicio propio de
+   * transcripción), `simulado` (texto fijo, solo desarrollo y tests) o `apagado`.
+   * Sin definir: simulado fuera de producción y apagado en producción.
    */
-  DICTADO_MOTOR: z.enum(['whisper', 'simulado', 'apagado']).optional(),
+  DICTADO_MOTOR: z
+    .enum(['navegador', 'whisper', 'simulado', 'apagado'])
+    .optional(),
   /**
    * Dirección del servicio de transcripción propio (whisper.cpp server) en la red
    * privada, por ejemplo http://whisper:8080. Obligatoria con DICTADO_MOTOR=whisper.

@@ -342,6 +342,15 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] Cerrar sesión con grabaciones sin enviar → avisa antes, y se borran del dispositivo.
 - [ ] En el log del backend aparecen solo el id del dictado, la duración y las partes, nunca texto.
 
+**Dictado del navegador** (lo que usa Render, [decisiones.md](decisiones.md) §19). Poner `DICTADO_MOTOR=navegador` en `backend/.env` y reiniciar el backend. Probar en Chrome o Safari (en el celular, con la app publicada: el micrófono pide https).
+
+- [ ] Abajo del panel del expediente dice "Si dictás, el navegador manda la voz a Google o Apple para pasarla a texto."
+- [ ] "Dictar" → pide el micrófono → se abre el texto con "Escuchando… lo que digas se suma al final." Hablar: lo que se va entendiendo aparece en gris y, al terminar cada frase, se suma al final del texto, con mayúscula después de punto o de un renglón nuevo.
+- [ ] "Dejar de dictar" corta la escucha; "Dictar · se suma al final" sigue donde quedó. Escribir a mano en el medio también funciona.
+- [ ] El borrador se guarda solo, igual que al escribir, y la evolución guardada queda como "Dictada".
+- [ ] Con el micrófono bloqueado → avisa que está bloqueado. En Firefox (no reconoce voz) no aparece "Dictar".
+- [ ] En F12 → Red, al dictar no se sube audio a la API.
+
 ### 4.12 Celular
 
 - [ ] En el navegador, abrir las herramientas de desarrollo (F12) → modo dispositivo (Ctrl+Shift+M) → iPhone o similar. El menú lateral pasa a una barra inferior (Panel, Agenda, Asistencia, Pacientes y "Más") y no hay scroll horizontal.

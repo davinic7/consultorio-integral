@@ -132,10 +132,16 @@ export class DictadoController {
     private readonly prisma: PrismaService,
   ) {}
 
+  /**
+   * `motor`: dónde se pasa la voz a texto. Con `navegador`, la pantalla usa el
+   * reconocimiento de voz del navegador y `disponible` es false (el servidor no
+   * recibe grabaciones).
+   */
   @Get('dictados/estado')
   estado() {
     return {
       disponible: this.trabajos.disponible,
+      motor: this.trabajos.tipoMotor,
       maxSegundos: MAX_SEGUNDOS,
     };
   }

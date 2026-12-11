@@ -4,6 +4,7 @@ import {
   ErrorMotor,
   interpretarWhisper,
   MotorApagado,
+  MotorNavegador,
   MotorSimulado,
   MotorWhisperServidor,
 } from './motor.js';
@@ -102,5 +103,20 @@ describe('motores de transcripción', () => {
     expect(() =>
       crearMotor({ NODE_ENV: 'development', DICTADO_MOTOR: 'whisper' }),
     ).toThrow(/WHISPER_URL/);
+  });
+
+  it('con el motor del navegador el servidor no recibe grabaciones', async () => {
+    const motor = crearMotor({
+      NODE_ENV: 'production',
+      DICTADO_MOTOR: 'navegador',
+    });
+    expect(motor).toBeInstanceOf(MotorNavegador);
+    expect(motor.tipo).toBe('navegador');
+    expect(motor.disponible).toBe(false);
+    await expect(motor.transcribir(new Uint8Array(44))).rejects.toMatchObject({
+      codigo: 'TR-00',
+    });
+    expect(crearMotor({ NODE_ENV: 'production' }).tipo).toBe('apagado');
+    expect(crearMotor({ NODE_ENV: 'development' }).tipo).toBe('servidor');
   });
 });
