@@ -20,7 +20,11 @@ const prof = (id: string, apellido: string, extra: Partial<Profesional> = {}): P
 describe('Profesionales', () => {
   const api = { listar: vi.fn(), crear: vi.fn(), actualizar: vi.fn() };
   const usuarios = { listar: vi.fn() };
-  let sesion: { rol: string; usuario: { id: string }; centro: { modulos: string[] } };
+  let sesion: {
+    rol: string;
+    usuario: { id: string };
+    centro: { modulos: string[]; plan?: { codigo: string; nombre: string } };
+  };
 
   async function crear() {
     await TestBed.configureTestingModule({
@@ -77,6 +81,21 @@ describe('Profesionales', () => {
     sesion.centro.modulos = ['agenda', 'pacientes'];
     const { el } = await crear();
     expect(botones(fila(el, 'Paz'))).toEqual(['Editar', 'Dar de baja']);
+  });
+
+  it('en un plan Individual con su ficha cargada no ofrece otro profesional', async () => {
+    sesion.centro.plan = { codigo: 'individual-full', nombre: 'Individual Full' };
+    api.listar.mockResolvedValue([prof('p1', 'Ríos', { usuarioId: 'u-admin' })]);
+    const { el } = await crear();
+    expect(el.textContent).not.toContain('Nuevo profesional');
+    expect(el.textContent).toContain('Tu plan es para un profesional que trabaja solo.');
+  });
+
+  it('en un plan Individual todavía sin ficha sí deja cargarla', async () => {
+    sesion.centro.plan = { codigo: 'individual-basico', nombre: 'Individual Básico' };
+    api.listar.mockResolvedValue([]);
+    const { el } = await crear();
+    expect(el.textContent).toContain('Nuevo profesional');
   });
 
   it('el profesional solo ve la regla de faltazo de su propia ficha', async () => {

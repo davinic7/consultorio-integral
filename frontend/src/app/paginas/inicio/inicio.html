@@ -119,56 +119,63 @@
       </div>
 
       <div class="panel-inicio__fila">
-        <!-- Salas en tiempo real -->
-        <section class="oc-tarjeta panel-inicio__salas" aria-labelledby="salas-t">
-          <div class="panel-inicio__titulo-seccion">
-            <h2 id="salas-t">Salas en tiempo real</h2>
-            <span class="panel-inicio__referencias">
-              <span><i class="ref ref--psi"></i>Psicología</span>
-              <span><i class="ref ref--to"></i>T. Ocupacional</span>
-              <span><i class="ref ref--fono"></i>Fonoaudiología</span>
-              <span><i class="ref ref--psicoped"></i>Psicopedagogía</span>
-            </span>
-          </div>
-          <div class="panel-inicio__scroll">
-            <div class="linea-tiempo">
-              <div class="linea-tiempo__horas">
-                @for (h of horas; track h) {
-                  <span>{{ h }}</span>
-                }
-              </div>
-              <div class="linea-tiempo__filas">
-                @for (f of filas(); track f.id) {
-                  <div class="linea-tiempo__fila">
-                    <span class="linea-tiempo__sala">{{ f.nombre }}</span>
-                    <div class="linea-tiempo__carril" [style.--horas]="horas.length">
-                      @for (b of f.bloques; track b.turno.id) {
-                        <a
-                          class="oc-turno linea-tiempo__bloque"
-                          [class]="b.clase"
-                          [style.left.%]="b.izquierda"
-                          [style.width.%]="b.ancho"
-                          [title]="b.turno.hora + '–' + b.turno.horaFin + ' · ' + b.turno.paciente.nombre + ' ' + b.turno.paciente.apellido + ' · ' + b.turno.profesional.apellido"
-                          [routerLink]="['/pacientes', b.turno.paciente.id]"
-                        >
-                          {{ b.texto }}
-                        </a>
-                      }
+        <!-- Salas (o lugares) en tiempo real -->
+        @if (conSalas()) {
+          <section class="oc-tarjeta panel-inicio__salas" aria-labelledby="salas-t">
+            <div class="panel-inicio__titulo-seccion">
+              <h2 id="salas-t">{{ nombreSalas() }} en tiempo real</h2>
+              <span class="panel-inicio__referencias">
+                <span><i class="ref ref--psi"></i>Psicología</span>
+                <span><i class="ref ref--to"></i>T. Ocupacional</span>
+                <span><i class="ref ref--fono"></i>Fonoaudiología</span>
+                <span><i class="ref ref--psicoped"></i>Psicopedagogía</span>
+              </span>
+            </div>
+            <div class="panel-inicio__scroll">
+              <div class="linea-tiempo">
+                <div class="linea-tiempo__horas">
+                  @for (h of horas; track h) {
+                    <span>{{ h }}</span>
+                  }
+                </div>
+                <div class="linea-tiempo__filas">
+                  @for (f of filas(); track f.id) {
+                    <div class="linea-tiempo__fila">
+                      <span class="linea-tiempo__sala">{{ f.nombre }}</span>
+                      <div class="linea-tiempo__carril" [style.--horas]="horas.length">
+                        @for (b of f.bloques; track b.turno.id) {
+                          <a
+                            class="oc-turno linea-tiempo__bloque"
+                            [class]="b.clase"
+                            [style.left.%]="b.izquierda"
+                            [style.width.%]="b.ancho"
+                            [title]="b.turno.hora + '–' + b.turno.horaFin + ' · ' + b.turno.paciente.nombre + ' ' + b.turno.paciente.apellido + ' · ' + b.turno.profesional.apellido"
+                            [routerLink]="['/pacientes', b.turno.paciente.id]"
+                          >
+                            {{ b.texto }}
+                          </a>
+                        }
+                      </div>
                     </div>
-                  </div>
-                } @empty {
-                  <p class="oc-suave">No hay salas cargadas.</p>
-                }
-                @if (lineaAhora() !== null && filas().length) {
-                  <span class="oc-ahora linea-tiempo__ahora" [style.left]="'calc(72px + (100% - 72px) * ' + lineaAhora()! / 100 + ')'" aria-hidden="true"></span>
-                }
+                  } @empty {
+                    <p class="oc-suave">
+                      Todavía no hay {{ nombreSalas().toLowerCase() }} cargados.
+                      @if (recibeAvisos()) {
+                        <a routerLink="/salas">Cargarlos</a>
+                      }
+                    </p>
+                  }
+                  @if (lineaAhora() !== null && filas().length) {
+                    <span class="oc-ahora linea-tiempo__ahora" [style.left]="'calc(72px + (100% - 72px) * ' + lineaAhora()! / 100 + ')'" aria-hidden="true"></span>
+                  }
+                </div>
               </div>
             </div>
-          </div>
-          @if (!cargando() && !conteo().total) {
-            <p class="oc-suave panel-inicio__nota">No hay turnos agendados para hoy.</p>
-          }
-        </section>
+            @if (!cargando() && !conteo().total) {
+              <p class="oc-suave panel-inicio__nota">No hay turnos agendados para hoy.</p>
+            }
+          </section>
+        }
 
         <!-- Próximo turno -->
         <section class="oc-tarjeta oc-tarjeta--destacada panel-inicio__proximo" aria-labelledby="prox-t">

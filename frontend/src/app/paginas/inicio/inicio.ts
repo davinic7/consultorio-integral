@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AvisosApi, CobrosApi, PacientesApi, SalasApi, TurnosApi } from '../../core/api/api';
 import type { Aviso, ResumenCobros, Sala, Turno } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
-import { tieneModulo } from '../../core/auth/modulos';
+import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { plata } from '../../core/cobros';
 import { colorDisciplina, iniciales } from '../../core/disciplina';
@@ -55,6 +55,9 @@ export class Inicio {
   private readonly cobrosApi = inject(CobrosApi);
 
   private readonly zona = computed(() => this.auth.sesion()?.centro?.zonaHoraria);
+  /** "Salas" en un centro; "Lugares" para quien trabaja solo. Sin el módulo, no se muestran. */
+  protected readonly conSalas = computed(() => tieneModulo(this.auth.sesion(), 'salas'));
+  protected readonly nombreSalas = computed(() => nombreSalas(this.auth.sesion()).plural);
   protected readonly recibeAvisos = computed(() =>
     puede(this.auth.sesion()?.rol, 'admin', 'recepcion'),
   );
