@@ -32,7 +32,7 @@ Con esto el sistema queda en una dirección pública (por ejemplo `https://centr
 5. **Aplicar** (*Apply*). Render crea la base, construye la imagen (unos minutos la primera vez) y arranca el servicio.
 6. **Abrir la dirección** que muestra Render (`https://centro-integral….onrender.com`).
 
-Con `CARGAR_DEMO=true` (así viene en `render.yaml`) quedan los mismos usuarios demo que en tu máquina (`admin@demo.local`, `recepcion@demo.local`, `profesional@demo.local`, `superadmin@demo.local`), con la contraseña de `DEMO_PASSWORD`. Cualquiera que conozca esa contraseña puede entrar: compartila solo con quien tenga que probar.
+Con `CARGAR_DEMO=true` (así viene en `render.yaml`) quedan los mismos usuarios demo que en tu máquina (`admin@demo.local`, `recepcion@demo.local`, `profesional@demo.local`, `independiente@demo.local`, `superadmin@demo.local`), con pacientes, agenda y evoluciones de ejemplo (ver `docs/guia-de-pruebas.md`, Usuarios demo), con la contraseña de `DEMO_PASSWORD`. Cualquiera que conozca esa contraseña puede entrar: compartila solo con quien tenga que probar.
 
 ## Después de publicar
 
