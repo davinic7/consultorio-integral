@@ -115,6 +115,10 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Arreglos chicos: el panel de inicio dice "Lugares en tiempo real" para quien trabaja solo y no muestra la sección si el plan no tiene salas; en un plan Individual con la ficha ya cargada, Profesionales no ofrece "Nuevo profesional" (explica que hace falta un plan Centro); en la agenda, si hay un solo profesional, el turno nuevo ya lo trae elegido (y con eso el lugar sugerido).
 - Tests: 3 nuevos de frontend.
 
+## Guion de demostración (11/12/2026)
+
+- [guion-demo.md](guion-demo.md): qué mostrar en unos 10 minutos con cada usuario demo, y lo que todavía no está listo (ARCA en homologación, OSEP, dictado con IA).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
