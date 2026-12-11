@@ -54,7 +54,11 @@
           <app-isotipo [tam]="30" />
         </a>
 
-        <form class="oc-buscador" role="search" (submit)="$event.preventDefault(); buscar(buscador.value)">
+        <form
+          class="oc-buscador"
+          role="search"
+          (submit)="$event.preventDefault(); buscar(buscador.value)"
+        >
           <svg
             aria-hidden="true"
             width="16"
@@ -191,6 +195,11 @@
         Cambiar de centro
       </a>
     }
+    @if (sesion.centro) {
+      <a routerLink="/avisos-celular" class="shell-popover__item" (click)="cuenta.hidePopover()">
+        App y avisos en el celular
+      </a>
+    }
     <button type="button" class="shell-popover__item" (click)="cuenta.hidePopover(); salir()">
       Salir
     </button>
@@ -259,6 +268,11 @@
         Cambiar de centro
       </a>
     }
+    @if (sesion.centro) {
+      <a routerLink="/avisos-celular" class="shell-popover__item" (click)="mas.hidePopover()">
+        App y avisos en el celular
+      </a>
+    }
     <button type="button" class="shell-popover__item" (click)="mas.hidePopover(); salir()">
       Salir
     </button>
@@ -268,4 +282,3 @@
     </div>
   </div>
 }
-

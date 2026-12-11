@@ -24,7 +24,11 @@ import { horaTexto } from '../common/tiempo.js';
 import { Prisma, Rol } from '../generated/prisma/client.js';
 import { sinCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { EnvioPushService, TransportePush, TransportePushFetch } from './envio.js';
+import {
+  EnvioPushService,
+  TransportePush,
+  TransportePushFetch,
+} from './envio.js';
 import { avisoDePrueba, nombreDispositivo } from './mensajes.js';
 import {
   AvisosProgramadosService,
@@ -89,7 +93,12 @@ export class NotificacionesService {
     const equipos = await this.prisma.suscripcionPush.findMany({
       where: { usuarioId },
       orderBy: { creadaEn: 'desc' },
-      select: { id: true, dispositivo: true, creadaEn: true, ultimoEnvio: true },
+      select: {
+        id: true,
+        dispositivo: true,
+        creadaEn: true,
+        ultimoEnvio: true,
+      },
     });
     return { clavePublica: this.envio.clavePublica(), equipos };
   }
@@ -180,15 +189,21 @@ export class NotificacionesService {
   }
 
   async prueba(usuarioId: string): Promise<{ enviados: number }> {
-    const equipos = await this.prisma.suscripcionPush.count({ where: { usuarioId } });
+    const equipos = await this.prisma.suscripcionPush.count({
+      where: { usuarioId },
+    });
     if (!equipos) {
       throw new BadRequestException(
         'Todavía no activaste los avisos en ningún equipo',
       );
     }
-    const enviados = await this.envio.enviarAUsuario(usuarioId, avisoDePrueba(), {
-      ttlSeg: 600,
-    });
+    const enviados = await this.envio.enviarAUsuario(
+      usuarioId,
+      avisoDePrueba(),
+      {
+        ttlSeg: 600,
+      },
+    );
     return { enviados };
   }
 }

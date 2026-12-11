@@ -236,6 +236,33 @@ export interface Aviso {
   autor: { id: string; nombre: string } | null;
 }
 
+/** Un equipo (celular o computadora) que recibe los avisos de la persona. */
+export interface EquipoAvisos {
+  id: string;
+  /** Ej. "Android · Chrome"; null si el navegador no lo dice. */
+  dispositivo: string | null;
+  creadaEn: string;
+  ultimoEnvio: string | null;
+}
+
+export interface EstadoAvisosCelular {
+  /** Clave pública (VAPID) para suscribir el navegador. */
+  clavePublica: string;
+  equipos: EquipoAvisos[];
+}
+
+/** Qué avisos al celular recibe cada persona en este centro (decisiones.md §31). */
+export interface PreferenciasAvisos {
+  proximaConsulta: boolean;
+  minutosAntes: number;
+  resumenDelDia: boolean;
+  /** "HH:MM", hora del centro. */
+  horaResumen: string;
+  avisosCampana: boolean;
+  /** Mostrar el nombre del paciente abreviado ("Ana G.") en la pantalla bloqueada. */
+  mostrarNombre: boolean;
+}
+
 /** Estados que se marcan a mano desde la agenda. */
 export type EstadoMarcable = Exclude<EstadoTurno, 'cancelado_profesional'>;
 

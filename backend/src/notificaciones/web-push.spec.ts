@@ -35,7 +35,13 @@ function descifrarComoNavegador(
   ]);
   const ikm = Buffer.from(hkdfSync('sha256', secreto, auth, info, 32));
   const cek = Buffer.from(
-    hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: aes128gcm\0'), 16),
+    hkdfSync(
+      'sha256',
+      ikm,
+      sal,
+      Buffer.from('Content-Encoding: aes128gcm\0'),
+      16,
+    ),
   );
   const nonce = Buffer.from(
     hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: nonce\0'), 12),
@@ -73,24 +79,32 @@ describe('Web Push', () => {
     const navegador = createECDH('prime256v1');
     navegador.generateKeys();
     const auth = randomBytes(16);
-    const contenido = Buffer.from(JSON.stringify({ titulo: 'Consulta a las 10:30' }));
+    const contenido = Buffer.from(
+      JSON.stringify({ titulo: 'Consulta a las 10:30' }),
+    );
     const cuerpo = cifrarParaNavegador(
       contenido,
       navegador.getPublicKey().toString('base64url'),
       auth.toString('base64url'),
     );
-    expect(descifrarComoNavegador(cuerpo, navegador.getPrivateKey(), auth)).toEqual(
-      contenido,
-    );
+    expect(
+      descifrarComoNavegador(cuerpo, navegador.getPrivateKey(), auth),
+    ).toEqual(contenido);
     // Otro navegador no.
     const otro = createECDH('prime256v1');
     otro.generateKeys();
-    expect(() => descifrarComoNavegador(cuerpo, otro.getPrivateKey(), auth)).toThrow();
+    expect(() =>
+      descifrarComoNavegador(cuerpo, otro.getPrivateKey(), auth),
+    ).toThrow();
   });
 
   it('rechaza claves del navegador inválidas', () => {
     expect(() =>
-      cifrarParaNavegador(Buffer.from('x'), Buffer.alloc(10).toString('base64url'), randomBytes(16).toString('base64url')),
+      cifrarParaNavegador(
+        Buffer.from('x'),
+        Buffer.alloc(10).toString('base64url'),
+        randomBytes(16).toString('base64url'),
+      ),
     ).toThrow();
   });
 
@@ -140,13 +154,23 @@ describe('Web Push', () => {
   });
 
   it('acepta solo servicios de avisos conocidos y por https', () => {
-    expect(endpointPermitido('https://fcm.googleapis.com/fcm/send/abc')).toBe(true);
+    expect(endpointPermitido('https://fcm.googleapis.com/fcm/send/abc')).toBe(
+      true,
+    );
     expect(endpointPermitido('https://web.push.apple.com/QGx')).toBe(true);
-    expect(endpointPermitido('https://updates.push.services.mozilla.com/wpush/v2/x')).toBe(true);
-    expect(endpointPermitido('https://wns2-par02p.notify.windows.com/w/?token=x')).toBe(true);
-    expect(endpointPermitido('http://fcm.googleapis.com/fcm/send/abc')).toBe(false);
+    expect(
+      endpointPermitido('https://updates.push.services.mozilla.com/wpush/v2/x'),
+    ).toBe(true);
+    expect(
+      endpointPermitido('https://wns2-par02p.notify.windows.com/w/?token=x'),
+    ).toBe(true);
+    expect(endpointPermitido('http://fcm.googleapis.com/fcm/send/abc')).toBe(
+      false,
+    );
     expect(endpointPermitido('https://fcm.googleapis.com:8443/x')).toBe(false);
-    expect(endpointPermitido('https://evilfcm.googleapis.com.example.com/x')).toBe(false);
+    expect(
+      endpointPermitido('https://evilfcm.googleapis.com.example.com/x'),
+    ).toBe(false);
     expect(endpointPermitido('https://127.0.0.1/x')).toBe(false);
     expect(endpointPermitido('https://user@fcm.googleapis.com/x')).toBe(false);
     expect(endpointPermitido('no es una url')).toBe(false);

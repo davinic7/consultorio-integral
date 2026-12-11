@@ -37,7 +37,12 @@ export function endpointPermitido(endpoint: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) {
+  if (
+    url.protocol !== 'https:' ||
+    url.port !== '' ||
+    url.username ||
+    url.password
+  ) {
     return false;
   }
   const host = url.hostname.toLowerCase();
@@ -101,7 +106,9 @@ export function encabezadoVapid(
   ahora = new Date(),
 ): string {
   const audiencia = new URL(endpoint).origin;
-  const cabecera = b64u(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const cabecera = b64u(
+    Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })),
+  );
   const cuerpo = b64u(
     Buffer.from(
       JSON.stringify({
@@ -154,10 +161,18 @@ export function cifrarParaNavegador(
     publicaNavegador,
     publicaServidor,
   ]);
-  const ikm = Buffer.from(hkdfSync('sha256', secretoEcdh, secretoAuth, infoClave, 32));
+  const ikm = Buffer.from(
+    hkdfSync('sha256', secretoEcdh, secretoAuth, infoClave, 32),
+  );
   const sal = fijos?.sal ?? randomBytes(16);
   const cek = Buffer.from(
-    hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: aes128gcm\0'), 16),
+    hkdfSync(
+      'sha256',
+      ikm,
+      sal,
+      Buffer.from('Content-Encoding: aes128gcm\0'),
+      16,
+    ),
   );
   const nonce = Buffer.from(
     hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: nonce\0'), 12),

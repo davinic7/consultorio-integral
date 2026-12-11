@@ -158,6 +158,16 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - La lectura se probó con una captura real de la credencial: saca bien todos los datos. Falta probar la tanda con varias capturas desde un celular.
 - Tests: 1 e2e nuevo (identificar, guardar, repetidos, pasar a una sesión, permisos, otro centro), tests de lectura de la credencial y de la hora, y 6 de la pantalla.
 
+## App en el celular y avisos (11/12/2026, rama `pwa-avisos-celular`)
+
+- El panel se instala en el celular como app (PWA): manifiesto, íconos y service worker propio. En Android con el botón **Instalar la app**; en iPhone desde Safari, Compartir → Agregar a inicio. Sin conexión muestra una página simple; no guarda datos de pacientes en el teléfono. Por qué así: [decisiones.md](decisiones.md) §31.
+- **Avisos al celular** (Web Push, sin dependencias nuevas): antes de cada consulta, resumen de los pacientes del día y los avisos de la campana. Cada persona los elige en **App y avisos en el celular** (menú de la cuenta, o "Más" en el celular): cuáles, cuántos minutos antes, a qué hora el resumen y si muestra el nombre del paciente (por defecto no). Puede mandarse un aviso de prueba y quitar equipos.
+- Al cerrar sesión, ese equipo deja de recibir avisos.
+- **Límite:** con el plan gratis de Render el servicio se duerme y los avisos programados salen solo mientras está despierto. Para que lleguen siempre a horario hace falta el plan Starter (US$ 7 por mes); no se cambió `render.yaml`.
+- API `GET /notificaciones`, `POST /notificaciones/suscripciones`, `POST /notificaciones/suscripciones/baja`, `DELETE /notificaciones/suscripciones/:id`, `GET` y `PUT /notificaciones/preferencias`, `POST /notificaciones/prueba`.
+- Migración `avisos_celular` (con `vuelta-atras.sql`): suscripciones, preferencias y avisos enviados; los avisos de la campana que ya existían quedan marcados como revisados para no mandarlos de golpe.
+- Tests: 6 de cifrado y firma (con el vector del RFC 8291), 5 de textos, 12 e2e (suscribir, preferencias, consultas, resumen, campana, nombres, equipos, permisos) y 1 de aislamiento entre centros; en la web, 5 de la app y 1 de la pantalla. Falta probarlo en un Android y un iPhone reales después de publicarlo.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
@@ -170,7 +180,7 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Obras sociales: leer órdenes y tokens desde fotos (la referencia usaba OCR en el navegador) y planilla de la orden en PDF.
 - Lint del backend: Windows (Control de aplicaciones) bloquea `tsgolint.exe`, el ejecutable de las reglas con tipos. Se corre `oxlint` sin `--type-aware` hasta resolverlo.
 - Agenda: horario visible configurable por centro (hoy 07:00 a 22:00). Arrastrar turnos anda con mouse; en pantallas táctiles se siguen moviendo desde el panel.
-- Avisos: hoy se consultan cada minuto; más adelante, notificaciones push en la app móvil.
+- Avisos: hoy se consultan cada minuto en la app abierta; con la app en el celular también llegan como avisos (§31).
 - Cobros: un faltazo sin aviso de un particular no genera cobro (en la referencia PHP sí se cobraba); decidir si se agrega como regla por centro.
 
 ## Desarrollo sin PostgreSQL instalado

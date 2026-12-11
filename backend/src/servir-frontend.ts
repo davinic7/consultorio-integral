@@ -8,10 +8,18 @@ import { join } from 'node:path';
  * servicio y un solo dominio, sin CORS, y la web usa /api/v1 igual que en desarrollo.
  *
  * - Archivos con hash en el nombre (main-ABC123.js): caché de un año.
- * - index.html: sin caché, para que cada versión nueva se vea al recargar.
+ * - index.html, sw.js y manifest.webmanifest: sin caché, para que cada versión
+ *   nueva se vea al recargar y el celular actualice la app instalada.
  * - Cualquier otra ruta que no sea /api (ej. /agenda) devuelve index.html y la
  *   resuelve el router de Angular.
  */
+const SIN_CACHE = [
+  '.html',
+  '/sw.js',
+  '/manifest.webmanifest',
+  '/app/apple-touch-icon.png',
+];
+
 export function servirFrontend(app: NestExpressApplication, dir: string): void {
   const index = join(dir, 'index.html');
   if (!existsSync(index)) {
@@ -23,7 +31,10 @@ export function servirFrontend(app: NestExpressApplication, dir: string): void {
     maxAge: '1y',
     immutable: true,
     setHeaders: (res, ruta) => {
-      if (ruta.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      if (SIN_CACHE.some((fin) => ruta.endsWith(fin)))
+        res.setHeader('Cache-Control', 'no-cache');
+      if (ruta.endsWith('.webmanifest'))
+        res.setHeader('Content-Type', 'application/manifest+json');
     },
   });
 

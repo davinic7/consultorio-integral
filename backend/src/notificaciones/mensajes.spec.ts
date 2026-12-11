@@ -34,9 +34,9 @@ describe('Textos de los avisos al celular', () => {
       url: '/asistencia',
       etiqueta: 'consulta-t1',
     });
-    expect(avisoProximaConsulta({ ...base, minutosQueFaltan: 120 }).cuerpo).toBe(
-      'En 2 horas',
-    );
+    expect(
+      avisoProximaConsulta({ ...base, minutosQueFaltan: 120 }).cuerpo,
+    ).toBe('En 2 horas');
   });
 
   it('resumen del día', () => {
@@ -52,7 +52,11 @@ describe('Textos de los avisos al celular', () => {
   });
 
   it('aviso de la campana sin detalle por defecto', () => {
-    const aviso = { id: 'a1', tipo: TipoAviso.cud_vencido, mensaje: 'El CUD de Pérez, Juan venció' };
+    const aviso = {
+      id: 'a1',
+      tipo: TipoAviso.cud_vencido,
+      mensaje: 'El CUD de Pérez, Juan venció',
+    };
     expect(avisoDeCampana(aviso, false)).toEqual({
       titulo: 'Un CUD venció',
       cuerpo: 'Abrí Avisos para ver el detalle.',

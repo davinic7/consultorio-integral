@@ -1,0 +1,65 @@
+.avisos-celular {
+  max-width: 44rem;
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 1rem;
+  }
+
+  h3 {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+.pasos {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  .oc-campo {
+    max-width: 16rem;
+    margin-left: 1.75rem;
+  }
+}
+
+.nota {
+  font-size: 0.8125rem;
+  margin-left: 1.75rem;
+}
+
+.estado--ok {
+  color: var(--oc-ok-texto);
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}

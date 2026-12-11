@@ -91,7 +91,13 @@ export class EnvioPushService {
   ): Promise<number> {
     const suscripciones = await this.prisma.suscripcionPush.findMany({
       where: { usuarioId },
-      select: { id: true, endpoint: true, p256dh: true, auth: true, fallas: true },
+      select: {
+        id: true,
+        endpoint: true,
+        p256dh: true,
+        auth: true,
+        fallas: true,
+      },
     });
     let entregados = 0;
     for (const s of suscripciones) {
@@ -101,7 +107,13 @@ export class EnvioPushService {
   }
 
   private async enviarA(
-    s: { id: string; endpoint: string; p256dh: string; auth: string; fallas: number },
+    s: {
+      id: string;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      fallas: number;
+    },
     aviso: AvisoCelular,
     opciones: OpcionesEnvio,
   ): Promise<boolean> {
@@ -119,7 +131,11 @@ export class EnvioPushService {
       estado = await this.transporte.enviar(
         s.endpoint,
         {
-          Authorization: encabezadoVapid(s.endpoint, this.vapid(), this.contacto()),
+          Authorization: encabezadoVapid(
+            s.endpoint,
+            this.vapid(),
+            this.contacto(),
+          ),
           'Content-Encoding': 'aes128gcm',
           'Content-Type': 'application/octet-stream',
           TTL: String(Math.max(0, Math.round(opciones.ttlSeg))),
@@ -141,14 +157,18 @@ export class EnvioPushService {
     // 404 y 410: el navegador ya no tiene esa suscripción (desinstaló, revocó el permiso).
     if (estado === 404 || estado === 410 || s.fallas + 1 >= MAX_FALLAS) {
       await this.prisma.suscripcionPush.deleteMany({ where: { id: s.id } });
-      this.log.log(`suscripción ${idEndpoint(s.endpoint)} quitada (estado ${estado})`);
+      this.log.log(
+        `suscripción ${idEndpoint(s.endpoint)} quitada (estado ${estado})`,
+      );
       return false;
     }
     await this.prisma.suscripcionPush.updateMany({
       where: { id: s.id },
       data: { fallas: { increment: 1 } },
     });
-    this.log.warn(`aviso no entregado a ${idEndpoint(s.endpoint)} (estado ${estado})`);
+    this.log.warn(
+      `aviso no entregado a ${idEndpoint(s.endpoint)} (estado ${estado})`,
+    );
     return false;
   }
 }

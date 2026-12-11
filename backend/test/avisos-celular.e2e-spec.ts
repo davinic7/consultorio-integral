@@ -2,7 +2,12 @@ import 'dotenv/config';
 import { TODOS_LOS_MODULOS } from './ayudas.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { createDecipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto';
+import {
+  createDecipheriv,
+  createECDH,
+  hkdfSync,
+  randomBytes,
+} from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { hashPassword } from '../src/auth/password.js';
@@ -53,10 +58,22 @@ class Navegador {
     ]);
     const ikm = Buffer.from(hkdfSync('sha256', secreto, this.auth, info, 32));
     const cek = Buffer.from(
-      hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: aes128gcm\0'), 16),
+      hkdfSync(
+        'sha256',
+        ikm,
+        sal,
+        Buffer.from('Content-Encoding: aes128gcm\0'),
+        16,
+      ),
     );
     const nonce = Buffer.from(
-      hkdfSync('sha256', ikm, sal, Buffer.from('Content-Encoding: nonce\0'), 12),
+      hkdfSync(
+        'sha256',
+        ikm,
+        sal,
+        Buffer.from('Content-Encoding: nonce\0'),
+        12,
+      ),
     );
     const d = createDecipheriv('aes-128-gcm', cek, nonce);
     d.setAuthTag(cifrado.subarray(cifrado.length - 16));
@@ -69,10 +86,17 @@ class Navegador {
 }
 
 class TransporteDePrueba extends TransportePush {
-  enviados: { endpoint: string; encabezados: Record<string, string>; cuerpo: Buffer }[] =
-    [];
+  enviados: {
+    endpoint: string;
+    encabezados: Record<string, string>;
+    cuerpo: Buffer;
+  }[] = [];
   respuesta = 201;
-  async enviar(endpoint: string, encabezados: Record<string, string>, cuerpo: Buffer) {
+  async enviar(
+    endpoint: string,
+    encabezados: Record<string, string>,
+    cuerpo: Buffer,
+  ) {
     this.enviados.push({ endpoint, encabezados, cuerpo });
     return this.respuesta;
   }
@@ -94,7 +118,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
   const enMin = (m: number) => new Date(AHORA.getTime() + m * 60_000);
 
   const http = () => request(app.getHttpServer());
-  const como = (quien: string) => ({ Authorization: `Bearer ${tokens[quien]}` });
+  const como = (quien: string) => ({
+    Authorization: `Bearer ${tokens[quien]}`,
+  });
   const recibidos = (nav: Navegador) =>
     transporte.enviados
       .filter((e) => e.endpoint === nav.endpoint)
@@ -128,7 +154,12 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       'TRUNCATE centros, planes, usuarios RESTART IDENTITY CASCADE',
     );
     const plan = await prisma.plan.create({
-      data: { codigo: 'full', nombre: 'Full', precioMensual: 0, modulos: TODOS_LOS_MODULOS },
+      data: {
+        codigo: 'full',
+        nombre: 'Full',
+        precioMensual: 0,
+        modulos: TODOS_LOS_MODULOS,
+      },
     });
     const a = await prisma.centro.create({
       data: { nombre: 'A', slug: 'a', planId: plan.id, zonaHoraria: 'UTC' },
@@ -144,7 +175,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       ['recep@a.com', a.id, Rol.recepcion],
       ['admin@b.com', b.id, Rol.admin],
     ] as const) {
-      const u = await prisma.usuario.create({ data: { email, nombre: email, passwordHash } });
+      const u = await prisma.usuario.create({
+        data: { email, nombre: email, passwordHash },
+      });
       usuarios[email] = u.id;
       await prisma.miembro.create({ data: { centroId, usuarioId: u.id, rol } });
     }
@@ -160,7 +193,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       })
     ).id;
     ids.sala = (
-      await prisma.sala.create({ data: { centroId: a.id, nombre: 'Consultorio 2' } })
+      await prisma.sala.create({
+        data: { centroId: a.id, nombre: 'Consultorio 2' },
+      })
     ).id;
     ids.ana = (
       await prisma.paciente.create({
@@ -197,7 +232,10 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
   });
 
   it('da la clave pública para suscribirse y arranca sin equipos', async () => {
-    const r = await http().get('/api/v1/notificaciones').set(como('prof@a.com')).expect(200);
+    const r = await http()
+      .get('/api/v1/notificaciones')
+      .set(como('prof@a.com'))
+      .expect(200);
     expect(Buffer.from(r.body.clavePublica, 'base64url')).toHaveLength(65);
     expect(r.body.equipos).toEqual([]);
     await http().get('/api/v1/notificaciones').expect(401);
@@ -231,7 +269,10 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       .set(como('prof@a.com'))
       .send(celProf.suscripcion())
       .expect(201);
-    const r = await http().get('/api/v1/notificaciones').set(como('prof@a.com')).expect(200);
+    const r = await http()
+      .get('/api/v1/notificaciones')
+      .set(como('prof@a.com'))
+      .expect(200);
     expect(r.body.equipos).toHaveLength(1);
   });
 
@@ -304,7 +345,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
 
   it('con "mostrar nombre", el aviso lleva el nombre abreviado', async () => {
     const pref = (
-      await http().get('/api/v1/notificaciones/preferencias').set(como('prof@a.com'))
+      await http()
+        .get('/api/v1/notificaciones/preferencias')
+        .set(como('prof@a.com'))
     ).body;
     await http()
       .put('/api/v1/notificaciones/preferencias')
@@ -333,14 +376,20 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
 
     const hora = new Date('2030-03-05T07:31:00Z');
     expect((await programados.revisar(hora)).resumenes).toBe(1);
-    const resumen = recibidos(celProf).find((a) => a.etiqueta.startsWith('resumen'))!;
+    const resumen = recibidos(celProf).find((a) =>
+      a.etiqueta.startsWith('resumen'),
+    )!;
     expect(resumen).toMatchObject({
       titulo: 'Hoy tenés 2 consultas',
       cuerpo: 'La primera a las 10:00 y la última a las 15:00.',
     });
-    expect((await programados.revisar(new Date('2030-03-05T09:00:00Z'))).resumenes).toBe(0);
+    expect(
+      (await programados.revisar(new Date('2030-03-05T09:00:00Z'))).resumenes,
+    ).toBe(0);
     // Recepción no atiende: no recibe resumen.
-    expect(recibidos(celRecep).filter((a) => a.etiqueta.startsWith('resumen'))).toEqual([]);
+    expect(
+      recibidos(celRecep).filter((a) => a.etiqueta.startsWith('resumen')),
+    ).toEqual([]);
   });
 
   it('manda los avisos nuevos de la campana sin el detalle, y no los viejos', async () => {
@@ -373,7 +422,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       }),
     ]);
     expect(
-      await prisma.aviso.count({ where: { centroId: ids.a, pushRevisadoEn: null } }),
+      await prisma.aviso.count({
+        where: { centroId: ids.a, pushRevisadoEn: null },
+      }),
     ).toBe(0);
     transporte.enviados = [];
     expect((await programados.revisar(ahora)).campana).toBe(0);
@@ -386,19 +437,29 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       .expect(200);
     expect(r.body).toEqual({ enviados: 1 });
     expect(recibidos(celProf)[0].titulo).toBe('Avisos activados');
-    await http().post('/api/v1/notificaciones/prueba').set(como('admin@b.com')).expect(400);
+    await http()
+      .post('/api/v1/notificaciones/prueba')
+      .set(como('admin@b.com'))
+      .expect(400);
   });
 
   it('si el servicio responde 410, se quita la suscripción', async () => {
     transporte.respuesta = 410;
-    await http().post('/api/v1/notificaciones/prueba').set(como('recep@a.com')).expect(200);
+    await http()
+      .post('/api/v1/notificaciones/prueba')
+      .set(como('recep@a.com'))
+      .expect(200);
     expect(
-      await prisma.suscripcionPush.count({ where: { usuarioId: usuarios['recep@a.com'] } }),
+      await prisma.suscripcionPush.count({
+        where: { usuarioId: usuarios['recep@a.com'] },
+      }),
     ).toBe(0);
   });
 
   it('cada persona quita solo sus equipos', async () => {
-    const { body } = await http().get('/api/v1/notificaciones').set(como('prof@a.com'));
+    const { body } = await http()
+      .get('/api/v1/notificaciones')
+      .set(como('prof@a.com'));
     const id = body.equipos[0].id;
     expect(body.equipos[0].dispositivo).toBe('Android · Chrome');
     await http()
@@ -410,7 +471,9 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
       .set(como('prof@a.com'))
       .send({ endpoint: celProf.endpoint })
       .expect(204);
-    const despues = await http().get('/api/v1/notificaciones').set(como('prof@a.com'));
+    const despues = await http()
+      .get('/api/v1/notificaciones')
+      .set(como('prof@a.com'));
     expect(despues.body.equipos).toEqual([]);
   });
 
@@ -430,7 +493,10 @@ describe.skipIf(!url)('Avisos al celular (e2e)', () => {
     await programados.revisar(new Date('2030-03-20T12:00:00Z'));
     expect(
       await prisma.avisoPushEnviado.count({
-        where: { centroId: ids.a, enviadoEn: { lt: new Date('2030-03-17T12:00:00Z') } },
+        where: {
+          centroId: ids.a,
+          enviadoEn: { lt: new Date('2030-03-17T12:00:00Z') },
+        },
       }),
     ).toBe(0);
   });

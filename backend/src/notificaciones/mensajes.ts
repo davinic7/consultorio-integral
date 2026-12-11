@@ -108,7 +108,9 @@ function recortar(texto: string, max = 240): string {
 }
 
 /** "Android · Chrome", "iPhone · Safari"… a partir del user agent, para la lista de equipos. */
-export function nombreDispositivo(userAgent: string | undefined): string | null {
+export function nombreDispositivo(
+  userAgent: string | undefined,
+): string | null {
   if (!userAgent) return null;
   const ua = userAgent;
   const sistema = /iPhone/.test(ua)

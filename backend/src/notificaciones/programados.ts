@@ -285,7 +285,8 @@ export class AvisosProgramadosService
             : null,
         })),
       );
-      const hastaPrimera = (turnos[0].inicio.getTime() - ahora.getTime()) / 1000;
+      const hastaPrimera =
+        (turnos[0].inicio.getTime() - ahora.getTime()) / 1000;
       if (
         await this.envio.enviarAUsuario(usuarioId, aviso, {
           ttlSeg: Math.max(60, hastaPrimera),
@@ -325,7 +326,8 @@ export class AvisosProgramadosService
     let enviados = 0;
     for (const a of avisos) {
       if (!activos.has(a.destinatarioId)) continue;
-      if (ahora.getTime() - a.creadoEn.getTime() > VIGENCIA_CAMPANA_MS) continue;
+      if (ahora.getTime() - a.creadoEn.getTime() > VIGENCIA_CAMPANA_MS)
+        continue;
       const p = prefs(a.destinatarioId);
       if (!p.avisosCampana) continue;
       if (
