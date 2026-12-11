@@ -109,6 +109,12 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Datos demo: los tres lugares de Consultorio Inés con dirección, su horario de lunes a viernes y sus turnos en el lugar que corresponde.
 - Tests: 4 e2e nuevos (`abm.e2e-spec.ts`) y el caso del seed en `planes-limites.e2e-spec.ts`; 9 de frontend (horario, salas y agenda).
 
+## Recorrido por rol antes de la demostración (11/12/2026, rama `recorrido-por-rol`)
+
+- Se pidió cada pantalla de la API con los usuarios demo (superadmin, admin, recepción, profesional en sus dos centros e independiente): ninguna respondió con error del servidor.
+- Arreglos chicos: el panel de inicio dice "Lugares en tiempo real" para quien trabaja solo y no muestra la sección si el plan no tiene salas; en un plan Individual con la ficha ya cargada, Profesionales no ofrece "Nuevo profesional" (explica que hace falta un plan Centro); en la agenda, si hay un solo profesional, el turno nuevo ya lo trae elegido (y con eso el lugar sugerido).
+- Tests: 3 nuevos de frontend.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

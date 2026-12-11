@@ -185,6 +185,21 @@ describe('Agenda', () => {
     expect(agenda.form.salaId).toBe('s2');
   });
 
+  it('con un solo profesional, el turno nuevo ya lo trae elegido', async () => {
+    const { fixture } = await crear();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const agenda = fixture.componentInstance as any;
+    await agenda.abrirNuevo(HOY, '10:00');
+    expect(agenda.form.profesionalId).toBe('pr1');
+    profesionales.listar.mockResolvedValue([
+      profesional(false),
+      { ...profesional(false), id: 'pr2', apellido: 'Paz' },
+    ]);
+    agenda.profesionales.set(await profesionales.listar());
+    await agenda.abrirNuevo(HOY, '10:00');
+    expect(agenda.form.profesionalId).toBe('');
+  });
+
   async function marcarConAviso(faltazoActivo: boolean, respuesta: boolean) {
     profesionales.listar.mockResolvedValue([profesional(faltazoActivo)]);
     turnos.marcarAsistencia.mockResolvedValue(turno({ estado: 'ausente_con_aviso' }));
