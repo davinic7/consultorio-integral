@@ -109,6 +109,10 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Datos demo: los tres lugares de Consultorio Inés con dirección, su horario de lunes a viernes y sus turnos en el lugar que corresponde.
 - Tests: 4 e2e nuevos (`abm.e2e-spec.ts`) y el caso del seed en `planes-limites.e2e-spec.ts`; 9 de frontend (horario, salas y agenda).
 
+## Guion de demostración (11/12/2026)
+
+- [guion-demo.md](guion-demo.md): qué mostrar en unos 10 minutos con cada usuario demo, y lo que todavía no está listo (ARCA en homologación, OSEP, dictado con IA).
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.
