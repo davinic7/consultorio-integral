@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { mensajeDeError, ProfesionalesApi, UsuariosApi } from '../../core/api/api';
 import type { Miembro, Profesional } from '../../core/api/modelos';
@@ -9,10 +10,27 @@ import { AcuerdoProfesional } from './acuerdo-profesional';
 import { ReglaFaltazoForm } from './regla-faltazo';
 import { ResultadoAccion } from '../../core/formulario/resultado-accion';
 
+type ModoCuenta = 'crear' | 'existente' | 'ninguna';
+
 @Component({
   selector: 'app-profesionales',
   imports: [ReactiveFormsModule, AcuerdoProfesional, ReglaFaltazoForm, ResultadoAccion],
   templateUrl: './profesionales.html',
+  styles: `
+    .cuenta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .cuenta legend {
+      margin-bottom: 0.25rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+  `,
 })
 export class Profesionales implements OnInit {
   private readonly api = inject(ProfesionalesApi);
@@ -53,6 +71,20 @@ export class Profesionales implements OnInit {
     disciplina: ['', [Validators.required, Validators.maxLength(80)]],
     matricula: ['', Validators.maxLength(40)],
     usuarioId: [''],
+    /** Alta: crearle la cuenta (por defecto), usar una que ya está en el centro o ninguna. */
+    modoCuenta: ['crear' as ModoCuenta],
+    email: ['', [Validators.email, Validators.maxLength(160)]],
+    password: ['', [Validators.minLength(10), Validators.maxLength(200)]],
+  });
+  protected readonly modoCuenta = toSignal(this.form.controls.modoCuenta.valueChanges, {
+    initialValue: this.form.controls.modoCuenta.value,
+  });
+  /** Qué falta para guardar (se muestra después de intentar). */
+  protected readonly faltante = signal<string | null>(null);
+  /** Cuentas del centro que todavía no tienen ficha de profesional. */
+  protected readonly cuentasLibres = computed(() => {
+    const usadas = new Set(this.profesionales().map((p) => p.usuarioId));
+    return this.cuentas().filter((c) => !usadas.has(c.usuario.id));
   });
 
   ngOnInit(): void {
@@ -95,6 +127,7 @@ export class Profesionales implements OnInit {
   protected nuevo(): void {
     this.editando.set(null);
     this.form.reset();
+    this.faltante.set(null);
     this.formAbierto.set(true);
     this.error.set(null);
     this.errorForm.set(null);
@@ -108,7 +141,11 @@ export class Profesionales implements OnInit {
       disciplina: p.disciplina,
       matricula: p.matricula ?? '',
       usuarioId: p.usuarioId ?? '',
+      modoCuenta: 'existente',
+      email: '',
+      password: '',
     });
+    this.faltante.set(null);
     this.formAbierto.set(true);
     this.error.set(null);
   }
@@ -132,8 +169,26 @@ export class Profesionales implements OnInit {
     this.errorForm.set(null);
   }
 
+  /** Lo que falta completar, según cómo va a entrar al sistema. */
+  private validar(): string | null {
+    const c = this.form.controls;
+    if (c.nombre.invalid || c.apellido.invalid || c.disciplina.invalid || c.matricula.invalid) {
+      return 'Completá nombre, apellido y disciplina.';
+    }
+    if (this.editando()) return null;
+    const modo = c.modoCuenta.value;
+    if (modo === 'crear') {
+      if (!c.email.value.trim() || c.email.invalid) return 'Ingresá un email válido.';
+      if (c.password.invalid) return 'La contraseña necesita al menos 10 caracteres.';
+    }
+    if (modo === 'existente' && !c.usuarioId.value) return 'Elegí la cuenta.';
+    return null;
+  }
+
   protected async guardar(): Promise<void> {
-    if (this.form.invalid) {
+    const falta = this.validar();
+    this.faltante.set(falta);
+    if (falta) {
       this.form.markAllAsTouched();
       return;
     }
@@ -141,14 +196,28 @@ export class Profesionales implements OnInit {
     this.errorForm.set(null);
     this.guardado.set(null);
     try {
-      const { usuarioId, ...resto } = this.form.getRawValue();
-      const datos = { ...resto, usuarioId: usuarioId || null };
+      const { usuarioId, modoCuenta, email, password, ...resto } = this.form.getRawValue();
       const actual = this.editando();
-      if (actual) await this.api.actualizar(actual.id, datos);
-      else await this.api.crear(datos);
+      let aviso = 'Cambios guardados.';
+      if (actual) {
+        await this.api.actualizar(actual.id, { ...resto, usuarioId: usuarioId || null });
+      } else if (modoCuenta === 'crear') {
+        await this.api.crear({
+          ...resto,
+          cuenta: { email: email.trim(), ...(password ? { password } : {}) },
+        });
+        aviso = `Profesional agregado. Entra con ${email.trim().toLowerCase()}.`;
+      } else {
+        await this.api.crear({
+          ...resto,
+          usuarioId: modoCuenta === 'existente' ? usuarioId : null,
+        });
+        aviso = 'Profesional agregado.';
+      }
       this.cerrar();
-      this.guardado.set(actual ? 'Cambios guardados.' : 'Profesional agregado.');
+      this.guardado.set(aviso);
       await this.cargar();
+      if (modoCuenta === 'crear' && !actual) await this.cargarCuentas();
     } catch (e) {
       this.errorForm.set(mensajeDeError(e));
     } finally {

@@ -187,6 +187,85 @@ describe.skipIf(!url)('ABM de salas, profesionales y pacientes (e2e)', () => {
         .expect(400);
     });
 
+    it('crea la ficha y la cuenta en un solo paso', async () => {
+      const res = await http()
+        .post('/api/v1/profesionales')
+        .set(como('admin@a.com'))
+        .send({
+          nombre: 'Lucía',
+          apellido: 'Zabala',
+          disciplina: 'Fonoaudiología',
+          matricula: 'MP 77',
+          cuenta: { email: 'Lucia@A.com', password: 'clave-nueva-123' },
+        })
+        .expect(201);
+      const usuario = await prisma.usuario.findUniqueOrThrow({
+        where: { email: 'lucia@a.com' },
+        include: { miembros: true },
+      });
+      expect(res.body.usuarioId).toBe(usuario.id);
+      expect(usuario.nombre).toBe('Lucía Zabala');
+      expect(usuario.miembros.map((m) => m.rol)).toEqual([Rol.profesional]);
+      const login = await http()
+        .post('/api/v1/auth/login')
+        .send({ email: 'lucia@a.com', password: 'clave-nueva-123' })
+        .expect(200);
+      expect(login.body.accessToken).toBeTruthy();
+    });
+
+    it('con una cuenta de otro centro la suma como profesional, sin tocar su clave', async () => {
+      const res = await http()
+        .post('/api/v1/profesionales')
+        .set(como('admin@a.com'))
+        .send({
+          nombre: 'Bea',
+          apellido: 'Zurita',
+          disciplina: 'Psicología',
+          cuenta: { email: 'admin@b.com' },
+        })
+        .expect(201);
+      const miembro = await prisma.miembro.findFirstOrThrow({
+        where: { usuarioId: res.body.usuarioId, centro: { slug: 'a' } },
+      });
+      expect(miembro.rol).toBe(Rol.profesional);
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email: 'admin@b.com', password: CLAVE })
+        .expect(200);
+    });
+
+    it('rechaza cuentas nuevas sin clave, otros roles, fichas repetidas y los dos modos juntos', async () => {
+      const base = { nombre: 'X', apellido: 'Y', disciplina: 'Z' };
+      const alta = (extra: object) =>
+        http()
+          .post('/api/v1/profesionales')
+          .set(como('admin@a.com'))
+          .send({ ...base, ...extra });
+      await alta({ cuenta: { email: 'sinclave@a.com' } }).expect(400);
+      expect(
+        await prisma.usuario.count({ where: { email: 'sinclave@a.com' } }),
+      ).toBe(0);
+      await alta({ cuenta: { email: 'recep@a.com' } }).expect(409);
+      await alta({ cuenta: { email: 'lucia@a.com' } }).expect(409);
+      await alta({
+        cuenta: { email: 'otra@a.com', password: 'clave-nueva-123' },
+        usuarioId: usuarioProfId,
+      }).expect(400);
+    });
+
+    it('solo el admin da de alta con cuenta', async () => {
+      await http()
+        .post('/api/v1/profesionales')
+        .set(como('recep@a.com'))
+        .send({
+          nombre: 'X',
+          apellido: 'Y',
+          disciplina: 'Z',
+          cuenta: { email: 'nadie@a.com', password: 'clave-nueva-123' },
+        })
+        .expect(403);
+    });
+
     it('el acuerdo de alquiler solo lo ven el admin y el propio profesional', async () => {
       await http()
         .put(`/api/v1/profesionales/${profId}/acuerdos/2026-01`)

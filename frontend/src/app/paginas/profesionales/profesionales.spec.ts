@@ -88,34 +88,111 @@ describe('Profesionales', () => {
     expect(botones(fila(el, 'Paz'))).toEqual([]);
   });
 
-  it('crea un profesional y vincula la cuenta elegida', async () => {
-    api.crear.mockResolvedValue(prof('p3', 'Luna'));
-    const { fixture, el } = await crear();
+  /** Abre el formulario de alta y completa nombre, apellido y disciplina. */
+  async function abrirAlta() {
+    const ctx = await crear();
     (
-      Array.from(el.querySelectorAll('button')).find((b) =>
+      Array.from(ctx.el.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Nuevo profesional'),
       ) as HTMLButtonElement
     ).click();
-    fixture.detectChanges();
-    const form = el.querySelector('form')!;
-    const campos = Array.from(form.querySelectorAll('input')) as HTMLInputElement[];
+    ctx.fixture.detectChanges();
+    const form = ctx.el.querySelector('form')!;
     const valores = ['Pía', 'Luna', 'Fonoaudiología', ''];
-    campos.slice(0, 4).forEach((c, i) => {
-      c.value = valores[i];
+    valores.forEach((v, i) => {
+      const c = form.querySelectorAll('input')[i] as HTMLInputElement;
+      c.value = v;
       c.dispatchEvent(new Event('input'));
     });
-    const cuenta = form.querySelector('select') as HTMLSelectElement;
-    cuenta.value = cuenta.options[1].value;
-    cuenta.dispatchEvent(new Event('change'));
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    const escribir = (nombre: string, valor: string) => {
+      const c = form.querySelector(`[formControlName="${nombre}"]`) as HTMLInputElement;
+      c.value = valor;
+      c.dispatchEvent(new Event('input'));
+    };
+    const elegirModo = (modo: string) => {
+      (form.querySelector(`input[type="radio"][value="${modo}"]`) as HTMLInputElement).click();
+      ctx.fixture.detectChanges();
+    };
+    const enviar = async () => {
+      form.dispatchEvent(new Event('submit'));
+      await ctx.fixture.whenStable();
+      ctx.fixture.detectChanges();
+    };
+    return { ...ctx, form, escribir, elegirModo, enviar };
+  }
+  const datos = { nombre: 'Pía', apellido: 'Luna', disciplina: 'Fonoaudiología', matricula: '' };
+
+  it('por defecto le crea la cuenta junto con la ficha, en un paso', async () => {
+    api.crear.mockResolvedValue(prof('p3', 'Luna'));
+    const { el, escribir, enviar } = await abrirAlta();
+    expect(
+      (el.querySelector('input[type="radio"][value="crear"]') as HTMLInputElement).checked,
+    ).toBe(true);
+    escribir('email', ' Pia@Centro.com ');
+    escribir('password', 'una-clave-larga');
+    await enviar();
     expect(api.crear).toHaveBeenCalledWith({
-      nombre: 'Pía',
-      apellido: 'Luna',
-      disciplina: 'Fonoaudiología',
-      matricula: '',
-      usuarioId: 'u-prof',
+      ...datos,
+      cuenta: { email: 'Pia@Centro.com', password: 'una-clave-larga' },
     });
+    expect(el.textContent).toContain('Entra con pia@centro.com');
+  });
+
+  it('si ya tiene cuenta, se puede dejar la contraseña vacía', async () => {
+    api.crear.mockResolvedValue(prof('p3', 'Luna'));
+    const { escribir, enviar } = await abrirAlta();
+    escribir('email', 'pia@otro.com');
+    await enviar();
+    expect(api.crear).toHaveBeenCalledWith({ ...datos, cuenta: { email: 'pia@otro.com' } });
+  });
+
+  it('pide un email válido y una contraseña de 10 caracteres', async () => {
+    const { el, escribir, enviar } = await abrirAlta();
+    await enviar();
+    expect(el.textContent).toContain('Ingresá un email válido.');
+    escribir('email', 'pia@centro.com');
+    escribir('password', 'corta');
+    await enviar();
+    expect(el.textContent).toContain('al menos 10 caracteres');
+    expect(api.crear).not.toHaveBeenCalled();
+  });
+
+  it('vincula una cuenta del centro que todavía no tiene ficha', async () => {
+    usuarios.listar.mockResolvedValue([
+      {
+        id: 'm1',
+        rol: 'profesional',
+        activo: true,
+        usuario: { id: 'u-prof', email: 'rios@centro.com', nombre: 'Ríos', activo: true },
+      },
+      {
+        id: 'm2',
+        rol: 'profesional',
+        activo: true,
+        usuario: { id: 'u-libre', email: 'pia@centro.com', nombre: 'Pía Luna', activo: true },
+      },
+    ]);
+    api.crear.mockResolvedValue(prof('p3', 'Luna'));
+    const { form, elegirModo, enviar } = await abrirAlta();
+    elegirModo('existente');
+    const cuenta = form.querySelector('select') as HTMLSelectElement;
+    // Ríos ya tiene su ficha: solo se ofrece la cuenta libre.
+    expect(Array.from(cuenta.options).map((o) => o.value)).toEqual(['', 'u-libre']);
+    cuenta.value = 'u-libre';
+    cuenta.dispatchEvent(new Event('change'));
+    await enviar();
+    expect(api.crear).toHaveBeenCalledWith({ ...datos, usuarioId: 'u-libre' });
+  });
+
+  it('sin cuenta, figura solo en la agenda', async () => {
+    api.crear.mockResolvedValue(prof('p3', 'Luna'));
+    const { el, elegirModo, enviar } = await abrirAlta();
+    // Sin cuentas libres no se ofrece «una cuenta que ya está».
+    expect(el.querySelector('input[type="radio"][value="existente"]')).toBeNull();
+    elegirModo('ninguna');
+    expect(el.querySelector('[formControlName="email"]')).toBeNull();
+    await enviar();
+    expect(api.crear).toHaveBeenCalledWith({ ...datos, usuarioId: null });
   });
 
   it('no guarda sin nombre, apellido y disciplina', async () => {
@@ -139,21 +216,9 @@ describe('Profesionales', () => {
         error: { message: 'El plan Individual permite hasta 1 profesional activo' },
       }),
     );
-    const { fixture, el } = await crear();
-    (
-      Array.from(el.querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('Nuevo profesional'),
-      ) as HTMLButtonElement
-    ).click();
-    fixture.detectChanges();
-    const campos = Array.from(el.querySelectorAll('form input')) as HTMLInputElement[];
-    ['A', 'B', 'C'].forEach((v, i) => {
-      campos[i].value = v;
-      campos[i].dispatchEvent(new Event('input'));
-    });
-    el.querySelector('form')!.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    const { el, elegirModo, enviar } = await abrirAlta();
+    elegirModo('ninguna');
+    await enviar();
     expect(el.querySelector('[role=alert]')?.textContent).toContain(
       'permite hasta 1 profesional activo',
     );
