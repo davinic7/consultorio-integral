@@ -40,7 +40,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export const MAX_FOTO = 2_000_000;
 const FOTOS_POR_MIN = 60;
 
-const muyGrande = () =>
+export const muyGrande = () =>
   new PayloadTooLargeException('La foto es demasiado grande (máximo 2 MB)');
 
 /** Tipo de imagen según sus primeros bytes. null: no es JPEG, PNG ni WebP. */
@@ -80,7 +80,8 @@ export class FotosCargaService {
     usuarioId: string,
     destino:
       | { tipo: 'orden'; ordenId: string }
-      | { tipo: 'token'; prestacionId: string },
+      | { tipo: 'token'; prestacionId: string }
+      | { tipo: 'guardado'; tokenGuardadoId: string },
     imagen: Buffer,
   ) {
     const mime = tipoDeImagen(imagen);
@@ -96,6 +97,12 @@ export class FotosCargaService {
         select: { id: true },
       });
       if (!o) throw new NotFoundException('Orden no encontrada');
+    } else if (destino.tipo === 'guardado') {
+      const t = await db.tokenGuardado.findUnique({
+        where: { id: destino.tokenGuardadoId },
+        select: { id: true },
+      });
+      if (!t) throw new NotFoundException('Token no encontrado');
     } else {
       const s = await db.prestacion.findUnique({
         where: { id: destino.prestacionId },
@@ -114,8 +121,10 @@ export class FotosCargaService {
     const donde =
       destino.tipo === 'orden'
         ? { ordenId: destino.ordenId }
-        : { prestacionId: destino.prestacionId };
-    // Una por orden y una por sesión: la nueva reemplaza a la anterior.
+        : destino.tipo === 'guardado'
+          ? { tokenGuardadoId: destino.tokenGuardadoId }
+          : { prestacionId: destino.prestacionId };
+    // Una por orden, por sesión y por token guardado: la nueva reemplaza a la anterior.
     await db.$transaction(async (tx) => {
       await tx.fotoCarga.deleteMany({ where: donde });
       await tx.fotoCarga.create({
@@ -133,7 +142,13 @@ export class FotosCargaService {
         }),
       });
     });
-    return { id, tipo: destino.tipo, ...donde, mime, tamano: imagen.length };
+    return {
+      id,
+      tipo: destino.tipo === 'orden' ? 'orden' : 'token',
+      ...donde,
+      mime,
+      tamano: imagen.length,
+    };
   }
 
   async ver(centroId: string, id: string) {

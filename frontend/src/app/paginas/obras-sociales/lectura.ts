@@ -10,6 +10,8 @@ export interface PacienteParaLeer {
   id: string;
   dni: string | null;
   nroAfiliado: string | null;
+  /** Para avisar si el nombre de la captura no coincide con la ficha. */
+  apellido?: string;
 }
 
 export interface LecturaOrden {
@@ -174,18 +176,33 @@ export interface LecturaToken {
   token: string;
   afiliado: string;
   dni: string;
+  /** Como lo muestra la credencial: APELLIDO, NOMBRES. */
   nombre: string;
+  /** Fecha de nacimiento (AAAA-MM-DD). Vacía: no se leyó. */
+  nacimiento: string;
+  /** Hora del celular en la barra de arriba (HH:MM). Vacía: no se leyó. */
+  hora: string;
+  /** Segundos que le quedaban al token ("Se renovará en 01:12"). */
+  quedan: number | null;
 }
 
+const HORA = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
+
 /**
- * Saca token, afiliado, DNI y nombre de la captura de la credencial virtual. El
- * token son 6 caracteres hexadecimales (ej. 9BF208) y es el texto más grande:
- * se descartan los números del afiliado, del DNI y de la fecha de nacimiento.
+ * Saca de la captura de la credencial de OSEP el token, el afiliado, el DNI, el
+ * nombre, la fecha de nacimiento, la hora del celular y lo que le quedaba al
+ * token. El token son 6 caracteres hexadecimales (ej. 9BF208) y es el texto más
+ * grande: se descartan los números del afiliado, del DNI y de la fecha de nacimiento.
+ * La hora es la de la barra del celular: la que está arriba de "Credenciales".
  */
 export function leerToken(texto: string, palabras: PalabraLeida[]): LecturaToken {
   const af = texto.match(/(\d{2})\s*-\s*(\d{4,8})\s*-\s*(\d{2})/);
   const dni = texto.match(/Documento\D{0,4}(\d[\d.]{6,10})/i);
   const nom = texto.match(/Nombre\s+([^\n]+?)(\s+segundos)?\s*$/im);
+  const nac =
+    texto.match(/nacimiento\D{0,6}(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})/i) ??
+    texto.match(/(\d{2})\/(\d{2})\/(19\d{2}|20\d{2})/);
+  const quedan = texto.match(/renovar\S{0,2}\s*en\s*(\d{1,2})\s*[:.]\s*([0-5]\d)/i);
   const dniTxt = dni ? digitos(dni[1]) : '';
   const otros = `${af?.[0] ?? ''} ${dniTxt} ${digitos(texto.match(/\d{2}\/\d{2}\/\d{4}/)?.[0])}`;
   const candidatos = palabras
@@ -198,12 +215,125 @@ export function leerToken(texto: string, palabras: PalabraLeida[]): LecturaToken
     }))
     .filter((w) => /^[0-9A-F]{6}$/.test(w.t) && !(/^\d+$/.test(w.t) && otros.includes(w.t)))
     .sort((a, b) => b.h - a.h);
+  let nacimiento = '';
+  if (nac) {
+    const [d, m, a] = [Number(nac[1]), Number(nac[2]), Number(nac[3])];
+    if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && a >= 1900 && a <= 2099) nacimiento = iso(d, m, a);
+  }
   return {
     token: candidatos[0]?.t ?? '',
     afiliado: af ? `${af[1]}-${af[2]}-${af[3]}` : '',
     dni: dniTxt,
     nombre: nom ? nom[1]!.replace(/;/g, ',').trim() : '',
+    nacimiento,
+    hora: horaDelCelular(palabras),
+    quedan: quedan ? Number(quedan[1]) * 60 + Number(quedan[2]) : null,
   };
+}
+
+/** La hora de la barra del celular: arriba del título de la pantalla. */
+function horaDelCelular(palabras: PalabraLeida[]): string {
+  const tope = Math.min(
+    ...palabras.filter((w) => /credencial|token|titular/i.test(w.text)).map((w) => w.bbox.y0),
+  );
+  if (!Number.isFinite(tope)) return '';
+  const arriba = palabras
+    .filter((w) => w.bbox.y1 <= tope && HORA.test(w.text.trim()))
+    .sort((a, b) => a.bbox.y0 - b.bbox.y0)[0];
+  const m = arriba?.text.trim().match(HORA);
+  return m ? `${m[1]!.padStart(2, '0')}:${m[2]}` : '';
+}
+
+const sinTildes = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * El nombre leído trae alguna palabra del apellido de la ficha (sin tildes). Sin
+ * apellido en la ficha o sin nombre leído no hay con qué comparar: se da por bueno.
+ */
+function mismoApellido(apellido: string | undefined, leido: string | null | undefined): boolean {
+  const palabras = sinTildes(apellido ?? '')
+    .split(/[^a-zñ]+/)
+    .filter((w) => w.length >= 3);
+  if (!palabras.length || !leido?.trim()) return true;
+  const texto = sinTildes(leido);
+  return palabras.some((w) => texto.includes(w));
+}
+
+const capitalizar = (s: string) =>
+  s
+    .toLocaleLowerCase('es')
+    .replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('es'));
+
+/** "PEREZ GOMEZ, ANA LAURA" → apellido "Perez Gomez", nombre "Ana Laura". */
+export function separarNombre(completo: string): { apellido: string; nombre: string } {
+  const limpio = completo.replace(/\s+/g, ' ').trim();
+  const coma = limpio.indexOf(',');
+  if (coma >= 0)
+    return {
+      apellido: capitalizar(limpio.slice(0, coma).trim()),
+      nombre: capitalizar(limpio.slice(coma + 1).trim()),
+    };
+  const [apellido = '', ...resto] = limpio.split(' ');
+  return { apellido: capitalizar(apellido), nombre: capitalizar(resto.join(' ')) };
+}
+
+/** Cuándo se sacó la captura y de dónde sale ese dato. */
+export interface MomentoCaptura {
+  /** AAAA-MM-DD */
+  fecha: string;
+  /** HH:MM. Vacía: no se sabe. */
+  hora: string;
+  /** Fecha y hora con zona (ISO 8601), para guardar. null: solo se sabe el día. */
+  instante: string | null;
+  /** nombre: la fecha sale del nombre del archivo (la pone el celular); archivo: de su fecha de modificación. */
+  fuente: 'nombre' | 'archivo';
+}
+
+const dos = (n: number) => String(n).padStart(2, '0');
+
+function conZona(fecha: string, hora: string): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const [h, mi] = hora.split(':').map(Number);
+  return new Date(a!, m! - 1, d!, h, mi).toISOString();
+}
+
+/**
+ * Fecha y hora de una captura. El día sale del nombre del archivo cuando lo trae
+ * (Screenshot_20261125-205012, IMG-20261125-WA0081 de WhatsApp) y si no, de la
+ * fecha del archivo. La hora: la del nombre, si no la de la barra del celular, y
+ * si no la del archivo cuando es del mismo día. Sirve para ordenar y mostrar; no
+ * cambia la fecha de ninguna sesión.
+ */
+export function momentoDeCaptura(
+  archivo: { name: string; lastModified: number },
+  horaLeida: string,
+): MomentoCaptura {
+  const mod = new Date(archivo.lastModified);
+  const diaArchivo = `${mod.getFullYear()}-${dos(mod.getMonth() + 1)}-${dos(mod.getDate())}`;
+  const horaArchivo = `${dos(mod.getHours())}:${dos(mod.getMinutes())}`;
+  const valida = (a: number, m: number, d: number) =>
+    a >= 2020 && a <= 2099 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  const conHora = archivo.name.match(
+    /(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})[-_ ](\d{2})[-_.:]?(\d{2})[-_.:]?(\d{2})/,
+  );
+  const soloDia = archivo.name.match(/(?:^|\D)(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})(?:\D|$)/);
+  let fecha = diaArchivo;
+  let hora = '';
+  let fuente: MomentoCaptura['fuente'] = 'archivo';
+  if (conHora && valida(+conHora[1]!, +conHora[2]!, +conHora[3]!) && +conHora[4]! < 24) {
+    fecha = `${conHora[1]}-${conHora[2]}-${conHora[3]}`;
+    hora = `${conHora[4]}:${conHora[5]}`;
+    fuente = 'nombre';
+  } else if (soloDia && valida(+soloDia[1]!, +soloDia[2]!, +soloDia[3]!)) {
+    fecha = `${soloDia[1]}-${soloDia[2]}-${soloDia[3]}`;
+    fuente = 'nombre';
+  }
+  if (!hora) hora = horaLeida || (fecha === diaArchivo ? horaArchivo : '');
+  return { fecha, hora, instante: hora ? conZona(fecha, hora) : null, fuente };
 }
 
 export interface SesionParaToken {
@@ -216,12 +346,20 @@ export interface SesionParaToken {
   estadoCarga: string;
 }
 
-export type EstadoCaptura = 'ok' | 'duplicado' | 'sin_paciente' | 'sin_sesion' | 'invalido';
+/**
+ * ok: va a una sesión. guardar: el paciente no tiene sesión sin token, así que se
+ * guarda con él hasta que la tenga. revisar: se encontró por afiliado o DNI pero el
+ * nombre no coincide con la ficha; se confirma eligiendo al paciente.
+ */
+export type EstadoCaptura =
+  'ok' | 'guardar' | 'revisar' | 'duplicado' | 'sin_paciente' | 'invalido';
 
 export interface CapturaParaUbicar {
   token: string;
   afiliado?: string | null;
   dni?: string | null;
+  /** Nombre leído (APELLIDO, NOMBRES), para controlar que sea el de la ficha. */
+  nombre?: string | null;
   /** Elegido a mano. */
   pacienteId?: string | null;
   /** Sesión elegida a mano. */
@@ -244,8 +382,11 @@ export const limpiarToken = (t: string | null | undefined) =>
  * Ubica cada captura en una sesión: busca al paciente por n.º de afiliado (solo
  * dígitos), si no por DNI, y le da el token a su primera sesión del mes sin token
  * y sin cargar. Las capturas llegan de la más vieja a la más nueva. Un token que
- * el paciente ya tiene se marca repetido. Igual que el emparejamiento del servidor
- * para tokens pegados como texto (presentacion-reglas.ts).
+ * el paciente ya tiene se marca repetido. Si el paciente no tiene sesión libre, el
+ * token se guarda con él; si el nombre leído no es el de la ficha, se pide revisar.
+ * Las sesiones son las registradas, con su fecha real: nunca se inventa una. Igual
+ * que el emparejamiento del servidor para tokens pegados como texto
+ * (presentacion-reglas.ts).
  */
 export function ubicarCapturas(
   capturas: CapturaParaUbicar[],
@@ -259,6 +400,7 @@ export function ubicarCapturas(
     if (digitos(p.dni)) porDni.set(digitos(p.dni), p.id);
   }
   const ids = new Set(pacientes.map((p) => p.id));
+  const apellidos = new Map(pacientes.map((p) => [p.id, p.apellido ?? '']));
   const usados = new Map<string, Set<string>>();
   for (const s of sesiones) {
     if (!s.token) continue;
@@ -303,12 +445,14 @@ export function ubicarCapturas(
     };
     if (!/^[0-9A-Z]{4,12}$/.test(token)) return { ...r, estado: 'invalido' };
     if (!pacienteId || !ids.has(pacienteId)) return { ...r, estado: 'sin_paciente' };
+    if (por !== 'manual' && !mismoApellido(apellidos.get(pacienteId), c.nombre))
+      return { ...r, estado: 'revisar' };
     const suyos = usados.get(pacienteId) ?? new Set<string>();
     usados.set(pacienteId, suyos);
     if (suyos.has(token)) return { ...r, estado: 'duplicado' };
     suyos.add(token);
     const sesion = manual ?? libres.get(pacienteId)?.shift();
-    if (!sesion) return { ...r, estado: 'sin_sesion' };
+    if (!sesion) return { ...r, estado: 'guardar' };
     return { ...r, prestacionId: sesion.prestacionId, fecha: sesion.fecha };
   });
 }

@@ -356,7 +356,12 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] **Por profesional:** órdenes, sesiones, cargadas, sin cargar, con faltantes y rechazadas de cada uno.
 - [ ] **Reglas y valores** → editar OSEP → los campos nuevos (habituales por semana, máximo por mes, sesiones por orden, edad sin token, días para cargar, dónde partir la autorización, carga asistida y pasos) se guardan y se ven como etiquetas.
 - [ ] **Desde el celular, Pedidos de orden → Fotos de órdenes** → "Elegir fotos" → elegir varias de la galería → cada una muestra la foto y lo que leyó (paciente, número, fecha, sesiones). Corregir lo que haga falta → **Guardar** → la orden del paciente queda con número y aparece "Ver orden". La primera vez tarda más (baja el lector).
-- [ ] **Carga asistida → Capturas de token** → "Elegir capturas" → elegir varias → cada una dice a qué paciente y sesión va ("Lista"); "Ya estaba cargado", "Elegí el paciente" o "Sobra: no hay sesión sin token" cuando corresponde, y se puede elegir a mano. **Guardar** → la sesión queda con el token y "Ver captura".
+- [ ] **Carga asistida → Capturas de token** → "Elegir capturas" → elegir varias capturas de la credencial → cada una muestra "Captura del dd/mm/aaaa a las hh:mm", lo leído (nombre, afiliado, DNI, nacimiento) y a qué paciente y sesión va ("Lista"). "Ya estaba cargado" o "Elegí o da de alta al paciente" cuando corresponde, y se puede elegir a mano. **Guardar** → la sesión queda con el token y "Ver captura".
+- [ ] Dos capturas del mismo paciente: la de fecha más vieja va a la sesión más vieja.
+- [ ] Una captura de un paciente sin sesión sin token dice "Se guarda con el paciente" → **Guardar** → "Guardado con …, para su próxima sesión". Al volver a la pantalla aparece "Guardado antes, esperando una sesión" con "Sin sesión todavía"; cuando el paciente tiene una sesión sin token dice "Lista" y **Guardar** la pasa a esa sesión. "Borrar este token" lo quita.
+- [ ] Una captura con el afiliado de un paciente y otro apellido dice "¿Es este paciente? Confirmalo" y no se guarda hasta tocar "Sí, es …" o elegir otro.
+- [ ] Una captura de alguien que no está en el sistema ofrece "Dar de alta a Apellido, Nombre" → queda creado en esa obra social con DNI, afiliado y nacimiento.
+- [ ] Un paciente sin afiliado o sin nacimiento en la ficha dice "Al guardar se completa su ficha: …" → después de guardar, la ficha los tiene.
 - [ ] "Ver orden" o "Ver captura" → se abre la imagen; "Cerrar" o Escape la cierra. Subir otra foto para la misma orden reemplaza la anterior.
 - [ ] Con `profesional@demo.local` no se ven estas opciones.
 

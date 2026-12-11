@@ -3,8 +3,10 @@
     <div>
       <div class="lector__titulo">Capturas de token</div>
       <p class="oc-suave nota">
-        Elegí las capturas que mandaron los pacientes. Se leen en este dispositivo y cada token va a
-        la primera sesión del mes sin token de ese paciente; revisá y guardá.
+        Elegí todas las capturas de la credencial que tengas en la galería. Se leen en este
+        dispositivo: cada una se reconoce por el n.º de afiliado o el DNI y el token va a la primera
+        sesión registrada de ese paciente que no tiene token. Si todavía no tiene sesión, el token
+        queda guardado con el paciente para cuando la tenga.
       </p>
     </div>
     <label class="oc-btn oc-btn--primario subir">
@@ -28,6 +30,8 @@
           <a [href]="c.url" target="_blank" rel="noopener">
             <img [src]="c.url" alt="Captura del token" />
           </a>
+        } @else if (c.guardadoId) {
+          <div class="foto__vacia oc-suave">Sin captura</div>
         } @else {
           <div class="foto__vacia oc-suave">Preparando…</div>
         }
@@ -35,11 +39,18 @@
       <div class="foto__datos">
         @if (c.leyendo) {
           <p class="oc-suave" aria-live="polite">{{ c.aviso }}</p>
-        } @else if (c.guardada) {
+        } @else if (c.guardada === 'sesion') {
           <p class="oc-estado oc-estado--ok">
-            Guardado · {{ nombrePaciente(u?.pacienteId ?? null) || 'Sesión' }}
+            Guardado en la sesión · {{ nombrePaciente(c.pacienteId) }}
+          </p>
+        } @else if (c.guardada === 'paciente') {
+          <p class="oc-estado oc-estado--ok">
+            Guardado con {{ nombrePaciente(c.pacienteId) }}, para su próxima sesión
           </p>
         } @else {
+          @if (c.guardadoId) {
+            <div class="oc-suave nota">Guardado antes, esperando una sesión</div>
+          }
           <div class="foto__fila">
             <label class="oc-campo corto">
               Token
@@ -47,6 +58,7 @@
                 class="oc-mono"
                 [ngModel]="c.lectura.token"
                 (ngModelChange)="cambiarToken(c, $event)"
+                [disabled]="!!c.guardadoId"
                 autocapitalize="characters"
                 autocomplete="off"
                 spellcheck="false"
@@ -55,14 +67,26 @@
             @if (u) {
               <span
                 class="oc-estado"
-                [class.oc-estado--ok]="u.estado === 'ok'"
-                [class.oc-estado--aviso]="u.estado === 'duplicado' || u.estado === 'sin_sesion'"
+                [class.oc-estado--ok]="u.estado === 'ok' || u.estado === 'guardar'"
+                [class.oc-estado--aviso]="u.estado === 'duplicado' || u.estado === 'revisar'"
                 [class.oc-estado--error]="u.estado === 'sin_paciente' || u.estado === 'invalido'"
               >
-                {{ nombreEstado[u.estado] }}
+                {{
+                  u.estado === 'guardar' && c.guardadoId
+                    ? 'Sin sesión todavía'
+                    : nombreEstado[u.estado]
+                }}
               </span>
             }
           </div>
+          @if (c.momento) {
+            <div class="oc-suave nota">
+              Captura {{ cuando(c.momento) }}
+              @if (c.momento.fuente === 'archivo') {
+                (según el archivo)
+              }
+            </div>
+          }
           @if (c.lectura.nombre || c.lectura.afiliado || c.lectura.dni) {
             <div class="oc-suave nota">
               Leído: {{ c.lectura.nombre }}
@@ -72,21 +96,52 @@
               @if (c.lectura.dni) {
                 · DNI {{ c.lectura.dni }}
               }
+              @if (c.lectura.nacimiento) {
+                · nac. {{ dmy(c.lectura.nacimiento) }}
+              }
             </div>
           }
-          <label class="oc-campo">
-            Paciente
-            <select
-              [ngModel]="c.pacienteId || u?.pacienteId || ''"
-              (ngModelChange)="cambiarPaciente(c, $event)"
+          @if (u?.estado === 'revisar') {
+            <p class="oc-alerta oc-alerta--aviso">
+              El afiliado o el DNI coincide con {{ nombrePaciente(u?.pacienteId) }}, pero el nombre
+              leído es otro. Si es esa persona, confirmalo; si no, elegí a otro paciente.
+            </p>
+            <button
+              type="button"
+              class="oc-btn oc-btn--chico"
+              (click)="cambiarPaciente(c, u?.pacienteId ?? '')"
             >
-              <option value="">Elegí el paciente</option>
-              @for (p of pacientes(); track p.id) {
-                <option [value]="p.id">{{ p.apellido }}, {{ p.nombre }}</option>
-              }
-            </select>
-          </label>
-          @if (u?.pacienteId) {
+              Sí, es {{ nombrePaciente(u?.pacienteId) }}
+            </button>
+          }
+          @if (u?.estado === 'sin_paciente' && paraAlta(c); as alta) {
+            <p class="oc-suave nota">No está en el sistema.</p>
+            <button
+              type="button"
+              class="oc-btn oc-btn--chico"
+              (click)="darDeAlta(c)"
+              [disabled]="ocupado()"
+            >
+              Dar de alta a {{ alta.apellido }}, {{ alta.nombre }}
+            </button>
+          }
+          @if (!c.guardadoId) {
+            <label class="oc-campo">
+              Paciente
+              <select
+                [ngModel]="c.pacienteId || u?.pacienteId || ''"
+                (ngModelChange)="cambiarPaciente(c, $event)"
+              >
+                <option value="">Elegí el paciente</option>
+                @for (p of pacientes(); track p.id) {
+                  <option [value]="p.id">{{ p.apellido }}, {{ p.nombre }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <div class="nota">Paciente: {{ nombrePaciente(c.pacienteId) }}</div>
+          }
+          @if (u?.pacienteId && sesionesDe(c, u).length) {
             <label class="oc-campo">
               Sesión
               <select
@@ -102,6 +157,9 @@
               </select>
             </label>
           }
+          @if (accion(c, u) && camposACompletar(c, u?.pacienteId); as campos) {
+            <div class="oc-suave nota">Al guardar se completa su ficha: {{ campos }}.</div>
+          }
           @if (c.error) {
             <p class="oc-alerta oc-alerta--error" role="alert">{{ c.error }}</p>
           }
@@ -111,7 +169,7 @@
             (click)="quitar(c)"
             [disabled]="ocupado()"
           >
-            Quitar
+            {{ c.guardadoId ? 'Borrar este token' : 'Quitar' }}
           </button>
         }
       </div>

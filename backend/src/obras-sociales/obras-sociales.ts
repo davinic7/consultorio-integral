@@ -38,6 +38,11 @@ import { CruceController, CruceService } from './cruce.js';
 import { FotosCargaController, FotosCargaService } from './fotos.js';
 import { pdfPlanilla } from './planilla-pdf.js';
 import {
+  instanteCaptura,
+  TokensGuardadosController,
+  TokensGuardadosService,
+} from './tokens-guardados.js';
+import {
   edadEn,
   partesAutorizacion,
   plazoCarga,
@@ -70,6 +75,8 @@ export const marcarCargaSchema = z
             ? v.replace(/[^0-9A-Za-z]/g, '').toUpperCase() || null
             : null,
       ),
+    /** Cuándo se generó el token, según la captura (decisiones.md §30). */
+    tokenCapturadoEn: instanteCaptura.nullable().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, 'sin cambios');
 export type MarcarCargaDto = z.infer<typeof marcarCargaSchema>;
@@ -105,6 +112,7 @@ const SELECT_SESION = {
   periodo: true,
   fechaDeclarada: true,
   token: true,
+  tokenCapturadoEn: true,
   estadoCarga: true,
   cargadaEn: true,
   motivoRechazo: true,
@@ -235,6 +243,7 @@ export class ObrasSocialesService {
             foto: s.orden.foto?.id ?? null,
           },
           token: s.token,
+          tokenCapturadoEn: s.tokenCapturadoEn,
           captura: s.captura?.id ?? null,
           sinToken: f.requiereToken && sinTokenPorEdad(f, nac, fecha),
           estadoCarga: s.estadoCarga,
@@ -298,6 +307,11 @@ export class ObrasSocialesService {
     if (s.anuladaEn) throw new BadRequestException('La sesión está anulada');
     const data: Prisma.PrestacionUpdateInput = {};
     if (dto.token !== undefined) data.token = dto.token;
+    // La hora va con el token: sin token no queda; un token escrito a mano no la tiene.
+    if (dto.token === null) data.tokenCapturadoEn = null;
+    else if (dto.tokenCapturadoEn !== undefined)
+      data.tokenCapturadoEn = dto.tokenCapturadoEn;
+    else if (dto.token !== undefined) data.tokenCapturadoEn = null;
     if (dto.estadoCarga) {
       data.estadoCarga = dto.estadoCarga;
       data.motivoRechazo =
@@ -327,6 +341,7 @@ export class ObrasSocialesService {
       select: {
         id: true,
         token: true,
+        tokenCapturadoEn: true,
         estadoCarga: true,
         cargadaEn: true,
         motivoRechazo: true,
@@ -728,7 +743,17 @@ export class ObrasSocialesController {
 
 @Module({
   imports: [NotasModule],
-  controllers: [ObrasSocialesController, FotosCargaController, CruceController],
-  providers: [ObrasSocialesService, FotosCargaService, CruceService],
+  controllers: [
+    ObrasSocialesController,
+    FotosCargaController,
+    CruceController,
+    TokensGuardadosController,
+  ],
+  providers: [
+    ObrasSocialesService,
+    FotosCargaService,
+    CruceService,
+    TokensGuardadosService,
+  ],
 })
 export class ObrasSocialesModule {}

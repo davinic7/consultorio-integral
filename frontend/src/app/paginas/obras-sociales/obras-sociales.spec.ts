@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ObrasSocialesApi, OrdenesApi } from '../../core/api/api';
+import { ObrasSocialesApi, OrdenesApi, PacientesApi } from '../../core/api/api';
 import type {
   CargaObraSocial,
   ObraSocialTablero,
@@ -74,6 +74,7 @@ function sesion(extra: Partial<SesionCarga> = {}): SesionCarga {
       foto: null,
     },
     token: 'AB12',
+    tokenCapturadoEn: null,
     captura: null,
     sinToken: false,
     estadoCarga: 'pendiente',
@@ -130,6 +131,7 @@ describe('Obras sociales', () => {
     subirFotoOrden: vi.fn(),
     subirCaptura: vi.fn(),
     cruce: vi.fn(),
+    tokensGuardados: vi.fn(),
   };
   const ordenes = { crear: vi.fn(), actualizar: vi.fn() };
 
@@ -139,6 +141,7 @@ describe('Obras sociales', () => {
     api.tablero.mockResolvedValue([OSEP, PREPAGA]);
     api.marcar.mockResolvedValue({});
     api.resumen.mockResolvedValue([]);
+    api.tokensGuardados.mockResolvedValue([]);
     api.cruce.mockResolvedValue({
       financiador: {
         id: 'f1',
@@ -163,6 +166,7 @@ describe('Obras sociales', () => {
         provideRouter([]),
         { provide: ObrasSocialesApi, useValue: api },
         { provide: OrdenesApi, useValue: ordenes },
+        { provide: PacientesApi, useValue: {} },
         {
           provide: AuthService,
           useValue: {
