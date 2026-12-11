@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { PacientesApi, ProfesionalesApi, SalasApi, TurnosApi } from '../../core/api/api';
+import {
+  HorariosApi,
+  PacientesApi,
+  ProfesionalesApi,
+  SalasApi,
+  TurnosApi,
+} from '../../core/api/api';
 import type { Profesional, Turno } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
-import { hoyEn, sumarDias } from '../../core/fechas';
+import { diaSemana, hoyEn, sumarDias } from '../../core/fechas';
 import { Agenda } from './agenda';
 
 const ZONA = 'America/Argentina/Catamarca';
@@ -47,14 +53,17 @@ describe('Agenda', () => {
   };
   const profesionales = { listar: vi.fn() };
   const salas = { listar: vi.fn() };
+  const horarios = { listar: vi.fn() };
   const pacientes = { listar: vi.fn(), obtener: vi.fn() };
   let modulos: string[];
+  let plan: string;
 
   beforeEach(() => {
     [
       ...Object.values(turnos),
       profesionales.listar,
       salas.listar,
+      horarios.listar,
       ...Object.values(pacientes),
     ].forEach((f) => f.mockReset());
     turnos.listar.mockResolvedValue([turno()]);
@@ -63,7 +72,9 @@ describe('Agenda', () => {
     salas.listar.mockResolvedValue([
       { id: 's1', nombre: 'Sala 1', descripcion: null, activa: true },
     ]);
+    horarios.listar.mockResolvedValue([]);
     modulos = ['agenda', 'asistencia', 'pacientes', 'salas'];
+    plan = 'centro-full';
   });
 
   async function crear() {
@@ -74,6 +85,7 @@ describe('Agenda', () => {
         { provide: TurnosApi, useValue: turnos },
         { provide: ProfesionalesApi, useValue: profesionales },
         { provide: SalasApi, useValue: salas },
+        { provide: HorariosApi, useValue: horarios },
         { provide: PacientesApi, useValue: pacientes },
         {
           provide: AuthService,
@@ -81,7 +93,12 @@ describe('Agenda', () => {
             sesion: () => ({
               rol: 'recepcion',
               usuario: { id: 'u1' },
-              centro: { nombre: 'Centro Norte', zonaHoraria: ZONA, modulos },
+              centro: {
+                nombre: 'Centro Norte',
+                zonaHoraria: ZONA,
+                modulos,
+                plan: { codigo: plan, nombre: plan },
+              },
             }),
           },
         },
@@ -124,6 +141,48 @@ describe('Agenda', () => {
     const { el } = await crear();
     expect(boton(el, 'Salas')).toBeUndefined();
     expect(el.querySelector('select[aria-label="Filtrar por sala"]')).toBeNull();
+  });
+
+  it('para quien trabaja solo, las salas se llaman lugares', async () => {
+    plan = 'individual-full';
+    const { el } = await crear();
+    expect(boton(el, 'Lugares')).toBeTruthy();
+    expect(el.querySelector('select[aria-label="Filtrar por lugar"]')).not.toBeNull();
+  });
+
+  it('el turno nuevo toma el lugar del horario semanal, sin pisar uno elegido a mano', async () => {
+    salas.listar.mockResolvedValue([
+      { id: 's1', nombre: 'Sala 1', descripcion: null, direccion: null, activa: true },
+      { id: 's2', nombre: 'Escuela', descripcion: null, direccion: null, activa: true },
+    ]);
+    horarios.listar.mockResolvedValue([
+      {
+        id: 'h1',
+        profesionalId: 'pr1',
+        diaSemana: diaSemana(HOY),
+        desde: '09:00',
+        hasta: '13:00',
+        sala: { id: 's1', nombre: 'Sala 1', direccion: null, activa: true },
+      },
+    ]);
+    const { fixture, el } = await crear();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const agenda = fixture.componentInstance as any;
+    await agenda.abrirNuevo(HOY, '10:00');
+    agenda.form.profesionalId = 'pr1';
+    agenda.sugerirLugar();
+    expect(agenda.form.salaId).toBe('s1');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Según el horario: Sala 1, 09:00 a 13:00.');
+    // Fuera de la franja se saca la sugerencia.
+    agenda.form.hora = '15:00';
+    agenda.sugerirLugar();
+    expect(agenda.form.salaId).toBe('');
+    // Un lugar elegido a mano queda aunque cambie la hora.
+    agenda.form.salaId = 's2';
+    agenda.form.hora = '10:00';
+    agenda.sugerirLugar();
+    expect(agenda.form.salaId).toBe('s2');
   });
 
   async function marcarConAviso(faltazoActivo: boolean, respuesta: boolean) {

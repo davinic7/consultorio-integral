@@ -23,12 +23,14 @@ import { Modulo, Prisma, Rol } from '../generated/prisma/client.js';
 import { LimitesPlan, RequiereModulo } from '../planes/planes.js';
 import { sinCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { HorariosController, HorariosService } from './horarios.js';
 
 // ───────── Schemas ─────────
 
 export const crearSalaSchema = z.object({
   nombre: textoObligatorio(80),
   descripcion: textoOpcional(255),
+  direccion: textoOpcional(255),
 });
 export type CrearSalaDto = z.infer<typeof crearSalaSchema>;
 
@@ -44,6 +46,7 @@ const SELECT_SALA = {
   id: true,
   nombre: true,
   descripcion: true,
+  direccion: true,
   activa: true,
 } satisfies Prisma.SalaSelect;
 
@@ -134,8 +137,8 @@ export class SalasController {
 }
 
 @Module({
-  controllers: [SalasController],
-  providers: [SalasService],
+  controllers: [SalasController, HorariosController],
+  providers: [SalasService, HorariosService],
   exports: [SalasService],
 })
 export class SalasModule {}

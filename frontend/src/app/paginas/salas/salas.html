@@ -1,19 +1,33 @@
 <main class="oc-contenido">
   <div class="encabezado">
-    <h1>Salas</h1>
+    <h1>{{ nombres().plural }}</h1>
     @if (esAdmin()) {
       <label class="oc-check">
         <input type="checkbox" [checked]="verInactivas()" (change)="alternarInactivas()" />
-        Ver dadas de baja
+        {{ individual() ? 'Ver dados de baja' : 'Ver dadas de baja' }}
       </label>
     }
   </div>
+
+  @if (individual()) {
+    <p class="oc-suave">
+      Cargá los lugares donde atendés, con su dirección, y abajo armá tu horario semanal. Al dar un
+      turno, la agenda te sugiere el lugar según el día y la hora.
+    </p>
+  }
 
   @if (esAdmin()) {
     <form class="oc-tarjeta form-linea" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <label class="oc-campo">
         <span>Nombre</span>
-        <input formControlName="nombre" placeholder="Ej. Sala 3" />
+        <input
+          formControlName="nombre"
+          [placeholder]="individual() ? 'Ej. Consultorio centro' : 'Ej. Sala 3'"
+        />
+      </label>
+      <label class="oc-campo campo--ancho">
+        <span>Dirección</span>
+        <input formControlName="direccion" placeholder="Opcional. Ej. Rivadavia 640" />
       </label>
       <label class="oc-campo campo--ancho">
         <span>Descripción</span>
@@ -21,12 +35,10 @@
       </label>
       <div class="acciones">
         <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
-          {{ editando() ? 'Guardar cambios' : 'Agregar sala' }}
+          {{ editando() ? 'Guardar cambios' : individual() ? 'Agregar lugar' : 'Agregar sala' }}
         </button>
         @if (editando()) {
-          <button type="button" class="oc-btn oc-btn--chico" (click)="cancelar()">
-            Cancelar
-          </button>
+          <button type="button" class="oc-btn oc-btn--chico" (click)="cancelar()">Cancelar</button>
         }
         <app-resultado [ok]="guardado()" [error]="errorForm()" />
       </div>
@@ -43,7 +55,9 @@
   @if (cargando()) {
     <p class="oc-suave">Cargando…</p>
   } @else if (salas().length === 0) {
-    <p class="oc-suave">Todavía no hay salas cargadas.</p>
+    <p class="oc-suave">
+      {{ individual() ? 'Todavía no cargaste lugares.' : 'Todavía no hay salas cargadas.' }}
+    </p>
   } @else {
     <ul class="lista">
       @for (sala of salas(); track sala.id) {
@@ -52,6 +66,9 @@
             <strong>{{ sala.nombre }}</strong>
             @if (!sala.activa) {
               <span class="oc-estado oc-estado--aviso">De baja</span>
+            }
+            @if (sala.direccion) {
+              <div>{{ sala.direccion }}</div>
             }
             @if (sala.descripcion) {
               <div class="oc-suave">{{ sala.descripcion }}</div>
@@ -69,4 +86,96 @@
       }
     </ul>
   }
+
+  <section class="horario" aria-labelledby="titulo-horario">
+    <h2 id="titulo-horario">Horario semanal</h2>
+    <p class="oc-suave">
+      Qué día y en qué horario se atiende en cada
+      {{ nombres().singular.toLowerCase() }}. La agenda lo usa para sugerir dónde va cada turno.
+    </p>
+
+    @if (profesionalesVisibles().length > 1) {
+      <label class="oc-campo horario__quien">
+        <span>Profesional</span>
+        <select
+          [ngModel]="profesionalElegido()"
+          (ngModelChange)="profesionalElegido.set($event)"
+          name="profesional"
+        >
+          @for (p of profesionalesVisibles(); track p.id) {
+            <option [value]="p.id">{{ nombreProfesional(p) }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    @if (semana().length === 0) {
+      <p class="oc-suave">Todavía no hay horario cargado.</p>
+    } @else {
+      <ul class="lista">
+        @for (d of semana(); track d.numero) {
+          <li class="lista__item horario__dia">
+            <strong>{{ d.nombre }}</strong>
+            <ul class="horario__franjas">
+              @for (h of d.franjas; track h.id) {
+                <li>
+                  {{ h.desde }} a {{ h.hasta }} · {{ h.sala.nombre }}
+                  @if (h.sala.direccion) {
+                    <span class="oc-suave">({{ h.sala.direccion }})</span>
+                  }
+                  @if (editaHorario()) {
+                    <button type="button" class="enlace" (click)="quitarFranja(h)">Quitar</button>
+                  }
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (editaHorario() && profesionalElegido()) {
+      @if (salasActivas().length === 0) {
+        <p class="oc-alerta oc-alerta--aviso">
+          Para armar el horario, primero cargá al menos un
+          {{ nombres().singular.toLowerCase() }}.
+        </p>
+      } @else {
+        <form class="oc-tarjeta form-linea" (ngSubmit)="agregarFranja()" novalidate>
+          <label class="oc-campo">
+            <span>Día</span>
+            <select name="dia" [(ngModel)]="nuevaFranja.diaSemana">
+              @for (d of dias; track d.numero) {
+                <option [ngValue]="d.numero">{{ d.nombre }}</option>
+              }
+            </select>
+          </label>
+          <label class="oc-campo">
+            <span>Desde</span>
+            <input type="time" name="desde" [(ngModel)]="nuevaFranja.desde" />
+          </label>
+          <label class="oc-campo">
+            <span>Hasta</span>
+            <input type="time" name="hasta" [(ngModel)]="nuevaFranja.hasta" />
+          </label>
+          <label class="oc-campo">
+            <span>{{ nombres().singular }}</span>
+            <select name="salaId" [(ngModel)]="nuevaFranja.salaId">
+              @for (s of salasActivas(); track s.id) {
+                <option [value]="s.id">{{ s.nombre }}</option>
+              }
+            </select>
+          </label>
+          <div class="acciones">
+            <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardandoHorario()">
+              Agregar al horario
+            </button>
+            <app-resultado [ok]="guardadoHorario()" [error]="errorHorario()" />
+          </div>
+        </form>
+      }
+    } @else if (errorHorario(); as mensaje) {
+      <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
+    }
+  </section>
 </main>

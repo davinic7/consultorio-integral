@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  HorariosApi,
   mensajeDeError,
   PacientesApi,
   ProfesionalesApi,
@@ -10,6 +11,7 @@ import {
 } from '../../core/api/api';
 import type {
   EstadoMarcable,
+  HorarioAtencion,
   Ocupacion,
   Paciente,
   Profesional,
@@ -24,7 +26,8 @@ import {
 } from '../../core/asistencia';
 import { colorDisciplina, type ColorDisciplina } from '../../core/disciplina';
 import { AuthService } from '../../core/auth/auth.service';
-import { tieneModulo } from '../../core/auth/modulos';
+import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
+import { lugarSugerido } from '../../core/horario-semanal';
 import {
   ahoraEn,
   diaSemana,
@@ -90,6 +93,7 @@ export class Agenda implements OnInit {
   private readonly turnosApi = inject(TurnosApi);
   private readonly profesionalesApi = inject(ProfesionalesApi);
   private readonly salasApi = inject(SalasApi);
+  private readonly horariosApi = inject(HorariosApi);
   private readonly pacientesApi = inject(PacientesApi);
   private readonly auth = inject(AuthService);
 
@@ -98,6 +102,17 @@ export class Agenda implements OnInit {
   protected readonly esProfesional = computed(() => this.rol() === 'profesional');
   /** El plan incluye salas (un consultorio individual no las usa). */
   protected readonly conSalas = computed(() => tieneModulo(this.auth.sesion(), 'salas'));
+  /** "Salas" en un centro; "Lugares" para quien trabaja solo. */
+  protected readonly nombres = computed(() => {
+    const n = nombreSalas(this.auth.sesion());
+    const lugar = n.singular === 'Lugar';
+    return {
+      ...n,
+      todas: lugar ? 'Todos los lugares' : 'Todas las salas',
+      ninguna: lugar ? 'Sin lugar' : 'Sin sala',
+      vacio: lugar ? 'No hay lugares cargados.' : 'No hay salas cargadas.',
+    };
+  });
 
   protected readonly vista = signal<Vista>('semana');
   protected readonly fecha = signal(hoyEn(this.zona()));
@@ -108,6 +123,12 @@ export class Agenda implements OnInit {
   protected readonly ocupacion = signal<Ocupacion[]>([]);
   protected readonly profesionales = signal<Profesional[]>([]);
   protected readonly salas = signal<Sala[]>([]);
+  /** Horario semanal de los profesionales: sugiere el lugar del turno nuevo. */
+  protected readonly horarios = signal<HorarioAtencion[]>([]);
+  /** Franja del horario que corresponde al turno nuevo (para mostrarla). */
+  protected readonly sugerencia = signal<HorarioAtencion | null>(null);
+  /** Sala que puso la sugerencia; si la persona elige otra, no se la pisa. */
+  private salaAutomatica = '';
   protected readonly pacientes = signal<Paciente[]>([]);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -194,6 +215,13 @@ export class Agenda implements OnInit {
       this.salas.set(salas);
     } catch (e) {
       this.error.set(mensajeDeError(e, 'No se pudieron cargar profesionales y salas.'));
+    }
+    if (this.conSalas()) {
+      // Sin horario la agenda funciona igual: solo no sugiere el lugar.
+      this.horariosApi.listar().then(
+        (h) => this.horarios.set(h),
+        () => this.horarios.set([]),
+      );
     }
     await this.cargar();
   }
@@ -451,7 +479,27 @@ export class Agenda implements OnInit {
     this.seleccionado.set(null);
     this.errorPanel.set(null);
     this.panel.set('nuevo');
+    this.salaAutomatica = '';
+    this.sugerirLugar();
     await this.buscarPacientes();
+  }
+
+  /**
+   * Turno nuevo: pone el lugar donde el profesional atiende ese día a esa hora,
+   * según su horario semanal. No pisa un lugar que la persona eligió a mano.
+   */
+  protected sugerirLugar(): void {
+    if (this.panel() !== 'nuevo') return;
+    const franja = lugarSugerido(
+      this.horarios(),
+      this.form.profesionalId,
+      this.form.fecha,
+      this.form.hora,
+    );
+    this.sugerencia.set(franja);
+    if (this.form.salaId && this.form.salaId !== this.salaAutomatica) return;
+    this.form.salaId = franja?.sala.id ?? '';
+    this.salaAutomatica = this.form.salaId;
   }
 
   protected verTurno(t: Turno | null, evento: Event): void {

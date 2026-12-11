@@ -175,6 +175,13 @@ Marcá cada caso a medida que lo probás. "Esperado" es lo que tiene que pasar.
 - [ ] Crear otra "Sala 2" → "Ya existe un registro con ese nombre".
 - [ ] Editar la descripción → se actualiza.
 - [ ] "Dar de baja" → desaparece; tildar "Ver dadas de baja" → aparece marcada "De baja"; "Reactivar" → vuelve.
+- [ ] **Horario semanal** (abajo, en la misma pantalla): elegir profesional, día, desde, hasta y sala → "Agregar al horario" lo suma en su día. Una franja que se pisa con otra del mismo día avisa con cuál choca. "Quitar" la saca.
+
+### 4.3 bis Lugares (profesional que trabaja solo)
+
+- [ ] Entrar con `independiente@demo.local` → el menú dice **Lugares**, con Consultorio centro, Clínica norte y Escuela San José, cada uno con su dirección, y el horario semanal de lunes a viernes.
+- [ ] Agregar un lugar con dirección → "Lugar agregado." y aparece en la lista.
+- [ ] Agenda → "Nuevo turno" un lunes a las 10:00 → el campo **Lugar** ya dice Consultorio centro y abajo "Según el horario: Consultorio centro, 08:00 a 13:00.". Cambiar la hora a 15:00 del miércoles → pasa a Clínica norte. Elegir otro lugar a mano y cambiar la hora → queda el elegido.
 
 ### 4.4 Profesionales (admin)
 
@@ -462,7 +469,7 @@ Lint: `npm run lint` en cada carpeta. En esta PC, Windows (Control de aplicacion
 
 ### Planes, acuerdos y faltazos (12/11)
 
-- [ ] **Planes** (superadmin, Centros y planes): cada plan muestra módulos y límites. En un centro con plan Individual, "Nuevo profesional" por segunda vez avisa "permite hasta 1 profesional activo", y Salas no aparece en el menú ni en la agenda.
+- [ ] **Planes** (superadmin, Centros y planes): cada plan muestra módulos y límites. En un centro con plan Individual, "Nuevo profesional" por segunda vez avisa "permite hasta 1 profesional activo", y en lugar de Salas el menú y la agenda dicen Lugares (ver 4.3 bis).
 - [ ] **Acuerdo de alquiler** (admin, Profesionales → Acuerdo): cargar "cuota fija 20.000 + 10 %" desde este mes. En Cobros → Liquidación aparecen los dos renglones y el saldo. Con la liquidación cerrada, cargar un acuerdo desde ese mes responde que ya está cerrada.
 - [ ] **Faltazos** (profesional, Profesionales → Faltazos): activar la regla. Marcar "ausente sin aviso" a un particular → en Cobros aparece un cobro de faltazo. Marcar "ausente con aviso" pregunta si avisó a tiempo. Abrir el faltazo y anularlo con motivo → deja de sumar en la liquidación. A un paciente de obra social nunca se le genera.
 - [ ] **Facturar faltazos**: con un faltazo cobrado, Facturación muestra "+ 1 faltazo sin incluir"; tildando "Incluir los faltazos cobrados" se suma con su propio ítem.

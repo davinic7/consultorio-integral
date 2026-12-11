@@ -27,8 +27,28 @@ export interface Sala {
   id: string;
   nombre: string;
   descripcion: string | null;
+  /** Dirección del lugar (para quien atiende en varios lugares). */
+  direccion: string | null;
   activa: boolean;
 }
+
+/** Franja del horario semanal de un profesional en una sala o lugar. */
+export interface HorarioAtencion {
+  id: string;
+  profesionalId: string;
+  /** 1 = lunes … 7 = domingo. */
+  diaSemana: number;
+  desde: string;
+  hasta: string;
+  sala: Pick<Sala, 'id' | 'nombre' | 'direccion' | 'activa'>;
+}
+
+export type DatosHorario = Pick<
+  HorarioAtencion,
+  'profesionalId' | 'diaSemana' | 'desde' | 'hasta'
+> & {
+  salaId: string;
+};
 
 export interface Profesional {
   id: string;

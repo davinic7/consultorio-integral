@@ -57,6 +57,8 @@ import type {
   Profesional,
   ResultadoRecurrencia,
   Sala,
+  HorarioAtencion,
+  DatosHorario,
   Turno,
 } from './modelos';
 
@@ -97,11 +99,28 @@ export class SalasApi {
       this.http.get<Sala[]>(`${API}/salas`, { params: params({ incluirInactivas }) }),
     );
   }
-  crear(datos: Pick<Sala, 'nombre' | 'descripcion'>) {
+  crear(datos: Pick<Sala, 'nombre' | 'descripcion' | 'direccion'>) {
     return firstValueFrom(this.http.post<Sala>(`${API}/salas`, datos));
   }
   actualizar(id: string, datos: Partial<Sala>) {
     return firstValueFrom(this.http.patch<Sala>(`${API}/salas/${id}`, datos));
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class HorariosApi {
+  private readonly http = inject(HttpClient);
+
+  listar(profesionalId?: string) {
+    return firstValueFrom(
+      this.http.get<HorarioAtencion[]>(`${API}/horarios`, { params: params({ profesionalId }) }),
+    );
+  }
+  crear(datos: DatosHorario) {
+    return firstValueFrom(this.http.post<HorarioAtencion>(`${API}/horarios`, datos));
+  }
+  borrar(id: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/horarios/${id}`));
   }
 }
 

@@ -208,6 +208,7 @@ model Centro {
   pacienteProfs     PacienteProfesional[]
   recurrencias      Recurrencia[]
   turnos            Turno[]
+  horarios          HorarioAtencion[]
   prestaciones      Prestacion[]
   pagos             Pago[]
   liquidaciones     Liquidacion[]
@@ -314,6 +315,7 @@ model Profesional {
   pacientes              PacienteProfesional[]
   recurrencias           Recurrencia[]
   turnos                 Turno[]
+  horarios               HorarioAtencion[]
   /// Regla de faltazo del profesional (apagada por defecto). Solo particulares.
   faltazoActivo          Boolean               @default(false) @map("faltazo_activo")
   /// Avisar con menos de estas horas cuenta como faltazo.
@@ -339,11 +341,14 @@ model Sala {
   centroId    String  @map("centro_id") @db.Uuid
   nombre      String  @db.VarChar(80)
   descripcion String? @db.VarChar(255)
+  /// Dirección del lugar (útil para quien atiende en varios lugares).
+  direccion   String? @db.VarChar(255)
   activa      Boolean @default(true)
 
-  centro       Centro        @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  centro       Centro            @relation(fields: [centroId], references: [id], onDelete: Cascade)
   recurrencias Recurrencia[]
   turnos       Turno[]
+  horarios     HorarioAtencion[]
 
   @@unique([centroId, id])
   @@unique([centroId, nombre])
@@ -449,6 +454,28 @@ model PacienteProfesional {
 }
 
 /// Turno que se repite cada semana (ej. todos los martes 10:00) hasta fechaHasta.
+/// Horario semanal de un profesional: qué día y de qué hora a qué hora atiende
+/// en cada sala o lugar. La agenda lo usa para sugerir el lugar de un turno.
+model HorarioAtencion {
+  id            String @id @default(uuid(7)) @db.Uuid
+  centroId      String @map("centro_id") @db.Uuid
+  profesionalId String @map("profesional_id") @db.Uuid
+  salaId        String @map("sala_id") @db.Uuid
+  /// 1 = lunes … 7 = domingo (ISO 8601).
+  diaSemana     Int    @map("dia_semana") @db.SmallInt
+  /// Horas en formato HH:MM (hora local del centro).
+  desde         String @db.VarChar(5)
+  hasta         String @db.VarChar(5)
+
+  centro      Centro      @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  profesional Profesional @relation(fields: [centroId, profesionalId], references: [centroId, id], onDelete: Cascade)
+  sala        Sala        @relation(fields: [centroId, salaId], references: [centroId, id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@index([centroId, profesionalId, diaSemana])
+  @@map("horarios_atencion")
+}
+
 model Recurrencia {
   id            String    @id @default(uuid(7)) @db.Uuid
   centroId      String    @map("centro_id") @db.Uuid
