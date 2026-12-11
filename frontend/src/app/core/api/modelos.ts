@@ -951,6 +951,8 @@ export interface SesionCarga {
     foto: string | null;
   } | null;
   token: string | null;
+  /** Cuándo se generó el token, según su captura (ISO). null: no se sabe. */
+  tokenCapturadoEn: string | null;
   /** Captura del token (id), si se subió. */
   captura: string | null;
   sinToken: boolean;
@@ -958,6 +960,31 @@ export interface SesionCarga {
   cargadaEn: string | null;
   motivoRechazo: string | null;
   avisos: AvisoCarga[];
+}
+
+/** Paciente encontrado por el n.º de afiliado o el DNI leídos en una credencial. */
+export interface PacienteIdentificado {
+  id: string;
+  nombre: string;
+  apellido: string;
+  dni: string | null;
+  nroAfiliado: string | null;
+  /** AAAA-MM-DD */
+  fechaNacimiento: string | null;
+  financiadorId: string | null;
+  activo: boolean;
+}
+
+/** Token de una captura guardado con el paciente hasta que tenga sesión. */
+export interface TokenGuardado {
+  id: string;
+  token: string;
+  /** Cuándo se generó, según la captura (ISO). null: no se sabe. */
+  capturadoEn: string | null;
+  creadoEn: string;
+  /** Id de la captura, si se subió. */
+  captura: string | null;
+  paciente: PacienteIdentificado;
 }
 
 export interface CargaObraSocial {

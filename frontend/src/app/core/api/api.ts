@@ -10,6 +10,8 @@ import type {
   EstadoCarga,
   FotoCargaSubida,
   ObraSocialTablero,
+  PacienteIdentificado,
+  TokenGuardado,
   PedidoMes,
   ResumenProfesionalCarga,
   Aviso,
@@ -854,7 +856,13 @@ export class ObrasSocialesApi {
   }
   marcar(
     prestacionId: string,
-    datos: { estadoCarga?: EstadoCarga; motivoRechazo?: string | null; token?: string | null },
+    datos: {
+      estadoCarga?: EstadoCarga;
+      motivoRechazo?: string | null;
+      token?: string | null;
+      /** Cuándo se generó el token, según la captura (ISO). */
+      tokenCapturadoEn?: string | null;
+    },
   ) {
     return firstValueFrom(
       this.http.patch<{
@@ -907,6 +915,51 @@ export class ObrasSocialesApi {
   foto(id: string) {
     return firstValueFrom(
       this.http.get(`${API}/obras-sociales/fotos/${id}`, { responseType: 'blob' }),
+    );
+  }
+  /** Pacientes del centro con ese n.º de afiliado o DNI (leídos en credenciales). */
+  identificar(credenciales: { afiliado?: string; dni?: string }[]) {
+    return firstValueFrom(
+      this.http.post<PacienteIdentificado[]>(`${API}/obras-sociales/identificar`, {
+        credenciales,
+      }),
+    );
+  }
+  /** Tokens guardados con el paciente que todavía no tienen sesión. */
+  tokensGuardados(id: string) {
+    return firstValueFrom(
+      this.http.get<TokenGuardado[]>(`${API}/obras-sociales/${id}/tokens-guardados`),
+    );
+  }
+  guardarToken(
+    id: string,
+    datos: { pacienteId: string; token: string; capturadoEn: string | null },
+  ) {
+    return firstValueFrom(
+      this.http.post<{ id: string }>(`${API}/obras-sociales/${id}/tokens-guardados`, datos),
+    );
+  }
+  subirCapturaGuardada(tokenId: string, foto: Blob) {
+    return firstValueFrom(
+      this.http.put<FotoCargaSubida>(
+        `${API}/obras-sociales/tokens-guardados/${tokenId}/captura`,
+        foto,
+        { headers: { 'Content-Type': 'application/octet-stream' } },
+      ),
+    );
+  }
+  /** Pasa un token guardado a una sesión del mismo paciente (con su captura). */
+  usarToken(tokenId: string, prestacionId: string) {
+    return firstValueFrom(
+      this.http.post<{ prestacionId: string }>(
+        `${API}/obras-sociales/tokens-guardados/${tokenId}/usar`,
+        { prestacionId },
+      ),
+    );
+  }
+  borrarTokenGuardado(tokenId: string) {
+    return firstValueFrom(
+      this.http.delete<void>(`${API}/obras-sociales/tokens-guardados/${tokenId}`),
     );
   }
   borrarFoto(id: string) {

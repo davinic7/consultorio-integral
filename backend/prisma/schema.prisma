@@ -234,6 +234,7 @@ model Centro {
   avisos            Aviso[]
   fotos             FotoCarga[]
   pagosFinanciador  PagoFinanciador[]
+  tokensGuardados   TokenGuardado[]
 
   @@map("centros")
 }
@@ -421,6 +422,7 @@ model Financiador {
   ordenes      Orden[]
   precios      Precio[]
   pagos        PagoFinanciador[]
+  tokens       TokenGuardado[]
 
   @@unique([centroId, id])
   @@unique([centroId, nombre])
@@ -457,18 +459,19 @@ model Paciente {
   /// Lo mantiene la app (src/common/texto.ts).
   busqueda            String    @default("") @db.VarChar(400)
 
-  centro        Centro                @relation(fields: [centroId], references: [id], onDelete: Cascade)
-  financiador   Financiador?          @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
-  profesionales PacienteProfesional[]
-  recurrencias  Recurrencia[]
-  turnos        Turno[]
-  prestaciones  Prestacion[]
-  ordenes       Orden[]
-  precios       Precio[]
-  facturas      Factura[]
-  notasSesion   NotaSesion[]
-  borradores    BorradorNota[]
-  avisos        Aviso[]
+  centro         Centro                @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  financiador    Financiador?          @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
+  profesionales  PacienteProfesional[]
+  recurrencias   Recurrencia[]
+  turnos         Turno[]
+  prestaciones   Prestacion[]
+  ordenes        Orden[]
+  precios        Precio[]
+  facturas       Factura[]
+  notasSesion    NotaSesion[]
+  borradores     BorradorNota[]
+  avisos         Aviso[]
+  tokenGuardados TokenGuardado[]
 
   @@unique([centroId, id])
   @@unique([centroId, dni])
@@ -651,29 +654,33 @@ enum TipoFotoCarga {
 /// Foto de una orden de obra social o captura del token de una sesión, subida desde
 /// el celular (decisiones.md §28). La imagen va cifrada con la clave del centro y
 /// queda en la base: el disco del servidor no se conserva entre reinicios.
-/// Una por orden y una por sesión: subir otra reemplaza la anterior.
+/// Una por orden y una por sesión: subir otra reemplaza la anterior. La captura de
+/// un token guardado sin sesión (§30) queda con el token y pasa a la sesión al usarlo.
 model FotoCarga {
-  id           String        @id @db.Uuid
-  centroId     String        @map("centro_id") @db.Uuid
-  tipo         TipoFotoCarga
-  ordenId      String?       @map("orden_id") @db.Uuid
-  prestacionId String?       @map("prestacion_id") @db.Uuid
+  id              String        @id @db.Uuid
+  centroId        String        @map("centro_id") @db.Uuid
+  tipo            TipoFotoCarga
+  ordenId         String?       @map("orden_id") @db.Uuid
+  prestacionId    String?       @map("prestacion_id") @db.Uuid
+  tokenGuardadoId String?       @map("token_guardado_id") @db.Uuid
   /// image/jpeg, image/png o image/webp (se mira el contenido, no lo que dice el pedido).
-  mime         String        @db.VarChar(20)
+  mime            String        @db.VarChar(20)
   /// Bytes de la imagen (sin cifrar).
-  tamano       Int
+  tamano          Int
   /// Imagen cifrada (AES-256-GCM, clave del centro): iv + tag + bytes cifrados.
-  datos        Bytes
-  creadoPorId  String?       @map("creado_por_id") @db.Uuid
-  creadoEn     DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+  datos           Bytes
+  creadoPorId     String?       @map("creado_por_id") @db.Uuid
+  creadoEn        DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  centro     Centro      @relation(fields: [centroId], references: [id], onDelete: Cascade)
-  orden      Orden?      @relation(fields: [centroId, ordenId], references: [centroId, id], onDelete: Cascade)
-  prestacion Prestacion? @relation(fields: [centroId, prestacionId], references: [centroId, id], onDelete: Cascade)
+  centro        Centro         @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  orden         Orden?         @relation(fields: [centroId, ordenId], references: [centroId, id], onDelete: Cascade)
+  prestacion    Prestacion?    @relation(fields: [centroId, prestacionId], references: [centroId, id], onDelete: Cascade)
+  tokenGuardado TokenGuardado? @relation(fields: [centroId, tokenGuardadoId], references: [centroId, id], onDelete: Cascade)
 
   @@unique([centroId, id])
   @@unique([centroId, ordenId])
   @@unique([centroId, prestacionId])
+  @@unique([centroId, tokenGuardadoId])
   @@map("fotos_carga")
 }
 
@@ -704,6 +711,8 @@ model Prestacion {
   ordenId            String?        @map("orden_id") @db.Uuid
   /// Token que da el paciente en cada sesión (si el financiador lo pide).
   token              String?        @db.VarChar(20)
+  /// Cuándo se generó el token, según la captura (hora del celular o del archivo).
+  tokenCapturadoEn   DateTime?      @map("token_capturado_en") @db.Timestamptz(3)
   /// Fecha que se declara a la obra social (puede diferir de la real por sus reglas).
   fechaDeclarada     DateTime?      @map("fecha_declarada") @db.Date
   /// Carga en el sistema del financiador (carga asistida).
@@ -1107,4 +1116,30 @@ model ClaveDictado {
   @@unique([centroId, id])
   @@unique([centroId, usuarioId, version])
   @@map("claves_dictado")
+}
+
+/// Token leído de una captura que todavía no tiene sesión (decisiones.md §30): el
+/// paciente lo mandó antes de que se registre la asistencia, o es de un día sin
+/// sesión. Se guarda con el paciente y, al usarlo en una sesión, pasa a ella con su
+/// captura y esta fila se borra.
+model TokenGuardado {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  centroId      String    @map("centro_id") @db.Uuid
+  pacienteId    String    @map("paciente_id") @db.Uuid
+  financiadorId String    @map("financiador_id") @db.Uuid
+  token         String    @db.VarChar(20)
+  /// Cuándo se generó, según la captura. null: no se sabe.
+  capturadoEn   DateTime? @map("capturado_en") @db.Timestamptz(3)
+  creadoPorId   String?   @map("creado_por_id") @db.Uuid
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  centro      Centro      @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  paciente    Paciente    @relation(fields: [centroId, pacienteId], references: [centroId, id], onDelete: Cascade)
+  financiador Financiador @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Cascade)
+  captura     FotoCarga?
+
+  @@unique([centroId, id])
+  @@unique([centroId, pacienteId, token])
+  @@index([centroId, financiadorId])
+  @@map("tokens_guardados")
 }

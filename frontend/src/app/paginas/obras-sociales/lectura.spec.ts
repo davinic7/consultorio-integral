@@ -1,6 +1,13 @@
 import type { PedidoMes } from '../../core/api/modelos';
 import { destinoOrden } from './lector-ordenes';
-import { leerOrden, leerToken, ubicarCapturas, type SesionParaToken } from './lectura';
+import {
+  leerOrden,
+  leerToken,
+  momentoDeCaptura,
+  separarNombre,
+  ubicarCapturas,
+  type SesionParaToken,
+} from './lectura';
 
 const ORDEN = `OSEP Obra Social de los Empleados Publicos
 COMPROBANTE AUTORIZACION  Delegacion Capital
@@ -90,7 +97,105 @@ Se renueva en 30 segundos`;
       afiliado: '12-345678-00',
       dni: '30111222',
       nombre: 'PEREZ, JUAN',
+      nacimiento: '1990-02-01',
+      hora: '',
+      quedan: null,
     });
+  });
+
+  // Como lee el OCR la pantalla "Credenciales" de la app de OSEP (datos inventados).
+  const CREDENCIAL = `20:50 ©
+
+Credenciales
+
+TOKEN
+
+TITULAR
+
+OSEP
+
+7C1E2A
+
+OBRA SOCIAL DE LOS EMPLEADOS PUBLICOS
+
+Se renovara en 01:12
+
+Nombre GOMEZ PAZ, ANA LAURA
+
+segundos
+
+Numero afiliado 12-345678-00
+
+Documento 30111222
+
+Fecha nacimiento 05/06/1988
+`;
+  const w = (text: string, y0: number, alto = 16) => ({ text, bbox: { y0, y1: y0 + alto } });
+  const PALABRAS = [
+    w('20:50', 27, 17),
+    w('Credenciales', 99, 18),
+    w('TOKEN', 172, 17),
+    w('TITULAR', 196, 18),
+    w('OSEP', 194, 55),
+    w('7C1E2A', 217, 24),
+    w('Se', 273),
+    w('renovara', 273),
+    w('01:12', 273, 17),
+    w('Nombre', 311, 15),
+    w('GOMEZ', 309, 21),
+    w('12-345678-00', 368, 17),
+    w('30111222', 427, 16),
+    w('05/06/1988', 485, 19),
+  ];
+
+  it('lee la pantalla de credenciales de la app de OSEP', () => {
+    expect(leerToken(CREDENCIAL, PALABRAS)).toEqual({
+      token: '7C1E2A',
+      afiliado: '12-345678-00',
+      dni: '30111222',
+      nombre: 'GOMEZ PAZ, ANA LAURA',
+      nacimiento: '1988-06-05',
+      hora: '20:50',
+      quedan: 72,
+    });
+    expect(separarNombre('GOMEZ PAZ, ANA LAURA')).toEqual({
+      apellido: 'Gomez Paz',
+      nombre: 'Ana Laura',
+    });
+    expect(separarNombre('NUÑEZ MARIA')).toEqual({ apellido: 'Nuñez', nombre: 'Maria' });
+  });
+
+  it('la hora de la barra del celular solo si está arriba del título', () => {
+    const sinBarra = PALABRAS.filter((p) => p.text !== '20:50');
+    expect(leerToken(CREDENCIAL, sinBarra).hora).toBe('');
+    // Sin título no se sabe qué es la barra: el contador no se toma como hora.
+    expect(leerToken('01:12', [w('01:12', 10)]).hora).toBe('');
+  });
+
+  it('cuándo se sacó: del nombre del archivo, de la barra o de la fecha del archivo', () => {
+    const local = (f: string, h: string) => new Date(`${f}T${h}:00`).getTime();
+    // Captura del celular: fecha y hora en el nombre.
+    expect(
+      momentoDeCaptura({ name: 'Screenshot_20261125-205012_OSEP.jpg', lastModified: 0 }, '09:00'),
+    ).toMatchObject({ fecha: '2026-11-25', hora: '20:50', fuente: 'nombre' });
+    // De WhatsApp: el día del nombre y la hora de la barra del celular.
+    const wa = momentoDeCaptura(
+      { name: 'IMG-20261125-WA0081.jpg', lastModified: local('2026-12-11', '18:52') },
+      '20:50',
+    );
+    expect(wa).toMatchObject({ fecha: '2026-11-25', hora: '20:50', fuente: 'nombre' });
+    expect(wa.instante).toBe(new Date('2026-11-25T20:50:00').toISOString());
+    // Sin hora en la barra y el archivo de otro día: solo el día.
+    expect(
+      momentoDeCaptura(
+        { name: 'IMG-20261125-WA0081.jpg', lastModified: local('2026-12-11', '18:52') },
+        '',
+      ),
+    ).toMatchObject({ fecha: '2026-11-25', hora: '', instante: null });
+    // Sin fecha en el nombre: la del archivo.
+    expect(
+      momentoDeCaptura({ name: 'credencial.png', lastModified: local('2026-12-03', '10:05') }, ''),
+    ).toMatchObject({ fecha: '2026-12-03', hora: '10:05', fuente: 'archivo' });
   });
 });
 
@@ -136,11 +241,35 @@ describe('ubicar cada captura en su sesión', () => {
       ['duplicado', null, 'afiliado'],
       ['invalido', null, null],
       ['sin_paciente', null, null],
-      ['sin_sesion', null, 'afiliado'],
+      // Sin sesión libre: se guarda con el paciente hasta que la tenga.
+      ['guardar', null, 'afiliado'],
       // La sesión cargada no recibe tokens.
-      ['sin_sesion', null, 'dni'],
+      ['guardar', null, 'dni'],
     ]);
     expect(r[1]!.token).toBe('111AAA');
+  });
+
+  it('pide revisar si el nombre leído no es el de la ficha, salvo que se elija a mano', () => {
+    const conApellido = [
+      { ...JUAN, apellido: 'Pérez' },
+      { ...ROSA, apellido: 'Ríos' },
+    ];
+    const r = ubicarCapturas(
+      [
+        { token: '9BF208', afiliado: '12-345678-00', nombre: 'PEREZ, JUAN' },
+        { token: '111AAA', afiliado: '12-345678-00', nombre: 'GOMEZ, ANA' },
+        { token: '222BBB', afiliado: '12-345678-00', nombre: 'GOMEZ, ANA', pacienteId: 'pa1' },
+        { token: '333CCC', afiliado: '12-345678-00', nombre: '' },
+      ],
+      conApellido,
+      sesiones,
+    );
+    expect(r.map((x) => [x.estado, x.prestacionId])).toEqual([
+      ['ok', 's1'],
+      ['revisar', null],
+      ['ok', 's2'],
+      ['guardar', null],
+    ]);
   });
 
   it('respeta la sesión elegida a mano', () => {

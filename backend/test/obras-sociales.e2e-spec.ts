@@ -481,6 +481,170 @@ describe.skipIf(!url)('Obras sociales: carga asistida (e2e)', () => {
       .expect(404);
   });
 
+  it('tokens de capturas: identificar al paciente, guardarlos sin sesión y pasarlos a una', async () => {
+    const os = '/api/v1/obras-sociales';
+    // Se identifica por afiliado o DNI comparando solo dígitos (valores inventados).
+    const id1 = await http()
+      .post(`${os}/identificar`)
+      .set(como('recep@a.com'))
+      .send({ credenciales: [{ afiliado: '1-1-1' }, { dni: '99.999.999' }] })
+      .expect(200);
+    expect(
+      (id1.body as { id: string; nroAfiliado: string }[]).map((p) => p.id),
+    ).toEqual([ids.juan]);
+    // Otro centro no ve a Juan.
+    const idB = await http()
+      .post(`${os}/identificar`)
+      .set(como('admin@b.com'))
+      .send({ credenciales: [{ afiliado: '111' }] })
+      .expect(200);
+    expect(idB.body).toEqual([]);
+
+    // Guardado con el paciente, con la hora de la captura.
+    const g = await http()
+      .post(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .send({
+        pacienteId: ids.juan,
+        token: ' 3f-a9c1 ',
+        capturadoEn: '2026-10-20T20:50:00-03:00',
+      })
+      .expect(201);
+    expect(g.body).toMatchObject({
+      token: '3FA9C1',
+      capturadoEn: '2026-10-20T23:50:00.000Z',
+    });
+    // El mismo token dos veces, o uno que ya está en una sesión de Juan: 409.
+    await http()
+      .post(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .send({ pacienteId: ids.juan, token: '3FA9C1' })
+      .expect(409);
+    await http()
+      .post(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .send({ pacienteId: ids.juan, token: 'AB12CD' })
+      .expect(409);
+    await http()
+      .post(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .send({ pacienteId: ids.juan, token: '!!' })
+      .expect(400);
+
+    const png = Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      Buffer.from('captura de un token guardado'),
+    ]);
+    const foto = await http()
+      .put(`${os}/tokens-guardados/${g.body.id}/captura`)
+      .set(como('recep@a.com'))
+      .set('Content-Type', 'application/octet-stream')
+      .send(png)
+      .expect(200);
+    expect(foto.body).toMatchObject({
+      tipo: 'token',
+      tokenGuardadoId: g.body.id,
+    });
+
+    const lista = await http()
+      .get(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .expect(200);
+    expect(lista.body).toEqual([
+      expect.objectContaining({
+        id: g.body.id,
+        token: '3FA9C1',
+        captura: foto.body.id,
+        paciente: expect.objectContaining({ id: ids.juan, nombre: 'Juan' }),
+      }),
+    ]);
+
+    // Solo a una sesión del mismo paciente y sin token.
+    const sesiones = (await carga()).sesiones;
+    const deRosa = sesiones.find((s) => s.paciente.nombre === 'Rosa')!;
+    const conToken = sesiones.find(
+      (s) => s.paciente.nombre === 'Juan' && s.token,
+    )!;
+    const libre = sesiones.find(
+      (s) =>
+        s.paciente.nombre === 'Juan' && !s.token && s.estadoCarga !== 'cargada',
+    )!;
+    const usar = (prestacionId: string, quien = 'recep@a.com') =>
+      http()
+        .post(`${os}/tokens-guardados/${g.body.id}/usar`)
+        .set(como(quien))
+        .send({ prestacionId });
+    await usar(deRosa.prestacionId).expect(400);
+    await usar(conToken.prestacionId).expect(409);
+    await usar(libre.prestacionId, 'admin@b.com').expect(404);
+    await usar(libre.prestacionId, 'prof@a.com').expect(403);
+    const u = await usar(libre.prestacionId).expect(200);
+    expect(u.body).toMatchObject({
+      prestacionId: libre.prestacionId,
+      token: '3FA9C1',
+      captura: foto.body.id,
+    });
+    const ahora = (await carga()).sesiones.find(
+      (s) => s.prestacionId === libre.prestacionId,
+    ) as SesionCarga & { captura: string | null; tokenCapturadoEn: string };
+    expect(ahora).toMatchObject({
+      token: '3FA9C1',
+      captura: foto.body.id,
+      tokenCapturadoEn: '2026-10-20T23:50:00.000Z',
+    });
+    expect(
+      (
+        await http()
+          .get(`${os}/${ids.osep}/tokens-guardados`)
+          .set(como('recep@a.com'))
+          .expect(200)
+      ).body,
+    ).toEqual([]);
+
+    // Corregir el token a mano borra la hora de la captura; con hora, la guarda.
+    const m1 = await http()
+      .patch(`${os}/sesiones/${libre.prestacionId}`)
+      .set(como('recep@a.com'))
+      .send({ token: '3FA9C2' })
+      .expect(200);
+    expect(m1.body).toMatchObject({ token: '3FA9C2', tokenCapturadoEn: null });
+    const m2 = await http()
+      .patch(`${os}/sesiones/${libre.prestacionId}`)
+      .set(como('recep@a.com'))
+      .send({ token: '3FA9C1', tokenCapturadoEn: '2026-10-20T20:50:00-03:00' })
+      .expect(200);
+    expect(m2.body.tokenCapturadoEn).toBe('2026-10-20T23:50:00.000Z');
+    await http()
+      .patch(`${os}/sesiones/${libre.prestacionId}`)
+      .set(como('recep@a.com'))
+      .send({ tokenCapturadoEn: 'ayer' })
+      .expect(400);
+
+    // Borrar un guardado borra su captura.
+    const g2 = await http()
+      .post(`${os}/${ids.osep}/tokens-guardados`)
+      .set(como('recep@a.com'))
+      .send({ pacienteId: ids.luis, token: 'C0FFEE' })
+      .expect(201);
+    await http()
+      .put(`${os}/tokens-guardados/${g2.body.id}/captura`)
+      .set(como('recep@a.com'))
+      .set('Content-Type', 'application/octet-stream')
+      .send(png)
+      .expect(200);
+    await http()
+      .delete(`${os}/tokens-guardados/${g2.body.id}`)
+      .set(como('admin@b.com'))
+      .expect(404);
+    await http()
+      .delete(`${os}/tokens-guardados/${g2.body.id}`)
+      .set(como('recep@a.com'))
+      .expect(204);
+    expect(
+      await prisma.fotoCarga.count({ where: { tokenGuardadoId: g2.body.id } }),
+    ).toBe(0);
+  });
+
   it('solo admin y recepción, y cada centro lo suyo', async () => {
     await http()
       .get(`/api/v1/obras-sociales?mes=${MES}`)

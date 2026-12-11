@@ -147,6 +147,17 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Migración `cruce_pagos` (con `vuelta-atras.sql`): tabla `pagos_financiador`, el enlace de cada cobro a su pago y los tres datos del financiador.
 - Tests: unitarios de las reglas del cruce, 8 e2e (`cruce.e2e-spec.ts`) y de frontend (pantalla y formulario).
 
+## Credencial de OSEP y tokens en tanda (11/12/2026, rama `credencial-osep`)
+
+- **Capturas de token** lee toda la credencial (token, afiliado, DNI, nombre, nacimiento y hora del celular) y busca al paciente en todo el centro. Si el nombre no coincide pide confirmar; si no está, ofrece darlo de alta; si a la ficha le falta el afiliado o el nacimiento, los completa al guardar. Por qué así: [decisiones.md](decisiones.md) §30.
+- Cada captura muestra cuándo se sacó y se ordenan de la más vieja a la más nueva: el token más viejo va a la sesión registrada más vieja. Las viejas no se bloquean.
+- Si el paciente no tiene sesión sin token, el token queda **guardado con el paciente** y aparece de nuevo cuando tenga una; ahí va a la sesión con **Guardar**. También se puede borrar.
+- Capturas de token se ve aunque el mes no tenga sesiones, para guardar tokens antes.
+- API `POST /obras-sociales/identificar`, `GET` y `POST /obras-sociales/:id/tokens-guardados`, `PUT /obras-sociales/tokens-guardados/:id/captura`, `POST /obras-sociales/tokens-guardados/:id/usar` y `DELETE /obras-sociales/tokens-guardados/:id`. `PATCH` de la sesión acepta `tokenCapturadoEn`.
+- Migración `tokens_guardados` (con `vuelta-atras.sql`): tabla nueva, la captura puede ser de un token guardado y la sesión guarda cuándo se sacó su token.
+- La lectura se probó con una captura real de la credencial: saca bien todos los datos. Falta probar la tanda con varias capturas desde un celular.
+- Tests: 1 e2e nuevo (identificar, guardar, repetidos, pasar a una sesión, permisos, otro centro), tests de lectura de la credencial y de la hora, y 6 de la pantalla.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

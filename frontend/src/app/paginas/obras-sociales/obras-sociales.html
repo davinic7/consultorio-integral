@@ -180,8 +180,12 @@
               }
             </div>
 
-            @if (d.financiador.requiereToken && d.sesiones.length) {
-              <app-lector-tokens [sesiones]="d.sesiones" (guardado)="recargar()" />
+            @if (d.financiador.requiereToken) {
+              <app-lector-tokens
+                [financiadorId]="d.financiador.id"
+                [sesiones]="d.sesiones"
+                (guardado)="recargar()"
+              />
             }
 
             @for (g of grupos(); track g.clave) {
