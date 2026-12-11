@@ -97,6 +97,7 @@ Limitaciones conocidas:
 - **Porcentaje de liquidación:** lo ven solo el admin y el propio profesional.
 - **Bajas lógicas:** `activa` o `activo = false`. Nada se borra, porque los turnos, las prestaciones y las liquidaciones guardan referencias.
 - **Vínculo profesional ↔ usuario:** un profesional se puede vincular con una cuenta del centro que tenga rol profesional. Es lo que le permite ver sus pacientes.
+- **Alta en un paso (11/12/2026, pedido del usuario: "sencillo, rápido, intuitivo"):** al cargar un profesional nuevo, por defecto se le crea la cuenta en el mismo formulario. `POST /profesionales` acepta `cuenta: { email, password? }` (excluyente con `usuarioId`) y, en una sola transacción: crea el usuario (la contraseña es obligatoria solo si el email es nuevo; si ya tiene cuenta en otro centro se reutiliza sin tocar su nombre ni su contraseña), lo suma al centro con rol profesional (cuenta para el límite de usuarios del plan) y crea la ficha vinculada (límite de profesionales). Si la persona ya está en el centro con otro rol, dada de baja o con ficha, responde 409 y no crea nada. Las otras opciones del formulario: una cuenta del centro que todavía no tiene ficha, o ninguna.
 - **Búsqueda de pacientes:** busca por nombre, apellido, DNI (con o sin puntos) o teléfono, sin importar tildes ni mayúsculas.
   - La columna `pacientes.busqueda` guarda ese texto normalizado y la mantiene la app (`src/common/texto.ts`).
   - Un índice GIN trigram (`pg_trgm`) hace rápidas las búsquedas "contiene".
