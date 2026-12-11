@@ -123,7 +123,9 @@
           <p class="oc-suave exp__resumen">El texto aparece en el borrador apenas esté listo.</p>
         }
         <div>
-          <button type="button" class="oc-btn oc-btn--chico" (click)="panel.verDictado()">Ver</button>
+          <button type="button" class="oc-btn oc-btn--chico" (click)="panel.verDictado()">
+            Ver
+          </button>
         </div>
       </article>
     }
@@ -197,6 +199,7 @@
             <li
               appEvolucion
               [nota]="n"
+              [palabras]="palabras()"
               [zona]="zona()"
               [hoy]="hoy()"
               [abierta]="abierta() === n.id"
@@ -216,6 +219,7 @@
     [pacienteId]="pacienteId()"
     [nombrePaciente]="nombre()"
     [sesiones]="sesiones()"
+    [palabras]="palabras()"
     [zona]="zona()"
     [hoy]="hoy()"
     [(modo)]="modo"

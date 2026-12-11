@@ -1,9 +1,10 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { mensajeDeError, NotasApi } from '../../core/api/api';
+import { mensajeDeError, NotasApi, OpcionesCentroApi } from '../../core/api/api';
 import type { BorradorNota, Nota, SesionesNota } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
+import { VozNavegadorService } from '../../core/dictado/voz-navegador';
 import {
   AUTORES,
   agruparPorMes,
@@ -40,11 +41,23 @@ export class ExpedientePaciente implements OnInit {
   private readonly api = inject(NotasApi);
   private readonly auth = inject(AuthService);
   private readonly dictado = inject(DictadoService);
+  private readonly voz = inject(VozNavegadorService);
+  private readonly opciones = inject(OpcionesCentroApi);
 
-  /** Dictar y Escribir con el mismo peso, si el plan y el servidor permiten dictar. */
-  protected readonly puedeDictar = computed(
-    () => this.dictado.puedeDictar() && this.dictado.disponible() !== false,
-  );
+  /**
+   * Dictar y Escribir con el mismo peso, si el plan permite dictar y hay con qué:
+   * con el motor del navegador, que el navegador reconozca voz (el servidor dice
+   * `disponible: false` porque no transcribe); si no, que el servidor pueda.
+   * Misma regla que el panel de nueva evolución.
+   */
+  protected readonly puedeDictar = computed(() => {
+    if (!this.dictado.puedeDictar()) return false;
+    if (this.dictado.motor() === 'navegador') return this.voz.soportado;
+    return this.dictado.disponible() !== false;
+  });
+
+  /** Palabras que el centro quiere ver resaltadas en las evoluciones. */
+  protected readonly palabras = signal<string[]>([]);
 
   protected readonly periodos = PERIODOS;
   protected readonly autores = AUTORES;
@@ -128,6 +141,10 @@ export class ExpedientePaciente implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const id = this.pacienteId();
+    this.opciones
+      .obtener()
+      .then((o) => this.palabras.set(o.palabrasDestacadas ?? []))
+      .catch(() => this.palabras.set([]));
     const [notas, sesiones, borrador] = await Promise.allSettled([
       this.api.listar(id),
       this.api.sesiones(id),

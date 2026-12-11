@@ -17,7 +17,14 @@ import { FormsModule } from '@angular/forms';
 import { mensajeDeError, NotasApi } from '../../core/api/api';
 import type { BorradorNota, Nota, OrigenNota, SesionesNota } from '../../core/api/modelos';
 import { DictadoService, type ResultadoDictado } from '../../core/dictado/dictado.service';
-import { sumarFrase, VozNavegadorService } from '../../core/dictado/voz-navegador';
+import {
+  AYUDA_ESQUEMA,
+  destacadasEn,
+  dictarConEsquema,
+  type EstadoEsquema,
+  SIN_ESQUEMA,
+} from '../../core/dictado/esquema';
+import { VozNavegadorService } from '../../core/dictado/voz-navegador';
 import {
   estaVacio,
   etiquetaSesion,
@@ -84,6 +91,8 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   readonly sesiones = input<SesionesNota | null>(null);
   readonly zona = input.required<string>();
   readonly hoy = input.required<string>();
+  /** Palabras del centro que se muestran para revisar si aparecen en el texto. */
+  readonly palabras = input<readonly string[]>([]);
   readonly modo = model<ModoPanel>('inicio');
   /** El borrador del servidor: lo muestra la línea de tiempo cuando el panel está cerrado. */
   readonly borrador = model<BorradorNota | null>(null);
@@ -97,6 +106,9 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   protected readonly voz = inject(VozNavegadorService);
 
   protected readonly guia = GUIA;
+  protected readonly ayudaEsquema = AYUDA_ESQUEMA;
+  /** Dictado con esquema: se activa diciendo «esquema» (sin IA, por palabras clave). */
+  protected readonly esquema = signal<EstadoEsquema>(SIN_ESQUEMA);
   protected readonly guiaAbierta = signal(false);
   protected readonly usarGuia = signal(leerGuia());
   protected readonly texto = signal('');
@@ -127,6 +139,9 @@ export class PanelEvolucion implements OnInit, OnDestroy {
     if (this.enNavegador()) return this.voz.soportado;
     return this.dictado.disponible() !== false;
   });
+
+  /** Palabras de la lista del centro que aparecen en lo escrito o dictado. */
+  protected readonly destacadas = computed(() => destacadasEn(this.texto(), this.palabras()));
 
   protected readonly opcionesSesion = computed(() =>
     (this.sesiones()?.turnos ?? []).map((s) => ({
@@ -239,7 +254,12 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   private dictarEnNavegador(): void {
     if (this.modo() !== 'escribir') this.escribir();
     this.origen.set('dictada');
-    this.voz.empezar((frase) => this.cambiarTexto(sumarFrase(this.texto(), frase)));
+    this.esquema.set(SIN_ESQUEMA);
+    this.voz.empezar((frase) => {
+      const r = dictarConEsquema(this.texto(), frase, this.esquema());
+      this.esquema.set(r.estado);
+      this.cambiarTexto(r.texto);
+    });
   }
 
   protected dejarDeDictar(): void {

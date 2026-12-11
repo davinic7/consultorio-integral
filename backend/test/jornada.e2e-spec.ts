@@ -39,7 +39,9 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
   const ids: Record<string, string> = {};
 
   const http = () => request(app.getHttpServer());
-  const como = (quien: string) => ({ Authorization: `Bearer ${tokens[quien]}` });
+  const como = (quien: string) => ({
+    Authorization: `Bearer ${tokens[quien]}`,
+  });
   const jornada = async (quien: string, fecha = DIA) =>
     (
       await http()
@@ -56,7 +58,9 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       };
     };
   const renglon = async (quien: string, apellido: string) =>
-    (await jornada(quien)).turnos.find((t) => t.paciente.apellido === apellido)!;
+    (await jornada(quien)).turnos.find(
+      (t) => t.paciente.apellido === apellido,
+    )!;
 
   async function turno(
     centroId: string,
@@ -86,7 +90,12 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       'TRUNCATE centros, planes, usuarios RESTART IDENTITY CASCADE',
     );
     const full = await prisma.plan.create({
-      data: { codigo: 'full', nombre: 'Full', precioMensual: 0, modulos: TODOS_LOS_MODULOS },
+      data: {
+        codigo: 'full',
+        nombre: 'Full',
+        precioMensual: 0,
+        modulos: TODOS_LOS_MODULOS,
+      },
     });
     // Centro Básico: sin cobros (las sesiones no se registran para cobrar).
     const basico = await prisma.plan.create({
@@ -95,9 +104,12 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
         nombre: 'Centro Básico',
         precioMensual: 0,
         modulos: {
-          create: [Modulo.agenda, Modulo.asistencia, Modulo.pacientes, Modulo.notas].map(
-            (modulo) => ({ modulo }),
-          ),
+          create: [
+            Modulo.agenda,
+            Modulo.asistencia,
+            Modulo.pacientes,
+            Modulo.notas,
+          ].map((modulo) => ({ modulo })),
         },
       },
     });
@@ -118,14 +130,26 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       ['otro@a.com', a.id, Rol.profesional],
       ['recep@b.com', b.id, Rol.recepcion],
     ] as const) {
-      const u = await prisma.usuario.create({ data: { email, nombre: email, passwordHash } });
+      const u = await prisma.usuario.create({
+        data: { email, nombre: email, passwordHash },
+      });
       usuarios[email] = u.id;
       await prisma.miembro.create({ data: { centroId, usuarioId: u.id, rol } });
     }
-    const prof = async (centroId: string, apellido: string, usuarioId?: string) =>
+    const prof = async (
+      centroId: string,
+      apellido: string,
+      usuarioId?: string,
+    ) =>
       (
         await prisma.profesional.create({
-          data: { centroId, nombre: 'P', apellido, disciplina: 'Psicología', usuarioId },
+          data: {
+            centroId,
+            nombre: 'P',
+            apellido,
+            disciplina: 'Psicología',
+            usuarioId,
+          },
         })
       ).id;
     ids.p1 = await prof(a.id, 'Uno', usuarios['prof@a.com']);
@@ -141,7 +165,11 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
         data: { centroId: a.id, nombre: 'Prepaga', tipo: 'prepaga' },
       })
     ).id;
-    const paciente = async (centroId: string, apellido: string, financiadorId?: string) =>
+    const paciente = async (
+      centroId: string,
+      apellido: string,
+      financiadorId?: string,
+    ) =>
       (
         await prisma.paciente.create({
           data: { centroId, nombre: 'X', apellido, financiadorId },
@@ -181,7 +209,9 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
 
     const { AppModule } = await import('../src/app.module.js');
     const { setupApp } = await import('../src/setup-app.js');
-    const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const modulo = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = modulo.createNestApplication();
     setupApp(app);
     await app.init();
@@ -200,7 +230,10 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
 
   it('el profesional ve sus turnos; recepción, todos los del centro', async () => {
     const delProf = await jornada('prof@a.com');
-    expect(delProf.turnos.map((t) => t.paciente.apellido)).toEqual(['Ana', 'Juan']);
+    expect(delProf.turnos.map((t) => t.paciente.apellido)).toEqual([
+      'Ana',
+      'Juan',
+    ]);
     const deRecep = await jornada('recep@a.com');
     expect(deRecep.turnos).toHaveLength(3);
     // Otro centro no aparece.
@@ -277,9 +310,9 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       where: { id: r.cobertura.prestacionId! },
     });
     expect(Number(despues.monto)).toBe(9000);
-    expect((await renglon('recep@a.com', 'Ana')).cobertura.financiador?.nombre).toBe(
-      'Prepaga',
-    );
+    expect(
+      (await renglon('recep@a.com', 'Ana')).cobertura.financiador?.nombre,
+    ).toBe('Prepaga');
   });
 
   it('con un pago, la cobertura ya no se corrige', async () => {
@@ -298,6 +331,33 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       editable: false,
       motivo: 'La sesión tiene pagos registrados',
     });
+  });
+
+  it('las palabras destacadas las ve todo el centro y las cambia el admin', async () => {
+    const inicial = await http()
+      .get('/api/v1/centro/opciones')
+      .set(como('recep@a.com'))
+      .expect(200);
+    expect(inicial.body.palabrasDestacadas).toContain('riesgo');
+    await http()
+      .patch('/api/v1/centro/opciones')
+      .set(como('recep@a.com'))
+      .send({ palabrasDestacadas: ['x'] })
+      .expect(403);
+    const r = await http()
+      .patch('/api/v1/centro/opciones')
+      .set(como('admin@a.com'))
+      .send({ palabrasDestacadas: [' Lectura ', 'lectura', 'mucha angustia'] })
+      .expect(200);
+    expect(r.body).toMatchObject({
+      palabrasDestacadas: ['Lectura', 'mucha angustia'],
+      atiendeParticulares: true,
+    });
+    await http()
+      .patch('/api/v1/centro/opciones')
+      .set(como('admin@a.com'))
+      .send({ palabrasDestacadas: [''] })
+      .expect(400);
   });
 
   it('con la liquidación del mes cerrada, la cobertura no se corrige ni desde la API', async () => {
@@ -319,7 +379,9 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
   });
 
   it('si el centro no atiende particulares, sin cobertura es un dato faltante', async () => {
-    expect((await renglon('recep@a.com', 'Juan')).cobertura.faltante).toBe(false);
+    expect((await renglon('recep@a.com', 'Juan')).cobertura.faltante).toBe(
+      false,
+    );
     await http()
       .patch('/api/v1/centro/opciones')
       .set(como('recep@a.com'))
@@ -332,10 +394,12 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       .expect(200);
     const j = await jornada('recep@a.com');
     expect(j.atiendeParticulares).toBe(false);
-    expect(j.turnos.find((t) => t.paciente.apellido === 'Juan')!.cobertura.faltante).toBe(
-      true,
+    expect(
+      j.turnos.find((t) => t.paciente.apellido === 'Juan')!.cobertura.faltante,
+    ).toBe(true);
+    expect(j.turnos.find((t) => t.id === ids.tAna)!.cobertura.faltante).toBe(
+      false,
     );
-    expect(j.turnos.find((t) => t.id === ids.tAna)!.cobertura.faltante).toBe(false);
   });
 
   it('avisa las sesiones sin cargar de días anteriores', async () => {
@@ -370,6 +434,8 @@ describe.skipIf(!url)('Mi jornada (e2e)', () => {
       .set(como('recep@b.com'))
       .send({ estado: 'presente' })
       .expect(200);
-    expect((await jornada('recep@b.com')).turnos[0].cobertura.origen).toBe('paciente');
+    expect((await jornada('recep@b.com')).turnos[0].cobertura.origen).toBe(
+      'paciente',
+    );
   });
 });

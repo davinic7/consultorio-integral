@@ -192,6 +192,8 @@ model Centro {
   /// Atiende pacientes particulares (sin obra social). Si no, un paciente sin
   /// cobertura se muestra como dato faltante (Mi jornada).
   atiendeParticulares Boolean @default(true) @map("atiende_particulares")
+  /// Palabras que se resaltan al leer y revisar las evoluciones (las edita el admin).
+  palabrasDestacadas String[] @default(["riesgo", "urgente", "derivación", "medicación", "ansiedad", "angustia", "avance", "retroceso"]) @map("palabras_destacadas")
   /// Clave de datos del centro (AES-256) para cifrar notas clínicas, guardada
   /// cifrada con DATOS_CLAVE_MAESTRA. Se crea con la primera nota.
   claveDatos  String?  @map("clave_datos") @db.VarChar(200)

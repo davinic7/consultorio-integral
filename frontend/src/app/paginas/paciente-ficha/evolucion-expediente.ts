@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { mensajeDeError, NotasApi } from '../../core/api/api';
 import type { Nota } from '../../core/api/modelos';
 import { colorDisciplina, iniciales } from '../../core/disciplina';
+import { resaltar } from '../../core/dictado/esquema';
 import {
   estaVacio,
   etiquetaMomento,
@@ -33,6 +34,8 @@ export class EvolucionExpediente {
   readonly zona = input.required<string>();
   readonly hoy = input.required<string>();
   readonly abierta = input(false);
+  /** Palabras del centro que se resaltan al leerla. */
+  readonly palabras = input<readonly string[]>([]);
 
   readonly alternar = output<void>();
   /** La evolución cambió (texto o quién la ve). */
@@ -65,6 +68,11 @@ export class EvolucionExpediente {
       quienVe: n.compartida ? 'La ve también el equipo del paciente' : 'La ves solo vos',
     };
   });
+
+  /** El texto de una sección, en trozos con las palabras del centro resaltadas. */
+  protected trozos(texto: string) {
+    return resaltar(texto, this.palabras());
+  }
 
   protected editar(): void {
     if (!this.abierta()) this.alternar.emit();

@@ -91,6 +91,13 @@ h2 {
     cursor: pointer;
   }
 
+  &__destacada {
+    border-style: solid;
+    border-color: var(--oc-acento-borde);
+    background: var(--oc-acento-fondo);
+    color: var(--oc-acento-fuerte);
+  }
+
   &__camino {
     display: flex;
     align-items: center;

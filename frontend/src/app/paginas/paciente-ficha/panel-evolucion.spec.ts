@@ -128,6 +128,43 @@ describe('Panel de evolución con el dictado del navegador', () => {
     expect(el.querySelector('.pan__voz')).toBeNull();
   });
 
+  it('con «esquema», cada palabra clave manda lo dictado a su parte de la guía', async () => {
+    const { fixture, el } = await crear('navegador');
+    botonDictar(el)!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const r = reconocimientos[0];
+    r.oir('esquema');
+    fixture.detectChanges();
+    expect(el.querySelector('.pan__voz')?.textContent).toContain('decí en qué parte va');
+    r.oir('plan de acción repetir la prueba');
+    r.oir('motivo control mensual');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.pan__voz')?.textContent).toContain('escribiendo en Motivo');
+    const texto = (el.querySelector('#texto-evolucion') as HTMLTextAreaElement).value;
+    expect(texto.split('\n').filter(Boolean)).toEqual([
+      'Motivo',
+      'Control mensual',
+      'Desarrollo de la sesión',
+      'Observaciones',
+      'Plan',
+      'Repetir la prueba',
+    ]);
+  });
+
+  it('muestra las palabras del centro que aparecen en el texto', async () => {
+    const { fixture, el } = await crear('navegador');
+    fixture.componentRef.setInput('palabras', ['riesgo', 'derivación']);
+    botonDictar(el)!.click();
+    await fixture.whenStable();
+    reconocimientos[0].oir('sin riesgo por ahora');
+    fixture.detectChanges();
+    expect(el.querySelector('.pan__destacadas')?.textContent).toContain('riesgo');
+    expect(el.querySelector('.pan__destacadas')?.textContent).not.toContain('derivación');
+  });
+
   it('si el navegador no reconoce voz, no ofrece dictar', async () => {
     const { el } = await crear('navegador', false);
     expect(botonDictar(el)).toBeUndefined();

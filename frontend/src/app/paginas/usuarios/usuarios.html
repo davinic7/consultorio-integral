@@ -131,6 +131,22 @@
       <p class="oc-suave">
         Si no, en Mi jornada un paciente sin cobertura aparece como dato que falta cargar.
       </p>
+      <label class="oc-campo">
+        <span>Palabras para resaltar en las evoluciones</span>
+        <textarea
+          rows="2"
+          maxlength="2500"
+          [value]="o.palabrasDestacadas.join(', ')"
+          #palabras
+        ></textarea>
+        <small class="oc-suave">
+          Separadas por comas. Se marcan al leer una evolución y, al escribir o dictar, aparecen
+          para revisarlas.
+        </small>
+      </label>
+      <button type="button" class="oc-btn" (click)="guardarPalabras(palabras.value)">
+        Guardar palabras
+      </button>
     </section>
   }
 </main>

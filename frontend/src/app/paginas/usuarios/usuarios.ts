@@ -60,7 +60,7 @@ export class Usuarios implements OnInit {
       .catch(() => this.opciones.set(null));
   }
 
-  /** Opciones de cómo trabaja el centro (hoy: si atiende particulares). */
+  /** Opciones de cómo trabaja el centro: si atiende particulares y las palabras destacadas. */
   protected async cambiarOpcion(cambio: Partial<OpcionesCentro>): Promise<void> {
     this.error.set(null);
     this.aviso.set(null);
@@ -70,6 +70,15 @@ export class Usuarios implements OnInit {
     } catch (e) {
       this.error.set(mensajeDeError(e));
     }
+  }
+
+  /** Lista separada por comas → palabras sin espacios de más ni vacías. */
+  protected guardarPalabras(texto: string): Promise<void> {
+    const palabras = texto
+      .split(/[,;\n]/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    return this.cambiarOpcion({ palabrasDestacadas: palabras });
   }
 
   /** El admin no puede cambiarse el rol ni darse de baja a sí mismo. */

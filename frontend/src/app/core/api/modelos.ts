@@ -847,4 +847,6 @@ export interface Jornada {
 /** Opciones de cómo trabaja el centro (las cambia el admin). */
 export interface OpcionesCentro {
   atiendeParticulares: boolean;
+  /** Se resaltan al leer y revisar las evoluciones. */
+  palabrasDestacadas: string[];
 }

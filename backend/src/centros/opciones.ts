@@ -8,15 +8,31 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
  * Opciones de cómo trabaja cada centro (las que dependen del centro van acá, no en
- * el código). Hoy: si atiende particulares.
+ * el código). Hoy: si atiende particulares y qué palabras se resaltan en las
+ * evoluciones.
  */
 export const opcionesCentroSchema = z
-  .object({ atiendeParticulares: z.boolean() })
+  .object({
+    atiendeParticulares: z.boolean(),
+    /** Sin repetidas (sin importar mayúsculas); hasta 60 palabras o frases cortas. */
+    palabrasDestacadas: z
+      .array(z.string().trim().min(1).max(40))
+      .max(60)
+      .transform((lista) => {
+        const vistas = new Set<string>();
+        return lista.filter((p) => {
+          const clave = p.toLocaleLowerCase('es');
+          if (vistas.has(clave)) return false;
+          vistas.add(clave);
+          return true;
+        });
+      }),
+  })
   .partial()
   .refine((d) => Object.keys(d).length > 0, 'sin cambios');
 export type OpcionesCentroDto = z.infer<typeof opcionesCentroSchema>;
 
-const SELECT = { atiendeParticulares: true } as const;
+const SELECT = { atiendeParticulares: true, palabrasDestacadas: true } as const;
 
 @Injectable()
 export class OpcionesCentroService {
