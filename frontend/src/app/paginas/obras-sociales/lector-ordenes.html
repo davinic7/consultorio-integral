@@ -1,0 +1,136 @@
+<section class="oc-tarjeta lector" aria-label="Fotos de órdenes">
+  <div class="lector__cabeza">
+    <div>
+      <div class="lector__titulo">Fotos de órdenes</div>
+      <p class="oc-suave nota">
+        Elegí una o varias fotos de órdenes de {{ nombreFinanciador() }} desde la galería. Se leen
+        en este dispositivo; revisá lo leído y guardá.
+      </p>
+    </div>
+    <label class="oc-btn oc-btn--primario subir">
+      Elegir fotos
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        (change)="elegir($event)"
+        class="visualmente-oculto"
+        aria-label="Elegir fotos de órdenes"
+      />
+    </label>
+  </div>
+
+  @for (f of fotos(); track f.clave) {
+    <article class="foto" [attr.aria-label]="'Foto ' + f.nombreArchivo">
+      <div class="foto__imagen">
+        @if (f.url) {
+          <a [href]="f.url" target="_blank" rel="noopener">
+            <img [src]="f.url" alt="Foto de la orden" />
+          </a>
+        } @else {
+          <div class="foto__vacia oc-suave">Preparando…</div>
+        }
+      </div>
+      <div class="foto__datos">
+        @switch (f.estado) {
+          @case ('leyendo') {
+            <p class="oc-suave" aria-live="polite">{{ f.aviso }}</p>
+          }
+          @case ('guardada') {
+            <p class="oc-estado oc-estado--ok">Guardada</p>
+          }
+          @default {
+            @if (f.lectura && !f.lectura.esOrden) {
+              <p class="oc-alerta oc-alerta--aviso">
+                No parece una orden. Revisá que la foto sea la correcta.
+              </p>
+            }
+            <label class="oc-campo">
+              Paciente
+              <select
+                [ngModel]="f.pacienteId"
+                (ngModelChange)="cambiar(f, { pacienteId: $event })"
+                [disabled]="f.estado === 'guardando'"
+              >
+                <option value="">Elegí el paciente</option>
+                @for (p of pacientes(); track p.paciente.id) {
+                  <option [value]="p.paciente.id">
+                    {{ p.paciente.apellido }}, {{ p.paciente.nombre }}
+                  </option>
+                }
+              </select>
+            </label>
+            @if (reconocido(f); as r) {
+              <div class="oc-suave nota">{{ r }}</div>
+            }
+            <div class="foto__fila">
+              <label class="oc-campo">
+                N.º de autorización
+                <input
+                  [ngModel]="f.numero"
+                  (ngModelChange)="cambiar(f, { numero: $event })"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [disabled]="f.estado === 'guardando'"
+                />
+              </label>
+              <label class="oc-campo">
+                Fecha de la orden
+                <input
+                  type="date"
+                  [ngModel]="f.fechaEmision"
+                  (ngModelChange)="cambiar(f, { fechaEmision: $event })"
+                  [disabled]="f.estado === 'guardando'"
+                />
+              </label>
+              <label class="oc-campo corto">
+                Sesiones
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  [ngModel]="f.sesiones"
+                  (ngModelChange)="cambiar(f, { sesiones: $event })"
+                  placeholder="Las de la obra social"
+                  [disabled]="f.estado === 'guardando'"
+                />
+              </label>
+            </div>
+            @if (textoDestino(f); as t) {
+              <div class="oc-suave nota">{{ t }}</div>
+            }
+            @if (f.error) {
+              <p class="oc-alerta oc-alerta--error" role="alert">{{ f.error }}</p>
+            }
+            <button
+              type="button"
+              class="oc-btn oc-btn--chico oc-btn--fantasma"
+              (click)="quitar(f)"
+              [disabled]="f.estado === 'guardando'"
+            >
+              Quitar
+            </button>
+          }
+        }
+      </div>
+    </article>
+  }
+
+  @if (fotos().length) {
+    <div class="lector__pie">
+      <button
+        type="button"
+        class="oc-btn oc-btn--primario"
+        (click)="guardarTodas()"
+        [disabled]="ocupado() || !paraGuardar()"
+      >
+        {{ paraGuardar() === 1 ? 'Guardar 1 orden' : 'Guardar ' + paraGuardar() + ' órdenes' }}
+      </button>
+      @if (hayGuardadas()) {
+        <button type="button" class="oc-btn" (click)="limpiarGuardadas()">
+          Sacar las guardadas
+        </button>
+      }
+    </div>
+  }
+</section>

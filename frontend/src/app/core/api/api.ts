@@ -6,6 +6,7 @@ import type { Modulo } from '../auth/auth.models';
 import type {
   CargaObraSocial,
   EstadoCarga,
+  FotoCargaSubida,
   ObraSocialTablero,
   PedidoMes,
   ResumenProfesionalCarga,
@@ -882,6 +883,32 @@ export class ObrasSocialesApi {
         responseType: 'blob',
       }),
     );
+  }
+  /** Foto de la orden (reemplaza la anterior). */
+  subirFotoOrden(ordenId: string, foto: Blob) {
+    return firstValueFrom(
+      this.http.put<FotoCargaSubida>(`${API}/obras-sociales/ordenes/${ordenId}/foto`, foto, {
+        headers: { 'Content-Type': 'application/octet-stream' },
+      }),
+    );
+  }
+  /** Captura del token de una sesión (reemplaza la anterior). */
+  subirCaptura(prestacionId: string, foto: Blob) {
+    return firstValueFrom(
+      this.http.put<FotoCargaSubida>(
+        `${API}/obras-sociales/sesiones/${prestacionId}/captura`,
+        foto,
+        { headers: { 'Content-Type': 'application/octet-stream' } },
+      ),
+    );
+  }
+  foto(id: string) {
+    return firstValueFrom(
+      this.http.get(`${API}/obras-sociales/fotos/${id}`, { responseType: 'blob' }),
+    );
+  }
+  borrarFoto(id: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/obras-sociales/fotos/${id}`));
   }
 }
 

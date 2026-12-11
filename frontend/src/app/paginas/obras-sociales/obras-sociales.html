@@ -171,6 +171,10 @@
               }
             </div>
 
+            @if (d.financiador.requiereToken && d.sesiones.length) {
+              <app-lector-tokens [sesiones]="d.sesiones" (guardado)="recargar()" />
+            }
+
             @for (g of grupos(); track g.clave) {
               <section
                 class="oc-tarjeta grupo"
@@ -207,6 +211,17 @@
                           </button>
                         }
                       }
+                    }
+                    @if (g.sesiones[0]!.orden?.foto; as foto) {
+                      <button
+                        type="button"
+                        class="oc-btn oc-btn--chico"
+                        (click)="
+                          verFoto(foto, 'Orden de ' + g.paciente.nombre + ' ' + g.paciente.apellido)
+                        "
+                      >
+                        Ver orden
+                      </button>
                     }
                     @if (g.paciente.nroAfiliado; as afiliado) {
                       <button
@@ -282,6 +297,15 @@
                                     (click)="copiar(s.prestacionId + ':t', s.token)"
                                   >
                                     {{ copiado() === s.prestacionId + ':t' ? 'Copiado' : 'Copiar' }}
+                                  </button>
+                                }
+                                @if (s.captura) {
+                                  <button
+                                    type="button"
+                                    class="oc-btn oc-btn--chico"
+                                    (click)="verFoto(s.captura, 'Token del ' + dmy(s.fecha))"
+                                  >
+                                    Ver captura
                                   </button>
                                 }
                               </div>
@@ -395,6 +419,13 @@
             orden llega, se carga el número y la fecha, y las sesiones la toman solas.
           </p>
           @if (pedidos(); as lista) {
+            <app-lector-ordenes
+              [financiadorId]="f.id"
+              [nombreFinanciador]="f.nombre"
+              [pedidos]="lista"
+              [hoy]="hoyFecha"
+              (guardado)="recargar()"
+            />
             <div class="oc-tabla-caja">
               <table class="oc-tabla">
                 <thead>
@@ -441,6 +472,20 @@
                             }
                             {{ o.usadas }}/{{ o.sesiones }} sesiones
                           </div>
+                          @if (o.foto) {
+                            <button
+                              type="button"
+                              class="oc-btn oc-btn--chico"
+                              (click)="
+                                verFoto(
+                                  o.foto,
+                                  'Orden de ' + p.paciente.nombre + ' ' + p.paciente.apellido
+                                )
+                              "
+                            >
+                              Ver orden
+                            </button>
+                          }
                         }
                       </td>
                       <td>
@@ -539,5 +584,25 @@
         }
       }
     }
+  }
+
+  @if (fotoAbierta(); as v) {
+    <div
+      class="visor"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="v.titulo"
+      (keydown.escape)="cerrarFoto()"
+    >
+      <div class="visor__caja">
+        <div class="visor__cabeza">
+          <span>{{ v.titulo }}</span>
+          <button type="button" class="oc-btn oc-btn--chico" (click)="cerrarFoto()">Cerrar</button>
+        </div>
+        <a [href]="v.url" target="_blank" rel="noopener">
+          <img [src]="v.url" [alt]="v.titulo" />
+        </a>
+      </div>
+    </div>
   }
 </main>

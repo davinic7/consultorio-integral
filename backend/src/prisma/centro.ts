@@ -28,6 +28,7 @@ export const MODELOS_DE_CENTRO: ReadonlySet<Prisma.ModelName> =
     'ClaveDictado',
     'Aviso',
     'CambioAsistencia',
+    'FotoCarga',
   ]);
 
 /** Intento de leer o escribir datos de otro centro. */

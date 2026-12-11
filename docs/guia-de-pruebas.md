@@ -83,6 +83,7 @@ Para volver a crear los usuarios demo (no borra nada): `cd backend && npm run db
 | Facturación: datos fiscales, emisión, PDF | [src/facturacion/facturacion.ts](../backend/src/facturacion/facturacion.ts) y [pdf.ts](../backend/src/facturacion/pdf.ts) |
 | Presentación a obras sociales (fecha a declarar, tokens) | [src/cobros/presentacion.ts](../backend/src/cobros/presentacion.ts) y [presentacion-reglas.ts](../backend/src/cobros/presentacion-reglas.ts) |
 | Obras sociales: carga asistida (OSEP), pedidos, planilla | [src/obras-sociales/obras-sociales.ts](../backend/src/obras-sociales/obras-sociales.ts) y [reglas-carga.ts](../backend/src/obras-sociales/reglas-carga.ts) |
+| Fotos de órdenes y capturas de token (cifradas en la base) | [src/obras-sociales/fotos.ts](../backend/src/obras-sociales/fotos.ts); lectura en el navegador: [lectura.ts](../frontend/src/app/paginas/obras-sociales/lectura.ts) y [ocr.ts](../frontend/src/app/paginas/obras-sociales/ocr.ts) |
 | Salas | [src/salas/salas.ts](../backend/src/salas/salas.ts) |
 | Profesionales (porcentaje visible según rol) | [src/profesionales/profesionales.ts](../backend/src/profesionales/profesionales.ts) |
 | Pacientes: búsqueda, alcance por rol, asignación | [src/pacientes/pacientes.ts](../backend/src/pacientes/pacientes.ts) |
@@ -354,6 +355,10 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] **Pedidos de orden:** un paciente con turnos y sin orden dice "Pedir orden" → "Marcar pedida" → pasa a "Pedida, sin número". Cargar número y fecha → **Llegó** → "Con orden", y sus sesiones del mes la toman.
 - [ ] **Por profesional:** órdenes, sesiones, cargadas, sin cargar, con faltantes y rechazadas de cada uno.
 - [ ] **Reglas y valores** → editar OSEP → los campos nuevos (habituales por semana, máximo por mes, sesiones por orden, edad sin token, días para cargar, dónde partir la autorización, carga asistida y pasos) se guardan y se ven como etiquetas.
+- [ ] **Desde el celular, Pedidos de orden → Fotos de órdenes** → "Elegir fotos" → elegir varias de la galería → cada una muestra la foto y lo que leyó (paciente, número, fecha, sesiones). Corregir lo que haga falta → **Guardar** → la orden del paciente queda con número y aparece "Ver orden". La primera vez tarda más (baja el lector).
+- [ ] **Carga asistida → Capturas de token** → "Elegir capturas" → elegir varias → cada una dice a qué paciente y sesión va ("Lista"); "Ya estaba cargado", "Elegí el paciente" o "Sobra: no hay sesión sin token" cuando corresponde, y se puede elegir a mano. **Guardar** → la sesión queda con el token y "Ver captura".
+- [ ] "Ver orden" o "Ver captura" → se abre la imagen; "Cerrar" o Escape la cierra. Subir otra foto para la misma orden reemplaza la anterior.
+- [ ] Con `profesional@demo.local` no se ven estas opciones.
 
 ### 4.11 Expediente y dictado (profesional)
 

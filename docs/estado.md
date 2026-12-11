@@ -128,6 +128,16 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Datos demo: reglas de OSEP, tokens en algunas sesiones pasadas y Héctor Romero (76 años, sin token) para ver la planilla.
 - Tests: 11 unitarios de reglas, 7 e2e (`obras-sociales.e2e-spec.ts`) y 8 de frontend.
 
+## Fotos de órdenes y capturas de token (11/12/2026, rama `fotos-osep`)
+
+- En **Obras sociales → OSEP**, desde el celular o la compu: **Fotos de órdenes** (en Pedidos de orden) y **Capturas de token** (en la carga) eligen varias imágenes de la galería a la vez. El navegador lee cada una y propone los datos; la persona revisa, corrige y guarda. Por qué así: [decisiones.md](decisiones.md) §28.
+- Orden: completa el pedido del paciente si estaba pedida, solo suma la foto si ya tenía ese número, o crea la orden. Token: va a la sesión pendiente más vieja del paciente sin token, o a la que se elija.
+- "Ver orden" y "Ver captura" abren la imagen guardada junto a su orden o su sesión.
+- API `PUT /obras-sociales/ordenes/:id/foto`, `PUT /obras-sociales/sesiones/:id/captura`, `GET` y `DELETE /obras-sociales/fotos/:id`.
+- Migración `fotos_carga` (con `vuelta-atras.sql`): fotos cifradas en la base, una por orden y una por sesión. Ocupan espacio de la base de 1 GB (ver §28).
+- La lectura real de fotos no se pudo probar en este entorno: hay que probarla con fotos reales desde un celular.
+- Tests: 1 e2e nuevo (subir, reemplazar, cifrado, tipos y tamaños, permisos, otro centro), tests de lectura de órdenes y tokens y del visor.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

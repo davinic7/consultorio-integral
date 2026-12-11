@@ -26,13 +26,34 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const VERSION = 'v1:';
 
 export function cifrarAes(texto: Buffer, clave: Buffer, aad: string): string {
+  return VERSION + cifrarCrudo(texto, clave, aad).toString('base64');
+}
+
+/** iv[12] + tag[16] + texto cifrado, sin pasar a texto (para imágenes). */
+export function cifrarCrudo(datos: Buffer, clave: Buffer, aad: string): Buffer {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', clave, iv);
   c.setAAD(Buffer.from(aad, 'utf8'));
-  const cifrado = Buffer.concat([c.update(texto), c.final()]);
-  return (
-    VERSION + Buffer.concat([iv, c.getAuthTag(), cifrado]).toString('base64')
-  );
+  const cifrado = Buffer.concat([c.update(datos), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), cifrado]);
+}
+
+/** Devuelve null si el dato fue alterado o la clave no corresponde. */
+export function descifrarCrudo(
+  b: Uint8Array,
+  clave: Buffer,
+  aad: string,
+): Buffer | null {
+  if (b.length < 28) return null;
+  const buf = Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+  try {
+    const d = createDecipheriv('aes-256-gcm', clave, buf.subarray(0, 12));
+    d.setAAD(Buffer.from(aad, 'utf8'));
+    d.setAuthTag(buf.subarray(12, 28));
+    return Buffer.concat([d.update(buf.subarray(28)), d.final()]);
+  } catch {
+    return null;
+  }
 }
 
 /** Devuelve null si el dato fue alterado o la clave no corresponde. */
@@ -42,16 +63,11 @@ export function descifrarAes(
   aad: string,
 ): Buffer | null {
   if (!dato.startsWith(VERSION)) return null;
-  const b = Buffer.from(dato.slice(VERSION.length), 'base64');
-  if (b.length < 28) return null;
-  try {
-    const d = createDecipheriv('aes-256-gcm', clave, b.subarray(0, 12));
-    d.setAAD(Buffer.from(aad, 'utf8'));
-    d.setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]);
-  } catch {
-    return null;
-  }
+  return descifrarCrudo(
+    Buffer.from(dato.slice(VERSION.length), 'base64'),
+    clave,
+    aad,
+  );
 }
 
 /** Clave de 32 bytes derivada del texto de DATOS_CLAVE_MAESTRA (acepta cualquier formato). */
@@ -135,6 +151,28 @@ export class CifradoService {
       descifrarAes(dato, clave, `${contexto}|${centroId}`)?.toString('utf8') ??
       null
     );
+  }
+
+  /**
+   * Como cifrarDato, para bytes que se guardan como bytes (ej. la foto de una
+   * orden): sin pasar a base64, que ocupa un tercio más.
+   */
+  async cifrarBytes(
+    centroId: string,
+    datos: Buffer,
+    contexto: string,
+  ): Promise<Buffer> {
+    const clave = await this.claveDeCentro(centroId);
+    return cifrarCrudo(datos, clave, `${contexto}|${centroId}`);
+  }
+
+  async descifrarBytes(
+    centroId: string,
+    dato: Uint8Array,
+    contexto: string,
+  ): Promise<Buffer | null> {
+    const clave = await this.claveDeCentro(centroId);
+    return descifrarCrudo(dato, clave, `${contexto}|${centroId}`);
   }
 
   /**

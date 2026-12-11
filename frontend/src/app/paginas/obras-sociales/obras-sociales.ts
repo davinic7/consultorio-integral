@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { mensajeDeError, ObrasSocialesApi, OrdenesApi } from '../../core/api/api';
@@ -14,6 +14,8 @@ import type {
 import { AuthService } from '../../core/auth/auth.service';
 import { nombreMes, sumarMes } from '../../core/cobros';
 import { ahoraEn } from '../../core/fechas';
+import { LectorOrdenes } from './lector-ordenes';
+import { LectorTokens } from './lector-tokens';
 
 type Pestana = 'carga' | 'pedidos' | 'resumen';
 
@@ -83,16 +85,19 @@ const NOMBRE_PEDIDO: Record<PedidoMes['estado'], string> = {
  */
 @Component({
   selector: 'app-obras-sociales',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, LectorOrdenes, LectorTokens],
   templateUrl: './obras-sociales.html',
   styleUrl: './obras-sociales.scss',
 })
-export class ObrasSociales {
+export class ObrasSociales implements OnDestroy {
   private readonly api = inject(ObrasSocialesApi);
   private readonly ordenes = inject(OrdenesApi);
   private readonly auth = inject(AuthService);
 
   private readonly hoy = ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha;
+  protected readonly hoyFecha = this.hoy;
+  /** Foto de orden o captura de token abierta para ver. */
+  protected readonly fotoAbierta = signal<{ url: string; titulo: string } | null>(null);
   protected readonly esAdmin = computed(() => this.auth.sesion()?.rol === 'admin');
   protected readonly mes = signal(this.hoy.slice(0, 7));
   protected readonly titulo = computed(() => nombreMes(this.mes()));
@@ -252,6 +257,36 @@ export class ObrasSociales {
       delete this.llegadas[p.orden!.id];
       this.ok.set(`Orden de ${p.paciente.nombre} ${p.paciente.apellido} guardada.`);
     });
+  }
+
+  /** Abre la foto de una orden o la captura de un token. */
+  protected async verFoto(id: string, titulo: string): Promise<void> {
+    this.limpiarMensajes();
+    try {
+      const blob = await this.api.foto(id);
+      this.cerrarFoto();
+      this.fotoAbierta.set({ url: URL.createObjectURL(blob), titulo });
+    } catch (e) {
+      this.error.set(mensajeDeError(e, 'No se pudo abrir la foto.'));
+    }
+  }
+
+  protected cerrarFoto(): void {
+    const v = this.fotoAbierta();
+    if (v) URL.revokeObjectURL(v.url);
+    this.fotoAbierta.set(null);
+  }
+
+  ngOnDestroy(): void {
+    this.cerrarFoto();
+  }
+
+  /** Después de guardar fotos: vuelve a traer el mes. */
+  protected async recargar(): Promise<void> {
+    await Promise.all([
+      this.cargarTablero(this.mes()),
+      this.cargarPestana(this.elegidaId(), this.mes(), this.pestana()),
+    ]);
   }
 
   protected async verPlanilla(): Promise<void> {
