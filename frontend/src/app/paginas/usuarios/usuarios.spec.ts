@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { UsuariosApi } from '../../core/api/api';
+import { OpcionesCentroApi, UsuariosApi } from '../../core/api/api';
 import type { Miembro } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { Usuarios } from './usuarios';
@@ -16,9 +16,15 @@ function miembro(id: string, nombre: string, rol: Miembro['rol'], activo = true)
 
 describe('Usuarios', () => {
   const api = { listar: vi.fn(), crear: vi.fn(), actualizar: vi.fn() };
+  const opciones = { obtener: vi.fn(), actualizar: vi.fn() };
 
   beforeEach(async () => {
     Object.values(api).forEach((f) => f.mockReset());
+    opciones.obtener.mockResolvedValue({
+      atiendeParticulares: true,
+      palabrasDestacadas: ['riesgo'],
+    });
+    opciones.actualizar.mockImplementation(async (d) => ({ atiendeParticulares: true, ...d }));
     api.listar.mockResolvedValue([
       miembro('yo', 'Admin Uno', 'admin'),
       miembro('ana', 'Ana Pérez', 'recepcion'),
@@ -28,6 +34,7 @@ describe('Usuarios', () => {
       imports: [Usuarios],
       providers: [
         { provide: UsuariosApi, useValue: api },
+        { provide: OpcionesCentroApi, useValue: opciones },
         { provide: AuthService, useValue: { sesion: () => ({ usuario: { id: 'u-yo' } }) } },
       ],
     }).compileComponents();
@@ -44,6 +51,22 @@ describe('Usuarios', () => {
     input.value = valor;
     input.dispatchEvent(new Event('input'));
   }
+
+  it('guarda las palabras para resaltar, separadas por comas', async () => {
+    const { fixture, el } = await crear();
+    const area = el.querySelector('#opciones-t')!.parentElement!.querySelector('textarea')!;
+    expect(area.value).toBe('riesgo');
+    area.value = ' riesgo,  lectura ;\nmucha angustia,, ';
+    (
+      Array.from(el.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Guardar palabras'),
+      ) as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    expect(opciones.actualizar).toHaveBeenCalledWith({
+      palabrasDestacadas: ['riesgo', 'lectura', 'mucha angustia'],
+    });
+  });
 
   it('lista los activos y oculta los dados de baja', async () => {
     const { el } = await crear();

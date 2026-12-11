@@ -217,17 +217,38 @@
         }
       </div>
     }
+    @if (destacadas().length) {
+      <div class="pan__dudosas pan__destacadas">
+        <span class="pan__nota">Palabras destacadas:</span>
+        @for (p of destacadas(); track p) {
+          <button type="button" class="pan__dudosa pan__destacada" (click)="irA(p)">
+            {{ p }}
+          </button>
+        }
+      </div>
+    }
     @if (enNavegador() && voz.fase() === 'escuchando') {
       <div class="pan__voz" role="status">
         <span class="pan__voz-punto" aria-hidden="true"></span>
         <span class="pan__voz-texto">
-          Escuchando… lo que digas se suma al final.
+          @if (esquema(); as e) {
+            @if (!e.activo) {
+              Escuchando… lo que digas se suma al final.
+            } @else if (e.seccion) {
+              Esquema · escribiendo en <b>{{ e.seccion }}</b
+              >.
+            } @else {
+              Esquema · decí en qué parte va: motivo, desarrollo de la sesión, observaciones o plan
+              de acción.
+            }
+          }
           @if (voz.parcial(); as parcial) {
             <span class="oc-suave">{{ parcial }}</span>
           }
         </span>
         <button type="button" class="oc-btn" (click)="dejarDeDictar()">Dejar de dictar</button>
       </div>
+      <p class="oc-suave pan__nota pan__ayuda-esquema">{{ ayudaEsquema }}</p>
     }
     @if (voz.error(); as mensaje) {
       <p class="oc-alerta oc-alerta--aviso pan__nota" role="alert">{{ mensaje }}</p>

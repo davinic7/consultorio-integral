@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { NotasApi } from '../../core/api/api';
+import { signal } from '@angular/core';
+import { NotasApi, OpcionesCentroApi } from '../../core/api/api';
 import type { Nota } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
+import { RECONOCIMIENTO_DE_VOZ } from '../../core/dictado/voz-navegador';
 import { ExpedientePaciente } from './expediente-paciente';
 
 const ZONA = 'America/Argentina/Catamarca';
@@ -76,6 +78,15 @@ describe('Expediente del paciente', () => {
       providers: [
         { provide: NotasApi, useValue: api },
         { provide: AuthService, useValue: { sesion: () => ({ centro: { zonaHoraria: ZONA } }) } },
+        {
+          provide: OpcionesCentroApi,
+          useValue: {
+            obtener: vi.fn().mockResolvedValue({
+              atiendeParticulares: true,
+              palabrasDestacadas: ['fonemas'],
+            }),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -104,6 +115,46 @@ describe('Expediente del paciente', () => {
     const { el } = await crear();
     expect(el.textContent).toContain('Todavía no hay evoluciones de Lucía');
     expect(el.querySelector('.exp__filtros')).toBeNull();
+  });
+
+  it('con el dictado del navegador ofrece dictar también sin evoluciones y en el celular', async () => {
+    // El servidor dice disponible: false porque no transcribe: la voz la pasa el navegador.
+    TestBed.overrideProvider(DictadoService, {
+      useValue: {
+        puedeDictar: signal(true),
+        disponible: signal(false),
+        motor: signal('navegador'),
+        resultado: signal(null),
+        paciente: signal(null),
+        ocupado: signal(false),
+        fase: signal('inactivo'),
+        segundos: signal(0),
+        avance: signal(0),
+        cargarEstado: vi.fn(async () => undefined),
+        cerrar: vi.fn(),
+      },
+    });
+    TestBed.overrideProvider(RECONOCIMIENTO_DE_VOZ, { useValue: () => ({}) });
+    api.listar.mockResolvedValue([]);
+    const { el } = await crear();
+    const textos = Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(textos).toContain('Dictar la primera');
+    expect(el.querySelector('.exp__barra-celular')?.textContent).toContain('Dictar');
+  });
+
+  it('resalta al leer las palabras que eligió el centro', async () => {
+    api.listar.mockResolvedValue([PROPIA]);
+    const { fixture, el } = await crear();
+    (
+      Array.from(el.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Leer completa'),
+      ) as HTMLButtonElement
+    ).click();
+    await refrescar(fixture);
+    expect(el.querySelector('.evo__lectura mark')?.textContent).toBe('fonemas');
+    expect(el.querySelector('.evo__lectura p')?.textContent).toBe(
+      'Seguimiento de fonemas vibrantes.',
+    );
   });
 
   it('agrupa por mes y distingue las del equipo, que no se editan', async () => {

@@ -133,7 +133,9 @@
           @if (s.titulo) {
             <h5>{{ s.titulo }}</h5>
           }
-          <p>{{ s.texto }}</p>
+          <!-- Sin espacios entre los trozos: el texto se muestra con sus renglones (pre-line). -->
+          <!-- prettier-ignore -->
+          <p>@for (t of trozos(s.texto); track $index) {@if (t.destacada) {<mark class="evo__destacada">{{ t.texto }}</mark>} @else {<span>{{ t.texto }}</span>}}</p>
         </div>
       }
     </div>

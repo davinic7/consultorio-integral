@@ -53,6 +53,8 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - **Datos demo completos (11/12/2026)**: fichas de profesional, salas, pacientes asignados, agenda de cuatro semanas, sesiones para cobrar, órdenes de OSEP y evoluciones de ejemplo, más `independiente@demo.local` (profesional que trabaja sola, Individual Full, con dictado). Para probar todo sin cargar nada a mano; detalle en la guía de pruebas.
 - **Alta de profesional en un paso (11/12/2026, rama `alta-profesional-un-paso`)**: "Nuevo profesional" crea la ficha y su cuenta juntas (email y contraseña inicial), sin pasar antes por Usuarios. También se puede usar una cuenta del centro sin ficha o cargarlo sin cuenta. Ver [decisiones.md](decisiones.md) §10.
 
+- **Dictado con esquema y palabras destacadas (11/12/2026, rama `dictado-esquema`)**: decir «esquema» y después «motivo», «desarrollo de la sesión», «observaciones» o «plan de acción» ordena lo dictado en la guía, sin IA. Cada centro carga sus palabras para resaltar. Arregla el botón «Dictar» que faltaba en el celular y sin evoluciones. Ver [decisiones.md](decisiones.md) §19.
+
 ## Decisiones de producto del 12/11 (por etapas)
 
 - **Etapa 0, reglas y telemetría**: [AGENTS.md](../AGENTS.md) en la raíz con las reglas del proyecto; sin `@nestjs/mau` ni telemetría de Prisma o Angular CLI.

@@ -211,6 +211,13 @@ Limitaciones conocidas:
   - La pantalla lo avisa: «Si dictás, el navegador manda la voz a Google o Apple para pasarla a texto». Si el navegador no reconoce voz (Firefox, por ejemplo), no se ofrece dictar.
   - No hay cola sin señal: el reconocimiento del navegador necesita conexión. Sin señal, se escribe.
   - Lo de abajo (Whisper en un servicio propio) queda como estaba, listo para cuando se quiera que el audio no salga.
+  - El botón «Dictar» se ofrece con la misma regla en todo el expediente (panel, primera evolución y barra del celular): con `navegador`, alcanza con que el navegador reconozca voz, aunque el servidor diga `disponible: false`. Antes la barra del celular y «Dictar la primera» lo escondían (arreglado el 11/12/2026).
+- **Dictado con esquema, sin IA (11/12/2026, pedido del usuario).** Todo por palabras clave, en la app (`core/dictado/esquema.ts`):
+  - Al decir «esquema», empieza. Desde ahí, «motivo» (o «motivo de consulta»), «desarrollo de la sesión», «observación» u «observaciones» y «plan», «plan de acción» o «plan de trabajo» mandan lo que sigue a esa parte de la guía de estructura, debajo de su título; si el título no está, se agrega. Lo que no es palabra clave queda en la parte en la que se está, aunque llegue en otra frase. «Fin del esquema» vuelve a sumar todo al final.
+  - Se compara sin tildes ni mayúsculas ni signos. «Desarrollo» solo no cuenta (se usa mucho en psicopedagogía: «desarrollo madurativo»); «plan» solo sí, por pedido. Escribir a mano sigue igual.
+  - Por ahora es para el dictado del navegador. Con Whisper el texto llega entero al final; se le puede aplicar la misma función si se vuelve a ese motor.
+  - La versión con inteligencia artificial (que ordene un dictado libre) queda para más adelante.
+- **Palabras destacadas por centro (11/12/2026).** Columna `centros.palabras_destacadas` (lista de texto, con una lista inicial: riesgo, urgente, derivación, medicación, ansiedad, angustia, avance, retroceso). La edita el admin en Usuarios → «Cómo trabaja el centro» (`PATCH /centro/opciones`, sin repetidas, hasta 60). Se resaltan al leer una evolución y, al escribir o dictar, aparecen debajo del texto como «Palabras destacadas» para ir a revisarlas. Solo palabras o frases enteras, sin importar tildes ni mayúsculas. El texto guardado no cambia.
 - Más adelante, en la app móvil nativa, se puede sumar el reconocimiento del propio teléfono **sin conexión** (solo si el equipo garantiza que es en el dispositivo).
 - **Modelo y plan: `small` en un servicio privado de Render de 1 CPU y 2 GB (USD 25 por mes).** Decisión del responsable del proyecto (10/12/2026), con la medición de `whisper/README.md` (3 min de dictado leído, con vocabulario clínico):
 

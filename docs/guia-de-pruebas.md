@@ -362,6 +362,10 @@ Arranca en **modo simulado**: no se conecta con ARCA y las facturas no tienen va
 - [ ] El borrador se guarda solo, igual que al escribir, y la evolución guardada queda como "Dictada".
 - [ ] Con el micrófono bloqueado → avisa que está bloqueado. En Firefox (no reconoce voz) no aparece "Dictar".
 - [ ] En F12 → Red, al dictar no se sube audio a la API.
+- [ ] **Esquema:** "Dictar" y decir "esquema" → la franja dice "decí en qué parte va". Decir "motivo, consulta por la lectura" → va debajo de Motivo. "Plan de acción, sumar ejercicios" → debajo de Plan. "Motivo, también la escritura" → se suma al final de Motivo. "Fin del esquema, algo más" → vuelve a sumarse al final.
+- [ ] **Palabras destacadas:** dictar o escribir "sin riesgo" → abajo aparece "Palabras destacadas: riesgo"; tocarla selecciona la palabra. Guardar y "Leer completa" → "riesgo" se ve resaltada.
+- [ ] Como admin, en Usuarios → "Cómo trabaja el centro", cambiar las palabras (separadas por comas) → "Opción guardada"; al volver a la evolución se resaltan las nuevas.
+- [ ] Ventana angosta (o celular) y un paciente sin evoluciones → aparecen "Dictar la primera" y "Dictar" en la barra de abajo.
 
 ### 4.12 Celular
 
