@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { mensajeDeError, ProfesionalesApi, UsuariosApi } from '../../core/api/api';
 import type { Miembro, Profesional } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
-import { tieneModulo } from '../../core/auth/modulos';
+import { esIndividual, tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { AcuerdoProfesional } from './acuerdo-profesional';
 import { ReglaFaltazoForm } from './regla-faltazo';
@@ -41,6 +41,13 @@ export class Profesionales implements OnInit {
   /** Los acuerdos de alquiler van con la liquidación del plan. */
   protected readonly conAcuerdos = computed(
     () => this.esAdmin() && tieneModulo(this.auth.sesion(), 'liquidacion'),
+  );
+  /**
+   * Un plan Individual es para un solo profesional: con su ficha cargada, no se
+   * ofrece "Nuevo profesional" (la API igual lo rechazaría por el límite del plan).
+   */
+  protected readonly planCompleto = computed(
+    () => esIndividual(this.auth.sesion()) && this.profesionales().some((p) => p.activo),
   );
   /** Profesional cuya regla de faltazo se está viendo. */
   protected readonly faltazoDe = signal<Profesional | null>(null);

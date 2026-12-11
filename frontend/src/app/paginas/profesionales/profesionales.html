@@ -7,13 +7,21 @@
           <input type="checkbox" [checked]="verInactivos()" (change)="alternarInactivos()" />
           Ver dados de baja
         </label>
-        <button type="button" class="oc-btn oc-btn--primario" (click)="nuevo()">
-          Nuevo profesional
-        </button>
+        @if (!planCompleto()) {
+          <button type="button" class="oc-btn oc-btn--primario" (click)="nuevo()">
+            Nuevo profesional
+          </button>
+        }
         <app-resultado [ok]="guardado()" />
       </div>
     }
   </div>
+  @if (esAdmin() && planCompleto()) {
+    <p class="oc-suave">
+      Tu plan es para un profesional que trabaja solo. Para sumar colegas, hace falta un plan
+      Centro.
+    </p>
+  }
 
   @if (formAbierto()) {
     <form class="oc-tarjeta grilla-form" [formGroup]="form" (ngSubmit)="guardar()" novalidate>

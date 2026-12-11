@@ -163,6 +163,11 @@ export class Agenda implements OnInit {
     const usuarioId = this.auth.sesion()?.usuario.id;
     return this.profesionales().find((p) => p.usuarioId === usuarioId) ?? null;
   });
+  /** Si el centro tiene un solo profesional (quien trabaja solo), el turno nuevo ya lo trae. */
+  private unicoProfesional(): string {
+    const activos = this.profesionales().filter((p) => p.activo !== false);
+    return activos.length === 1 ? activos[0]!.id : '';
+  }
   protected readonly puedeCrear = computed(
     () => !this.esProfesional() || this.miProfesional() !== null,
   );
@@ -474,7 +479,7 @@ export class Agenda implements OnInit {
       salaId: salaId ?? (this.filtroSala() || ''),
       profesionalId: this.esProfesional()
         ? (this.miProfesional()?.id ?? '')
-        : this.filtroProfesional(),
+        : this.filtroProfesional() || this.unicoProfesional(),
     };
     this.seleccionado.set(null);
     this.errorPanel.set(null);
