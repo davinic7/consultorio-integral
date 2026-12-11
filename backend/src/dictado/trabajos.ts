@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { ErrorMotor, type MotorTranscripcion } from './motor.js';
+import {
+  ErrorMotor,
+  type MotorTranscripcion,
+  type TipoMotor,
+} from './motor.js';
 import { armarWav, FRECUENCIA, partir } from './wav.js';
 
 export type EstadoTrabajo = 'en_cola' | 'transcribiendo' | 'listo' | 'error';
@@ -111,6 +115,10 @@ export class TrabajosDictado {
 
   get disponible(): boolean {
     return this.motor.disponible;
+  }
+
+  get tipoMotor(): TipoMotor {
+    return this.motor.tipo;
   }
 
   detener(): void {

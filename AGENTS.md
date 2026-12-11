@@ -22,8 +22,9 @@ Para personas y asistentes de IA que trabajen en este repositorio. Son obligator
 5. **Sin servicios externos que envíen datos sin autorización.** No se agregan analíticas,
    telemetría, rastreo de errores en la nube, CDN de terceros ni APIs que reciban datos del centro sin
    una decisión explícita del responsable del proyecto, anotada en `docs/decisiones.md`. Hoy los únicos
-   externos son ARCA (facturación, solo con el certificado del emisor) y WhatsApp por enlace (lo abre
-   el usuario). Las tipografías se sirven desde el propio servidor (`docs/decisiones.md` §18). La telemetría de las herramientas está apagada (`CHECKPOINT_DISABLE`,
+   externos son ARCA (facturación, solo con el certificado del emisor), WhatsApp por enlace (lo abre
+   el usuario) y, con el motor de dictado `navegador`, el reconocimiento de voz del navegador (Google o
+   Apple reciben la voz, `docs/decisiones.md` §19). Las tipografías se sirven desde el propio servidor (`docs/decisiones.md` §18). La telemetría de las herramientas está apagada (`CHECKPOINT_DISABLE`,
    `NG_CLI_ANALYTICS`, `analytics: false` en `angular.json`, `@scarf/scarf` sin scripts de instalación).
 
 ## Cambios en el código

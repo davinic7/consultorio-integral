@@ -17,6 +17,7 @@ import { FormsModule } from '@angular/forms';
 import { mensajeDeError, NotasApi } from '../../core/api/api';
 import type { BorradorNota, Nota, OrigenNota, SesionesNota } from '../../core/api/modelos';
 import { DictadoService, type ResultadoDictado } from '../../core/dictado/dictado.service';
+import { sumarFrase, VozNavegadorService } from '../../core/dictado/voz-navegador';
 import {
   estaVacio,
   etiquetaSesion,
@@ -92,6 +93,8 @@ export class PanelEvolucion implements OnInit, OnDestroy {
 
   private readonly api = inject(NotasApi);
   protected readonly dictado = inject(DictadoService);
+  /** Dictado con el reconocimiento de voz del navegador (motor `navegador`, decisiones §19). */
+  protected readonly voz = inject(VozNavegadorService);
 
   protected readonly guia = GUIA;
   protected readonly guiaAbierta = signal(false);
@@ -112,10 +115,18 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   private pendiente = false;
   private ultimoResultado = 0;
 
-  /** Dicta quien escribe notas, con el plan que lo incluye, si el servidor puede transcribir. */
-  protected readonly puedeDictar = computed(
-    () => this.dictado.puedeDictar() && this.dictado.disponible() !== false,
-  );
+  /** El dictado pasa la voz a texto en el navegador (no en nuestro servidor). */
+  protected readonly enNavegador = computed(() => this.dictado.motor() === 'navegador');
+
+  /**
+   * Dicta quien escribe notas, con el plan que lo incluye: si el servidor puede
+   * transcribir o, con el motor del navegador, si el navegador reconoce voz.
+   */
+  protected readonly puedeDictar = computed(() => {
+    if (!this.dictado.puedeDictar()) return false;
+    if (this.enNavegador()) return this.voz.soportado;
+    return this.dictado.disponible() !== false;
+  });
 
   protected readonly opcionesSesion = computed(() =>
     (this.sesiones()?.turnos ?? []).map((s) => ({
@@ -163,6 +174,7 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    if (this.dictado.puedeDictar()) void this.dictado.cargarEstado();
     // Se volvió a la ficha (por ejemplo, desde la píldora) con un dictado en curso.
     if (this.dictado.paciente()?.id === this.pacienteId() && this.dictado.ocupado()) {
       this.modo.set('dictar');
@@ -171,6 +183,7 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.voz.detener();
     // Si quedó un cambio esperando, se manda igual al salir de la ficha.
     clearTimeout(this.temporizador);
     if (this.pendiente && this.modo() === 'escribir') void this.guardarBorrador();
@@ -207,6 +220,8 @@ export class PanelEvolucion implements OnInit, OnDestroy {
 
   /** Abre el dictado. Lo que haya escrito se guarda antes, para no pisarlo. */
   async dictar(): Promise<void> {
+    await this.dictado.cargarEstado();
+    if (this.enNavegador()) return this.dictarEnNavegador();
     if (this.pendiente) await this.guardarBorrador();
     const turno =
       this.modo() === 'escribir'
@@ -215,6 +230,21 @@ export class PanelEvolucion implements OnInit, OnDestroy {
     this.avisoDictado.set(null);
     this.modo.set('dictar');
     await this.dictado.preparar({ id: this.pacienteId(), nombre: this.nombrePaciente() }, turno);
+  }
+
+  /**
+   * Motor del navegador: se abre el texto y lo que se reconoce se va sumando al
+   * final, con el mismo autoguardado que al escribir.
+   */
+  private dictarEnNavegador(): void {
+    if (this.modo() !== 'escribir') this.escribir();
+    this.origen.set('dictada');
+    this.voz.empezar((frase) => this.cambiarTexto(sumarFrase(this.texto(), frase)));
+  }
+
+  protected dejarDeDictar(): void {
+    this.voz.detener();
+    this.enfocar('texto-evolucion');
   }
 
   private cargar(b: BorradorNota): void {
@@ -316,6 +346,7 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   }
 
   protected async guardar(): Promise<void> {
+    this.voz.detener();
     if (estaVacio(this.texto())) {
       this.error.set('La evolución está vacía: escribí algo antes de guardar.');
       return;
@@ -348,6 +379,7 @@ export class PanelEvolucion implements OnInit, OnDestroy {
    * Escribiendo: el borrador queda en el servidor, salvo que no se haya podido guardar.
    */
   protected cerrar(): void {
+    this.voz.detener();
     if (this.modo() === 'dictar') {
       const fase = this.dictado.fase();
       if (fase === 'grabando' || fase === 'pausado') return this.pedirDescarteGrabacion();
@@ -388,6 +420,7 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   }
 
   protected pedirDescarte(): void {
+    this.voz.detener();
     this.confirmar.set('descartar');
     this.enfocar('confirmar-seguir');
   }

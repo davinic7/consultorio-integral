@@ -20,6 +20,7 @@ function motorControlado(
 ) {
   const pedidos: (() => void)[] = [];
   const motor: MotorTranscripcion = {
+    tipo: 'servidor',
     disponible: true,
     transcribir: () =>
       new Promise<ResultadoMotor>((resolve, reject) => {

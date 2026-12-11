@@ -1,10 +1,13 @@
 import type { Env } from '../config/env.js';
 
 /**
- * Motores de transcripción. En producción es Whisper corriendo en un servicio
- * propio (whisper.cpp server en la red privada, ver docs/decisiones.md §19 y §20):
- * el audio no sale de nuestra infraestructura. Fuera de producción hay un motor
- * simulado, para desarrollar y probar sin el modelo.
+ * Motores de transcripción (docs/decisiones.md §19 y §20). Se elige con
+ * `DICTADO_MOTOR`:
+ * - `navegador`: el reconocimiento de voz del navegador pasa la voz a texto (la
+ *   voz va a Google o Apple, decisión del 11/12/2026); la API no recibe audio.
+ * - `whisper`: Whisper en un servicio propio (whisper.cpp server en la red
+ *   privada): el audio no sale de nuestra infraestructura.
+ * - `simulado`: solo fuera de producción, para desarrollar y probar sin el modelo.
  */
 
 export interface ResultadoMotor {
@@ -13,7 +16,15 @@ export interface ResultadoMotor {
   dudosas: string[];
 }
 
+/**
+ * Dónde se pasa la voz a texto: en el servidor (Whisper o el simulado), en el
+ * navegador de quien dicta (la API no recibe audio) o en ningún lado.
+ */
+export type TipoMotor = 'servidor' | 'navegador' | 'apagado';
+
 export interface MotorTranscripcion {
+  readonly tipo: TipoMotor;
+  /** El servidor recibe grabaciones y las transcribe. */
   readonly disponible: boolean;
   /** Transcribe un WAV PCM 16 bits mono 16 kHz. `prompt`: lo dicho justo antes, para dar contexto. */
   transcribir(
@@ -37,6 +48,7 @@ export class ErrorMotor extends Error {
 
 /** Sin motor configurado: el dictado figura como no disponible. */
 export class MotorApagado implements MotorTranscripcion {
+  readonly tipo: TipoMotor = 'apagado';
   readonly disponible = false;
   transcribir(): Promise<ResultadoMotor> {
     return Promise.reject(
@@ -47,6 +59,7 @@ export class MotorApagado implements MotorTranscripcion {
 
 /** Devuelve un texto fijo. Solo desarrollo y tests: nunca en producción. */
 export class MotorSimulado implements MotorTranscripcion {
+  readonly tipo: TipoMotor = 'servidor';
   readonly disponible = true;
   constructor(private readonly demoraMs = 0) {}
 
@@ -60,6 +73,22 @@ export class MotorSimulado implements MotorTranscripcion {
   }
 }
 
+/**
+ * Reconocimiento de voz del navegador (Web Speech API): el texto se arma en el
+ * navegador y llega al borrador como si se hubiera escrito. El servidor no recibe
+ * grabaciones, así que las subidas se rechazan como con el motor apagado. Para
+ * volver a Whisper alcanza con DICTADO_MOTOR=whisper (decisiones §19).
+ */
+export class MotorNavegador implements MotorTranscripcion {
+  readonly tipo: TipoMotor = 'navegador';
+  readonly disponible = false;
+  transcribir(): Promise<ResultadoMotor> {
+    return Promise.reject(
+      new ErrorMotor('TR-00', 'El dictado se hace en el navegador'),
+    );
+  }
+}
+
 type Fetch = (url: URL, init: RequestInit) => Promise<Response>;
 
 /**
@@ -67,6 +96,7 @@ type Fetch = (url: URL, init: RequestInit) => Promise<Response>;
  * prefijo (`http://whisper:8080/abc123`, el `--request-path` del servidor): se respeta.
  */
 export class MotorWhisperServidor implements MotorTranscripcion {
+  readonly tipo: TipoMotor = 'servidor';
   readonly disponible = true;
   private readonly destino: URL;
   constructor(
@@ -181,6 +211,7 @@ export function crearMotor(
   const motor =
     env.DICTADO_MOTOR ??
     (env.NODE_ENV === 'production' ? 'apagado' : 'simulado');
+  if (motor === 'navegador') return new MotorNavegador();
   if (motor === 'whisper') {
     if (!env.WHISPER_URL)
       throw new Error('DICTADO_MOTOR=whisper necesita WHISPER_URL');

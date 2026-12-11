@@ -36,6 +36,11 @@ services:
         value: "true"
       - key: DEMO_PASSWORD
         sync: false
+      # Dictado con el reconocimiento de voz del navegador (decisiones §19). No
+      # crea servicios ni cambia el costo. Para el servicio propio: "whisper" y
+      # WHISPER_URL (ese servicio sí se paga aparte).
+      - key: DICTADO_MOTOR
+        value: navegador
 
 databases:
   - name: centro-integral-db

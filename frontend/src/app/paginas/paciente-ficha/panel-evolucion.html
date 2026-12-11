@@ -149,7 +149,11 @@
       </svg>
       <span>
         @if (puedeDictar()) {
-          Si dictás, el audio no se guarda: se convierte en texto en forma privada y se borra.
+          @if (enNavegador()) {
+            Si dictás, el navegador manda la voz a Google o Apple para pasarla a texto.
+          } @else {
+            Si dictás, el audio no se guarda: se convierte en texto en forma privada y se borra.
+          }
         }
         Se guarda cifrada, y el borrador queda en el servidor, no en este dispositivo.
       </span>
@@ -198,7 +202,11 @@
 
     @if (origen() === 'dictada') {
       <p class="oc-alerta oc-alerta--aviso pan__nota">
-        Revisá los términos clínicos: la transcripción puede confundirlos. El audio ya se borró.
+        @if (enNavegador()) {
+          Revisá los términos clínicos: el reconocimiento de voz puede confundirlos.
+        } @else {
+          Revisá los términos clínicos: la transcripción puede confundirlos. El audio ya se borró.
+        }
       </p>
     }
     @if (dudosas().length) {
@@ -209,7 +217,22 @@
         }
       </div>
     }
-    @if (puedeDictar()) {
+    @if (enNavegador() && voz.fase() === 'escuchando') {
+      <div class="pan__voz" role="status">
+        <span class="pan__voz-punto" aria-hidden="true"></span>
+        <span class="pan__voz-texto">
+          Escuchando… lo que digas se suma al final.
+          @if (voz.parcial(); as parcial) {
+            <span class="oc-suave">{{ parcial }}</span>
+          }
+        </span>
+        <button type="button" class="oc-btn" (click)="dejarDeDictar()">Dejar de dictar</button>
+      </div>
+    }
+    @if (voz.error(); as mensaje) {
+      <p class="oc-alerta oc-alerta--aviso pan__nota" role="alert">{{ mensaje }}</p>
+    }
+    @if (puedeDictar() && !(enNavegador() && voz.fase() === 'escuchando')) {
       <button type="button" class="oc-btn oc-btn--fantasma" (click)="dictar()">
         <svg
           aria-hidden="true"
@@ -225,7 +248,11 @@
           <rect x="9" y="3" width="6" height="11" rx="3" />
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         </svg>
-        Dictar otro tramo · se suma al final
+        @if (enNavegador()) {
+          Dictar · se suma al final
+        } @else {
+          Dictar otro tramo · se suma al final
+        }
       </button>
     }
 
