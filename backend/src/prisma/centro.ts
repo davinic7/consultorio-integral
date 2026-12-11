@@ -31,6 +31,8 @@ export const MODELOS_DE_CENTRO: ReadonlySet<Prisma.ModelName> =
     'FotoCarga',
     'PagoFinanciador',
     'TokenGuardado',
+    'PreferenciaAvisos',
+    'AvisoPushEnviado',
   ]);
 
 /** Intento de leer o escribir datos de otro centro. */

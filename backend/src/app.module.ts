@@ -14,6 +14,7 @@ import { ReportesModule } from './reportes/reportes.js';
 import { FinanciadoresModule } from './financiadores/financiadores.js';
 import { HealthModule } from './health/health.module.js';
 import { NotasModule } from './notas/notas.js';
+import { NotificacionesModule } from './notificaciones/notificaciones.js';
 import { ObrasSocialesModule } from './obras-sociales/obras-sociales.js';
 import { PacientesModule } from './pacientes/pacientes.js';
 import { PlanesModule } from './planes/planes.js';
@@ -42,6 +43,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     ObrasSocialesModule,
     PacientesModule,
     AvisosModule,
+    NotificacionesModule,
     TurnosModule,
     AsistenciaModule,
     JornadaModule,

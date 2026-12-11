@@ -40,6 +40,26 @@ export const envSchema = z.object({
    * privada, por ejemplo http://whisper:8080. Obligatoria con DICTADO_MOTOR=whisper.
    */
   WHISPER_URL: z.string().url().optional(),
+  /**
+   * Contacto que se manda a los servicios de avisos del navegador (Google, Apple,
+   * Mozilla) con cada aviso al celular, por si hay un problema con los envíos:
+   * `mailto:...` o una dirección https. Sin definir se usa la dirección pública del
+   * servicio (RENDER_EXTERNAL_URL, la pone Render sola). Decisiones §31.
+   */
+  AVISOS_CONTACTO: z
+    .string()
+    .regex(/^(mailto:|https:\/\/)/, 'debe empezar con mailto: o https://')
+    .optional(),
+  /** Dirección pública del servicio. Render la define sola. */
+  RENDER_EXTERNAL_URL: z.string().url().optional(),
+  /**
+   * Avisos al celular programados (próxima consulta, resumen del día, campana).
+   * "false" los apaga sin tocar el código. Por defecto, prendidos.
+   */
+  AVISOS_CELULAR: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;

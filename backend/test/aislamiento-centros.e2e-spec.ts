@@ -294,6 +294,36 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     });
   });
 
+  it('avisos al celular: preferencias y avisos enviados son de cada centro', async () => {
+    const usuario = await prisma.usuario.create({
+      data: { email: 'celu@x.com', nombre: 'Celu', passwordHash: 'x' },
+    });
+    await a.db.preferenciaAvisos.create({
+      data: { usuarioId: usuario.id, minutosAntes: 30 } as any,
+    });
+    await b.db.preferenciaAvisos.create({
+      data: { usuarioId: usuario.id, minutosAntes: 60 } as any,
+    });
+    expect(
+      (await a.db.preferenciaAvisos.findMany()).map((p) => p.minutosAntes),
+    ).toEqual([30]);
+    // Una sola fila por persona y centro.
+    await expect(
+      a.db.preferenciaAvisos.create({ data: { usuarioId: usuario.id } as any }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    await a.db.avisoPushEnviado.create({
+      data: { usuarioId: usuario.id, clave: 'resumen:2030-01-01' } as any,
+    });
+    // La misma clave en otro centro es otro aviso.
+    await b.db.avisoPushEnviado.create({
+      data: { usuarioId: usuario.id, clave: 'resumen:2030-01-01' } as any,
+    });
+    expect(await a.db.avisoPushEnviado.count()).toBe(1);
+    const { count } = await a.db.avisoPushEnviado.deleteMany({});
+    expect(count).toBe(1);
+    expect(await b.db.avisoPushEnviado.count()).toBe(1);
+  });
+
   it('rechaza pedir datos de otro centro de forma explícita', async () => {
     await expect(
       a.db.paciente.findMany({ where: { centroId: b.centro.id } }),
