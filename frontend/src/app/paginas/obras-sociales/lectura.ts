@@ -94,8 +94,10 @@ export function leerOrden(texto: string, pacientes: PacienteParaLeer[], hoy: str
       : null) ??
     masVotada ??
     '';
-  // Vencimiento: posterior a la emisión, dentro de ~45 días; si no, un mes después.
-  const venc = ordenadas
+  // Vencimiento: posterior a la emisión, dentro de ~45 días (puede ser futura); si
+  // no, un mes después.
+  const venc = [...new Set(fechas)]
+    .sort()
     .filter((f) => fechaEmision && f > fechaEmision && diasEntre(fechaEmision, f) <= 45)
     .pop();
   const vence = venc ?? (fechaEmision ? unMesDespues(fechaEmision) : '');

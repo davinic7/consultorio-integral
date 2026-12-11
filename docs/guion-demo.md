@@ -43,7 +43,7 @@ Si sobra tiempo: **Asistencia** del día (marcar presente o ausente con aviso) y
 ## Lo que todavía no está listo
 
 - **Facturación electrónica con ARCA:** el sistema emite Factura C, pero falta probarla en homologación con un certificado real. El paso que queda es tuyo en ARCA: dar de alta el servicio **WSASS** y pedir el certificado de prueba (ver [arca-paso-a-paso.md](arca-paso-a-paso.md)). Hasta entonces, en la demo mostrarla en modo simulado o no mostrarla.
-- **OSEP:** la carga asistida y los avisos están, pero la carga en el portal de OSEP la sigue haciendo una persona (no se automatiza el portal). Las fotos de órdenes y las capturas de token se leen en el celular, pero falta probarlas con fotos reales. Faltan respuestas de RENACER para ajustar las reglas:
+- **OSEP:** la carga asistida y los avisos están, pero la carga en el portal de OSEP la sigue haciendo una persona (no se automatiza el portal). Las fotos de órdenes y las capturas de token se leen en el celular, pero falta probarlas con fotos reales de OSEP. Faltan respuestas de RENACER para ajustar las reglas:
   - Cómo se parte el número de autorización al cargarlo (en qué dígito).
   - El máximo exacto por semana y si hay máximo por mes.
   - Desde qué edad el paciente no usa token.

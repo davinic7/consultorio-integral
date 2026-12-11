@@ -135,7 +135,7 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - "Ver orden" y "Ver captura" abren la imagen guardada junto a su orden o su sesión.
 - API `PUT /obras-sociales/ordenes/:id/foto`, `PUT /obras-sociales/sesiones/:id/captura`, `GET` y `DELETE /obras-sociales/fotos/:id`.
 - Migración `fotos_carga` (con `vuelta-atras.sql`): fotos cifradas en la base, una por orden y una por sesión. Ocupan espacio de la base de 1 GB (ver §28).
-- La lectura real de fotos no se pudo probar en este entorno: hay que probarla con fotos reales desde un celular.
+- La lectura se probó con una orden y una captura armadas (con ruido y giro): saca bien número, DNI, fechas, sesiones y token. Falta probarla con fotos reales de OSEP desde un celular.
 - Tests: 1 e2e nuevo (subir, reemplazar, cifrado, tipos y tamaños, permisos, otro centro), tests de lectura de órdenes y tokens y del visor.
 
 ## Pendientes chicos anotados

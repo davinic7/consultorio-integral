@@ -3,17 +3,31 @@ import type { PalabraLeida } from './lectura';
 
 /**
  * Lector de texto (OCR) en el navegador, con Tesseract.js (decisiones.md §28). La
- * foto no sale del dispositivo para leerla. La primera vez el navegador baja el
- * lector y el idioma (unos MB, desde jsDelivr) y después los tiene guardados.
- * Se carga recién cuando alguien sube una foto.
+ * foto no sale del dispositivo para leerla. El lector y los idiomas los sirve el
+ * propio sistema (angular.json los copia a /ocr/7.0.0/), no una CDN: la primera
+ * vez el navegador baja unos MB y después los tiene guardados. Se carga recién
+ * cuando alguien sube una foto. Si se actualiza tesseract.js, cambiar la versión
+ * en las dos partes (la carpeta se sirve con caché de un año).
  */
+const CARPETA_OCR = 'ocr/7.0.0/';
+
+function rutaOcr(resto: string): string {
+  return new URL(CARPETA_OCR + resto, document.baseURI).href;
+}
+
 export class LectorOcr {
   private worker: Promise<Worker> | null = null;
 
   constructor(private readonly idioma: 'spa' | 'eng') {}
 
   private iniciar(): Promise<Worker> {
-    this.worker ??= import('tesseract.js').then((t) => t.createWorker(this.idioma));
+    this.worker ??= import('tesseract.js').then((t) =>
+      t.createWorker(this.idioma, t.OEM.LSTM_ONLY, {
+        workerPath: rutaOcr('worker.min.js'),
+        corePath: rutaOcr('core'),
+        langPath: rutaOcr('idiomas'),
+      }),
+    );
     // Si falla (sin conexión la primera vez), el próximo intento vuelve a probar.
     this.worker.catch(() => (this.worker = null));
     return this.worker;
@@ -65,6 +79,9 @@ export class LectorOcr {
   /** Lee una captura de pantalla: el texto y cada palabra con su tamaño. */
   async leerCaptura(foto: Blob): Promise<{ texto: string; palabras: PalabraLeida[] }> {
     const worker = await this.iniciar();
+    // Texto disperso: con el modo de bloque único (el de fábrica) se pierde la
+    // línea grande del token, que es justo la que importa.
+    await worker.setParameters({ tessedit_pageseg_mode: '11' as never });
     const { data } = await worker.recognize(foto, {}, { text: true, blocks: true });
     const palabras: PalabraLeida[] = [];
     for (const b of data.blocks ?? [])

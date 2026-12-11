@@ -30,11 +30,24 @@ describe('lectura de la foto de una orden', () => {
     });
   });
 
-  it('descarta fechas futuras o viejas y estima el vencimiento a un mes', () => {
+  it('toma el vencimiento aunque sea futuro y, si no está, lo estima a un mes', () => {
     const r = leerOrden(ORDEN, [JUAN], '2026-12-11');
     expect(r.fechaEmision).toBe('2026-12-03');
-    expect(r.vence).toBe('2027-01-03');
-    expect(r.venceEstimado).toBe(true);
+    expect(r.vence).toBe('2027-01-02');
+    expect(r.venceEstimado).toBe(false);
+
+    const sin = leerOrden(ORDEN.replace('Vencimiento 02/01/2027', ''), [JUAN], '2026-12-11');
+    expect(sin.vence).toBe('2027-01-03');
+    expect(sin.venceEstimado).toBe(true);
+  });
+
+  it('no toma como emisión una fecha futura', () => {
+    const r = leerOrden(
+      ORDEN.replace('Fecha Solicitud: 03/12/2026', 'Turno 20/12/2026'),
+      [JUAN],
+      '2026-12-11',
+    );
+    expect(r.fechaEmision).toBe('2026-12-03');
   });
 
   it('acepta el DNI con un dígito mal leído sin confundirlo con el número', () => {
