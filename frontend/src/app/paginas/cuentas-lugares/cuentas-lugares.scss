@@ -1,0 +1,81 @@
+.cuentas {
+  display: grid;
+  gap: 1rem;
+}
+
+.cuenta {
+  display: grid;
+  gap: 0.75rem;
+
+  &__cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+
+    h2 {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+
+  &__convenio {
+    margin: 0;
+  }
+}
+
+.convenio {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+
+  &__ayuda,
+  &__nota,
+  &__acciones {
+    grid-column: 1 / -1;
+  }
+
+  &__ayuda {
+    margin: 0;
+  }
+}
+
+.periodos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.periodo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--oc-borde);
+
+  &__monto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__a-pasar {
+    font-family: var(--oc-fuente-mono);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+}
+
+.convenio__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

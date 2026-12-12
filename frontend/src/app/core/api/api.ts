@@ -5,6 +5,9 @@ import { environment } from '../../../environments/environment';
 import type { Modulo } from '../auth/auth.models';
 import type {
   CargaObraSocial,
+  ConvenioLugar,
+  CuentaLugar,
+  DatosConvenio,
   CruceObraSocial,
   DatosPagoObraSocial,
   EstadoCarga,
@@ -111,11 +114,40 @@ export class SalasApi {
       this.http.get<Sala[]>(`${API}/salas`, { params: params({ incluirInactivas }) }),
     );
   }
-  crear(datos: Pick<Sala, 'nombre' | 'descripcion' | 'direccion'>) {
+  crear(datos: Partial<Pick<Sala, 'nombre' | 'descripcion' | 'direccion' | 'tipo' | 'enlace'>>) {
     return firstValueFrom(this.http.post<Sala>(`${API}/salas`, datos));
   }
   actualizar(id: string, datos: Partial<Sala>) {
     return firstValueFrom(this.http.patch<Sala>(`${API}/salas/${id}`, datos));
+  }
+}
+
+/** Convenios con los lugares y lo que le toca a cada uno (Talita Note). */
+@Injectable({ providedIn: 'root' })
+export class LugaresApi {
+  private readonly http = inject(HttpClient);
+
+  cuentas(fecha?: string) {
+    return firstValueFrom(
+      this.http.get<CuentaLugar[]>(`${API}/lugares/cuentas`, { params: params({ fecha }) }),
+    );
+  }
+  convenios(salaId: string) {
+    return firstValueFrom(this.http.get<ConvenioLugar[]>(`${API}/lugares/${salaId}/convenios`));
+  }
+  guardarConvenio(salaId: string, desde: string, datos: DatosConvenio) {
+    return firstValueFrom(
+      this.http.put<ConvenioLugar>(`${API}/lugares/${salaId}/convenios/${desde}`, datos),
+    );
+  }
+  borrarConvenio(salaId: string, desde: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/lugares/${salaId}/convenios/${desde}`));
+  }
+  marcarPagado(salaId: string, datos: { desde: string; hasta: string; monto: number }) {
+    return firstValueFrom(this.http.post<unknown>(`${API}/lugares/${salaId}/pagos`, datos));
+  }
+  desmarcarPago(id: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/lugares/pagos/${id}`));
   }
 }
 
@@ -179,7 +211,14 @@ export class FinanciadoresApi {
 export class PacientesApi {
   private readonly http = inject(HttpClient);
 
-  listar(filtro: { q?: string; pagina?: number; porPagina?: number; incluirInactivos?: boolean }) {
+  listar(filtro: {
+    q?: string;
+    pagina?: number;
+    porPagina?: number;
+    incluirInactivos?: boolean;
+    /** Un lugar, o "sin" para los que no tienen lugar. */
+    lugarId?: string;
+  }) {
     return firstValueFrom(
       this.http.get<Pagina<Paciente>>(`${API}/pacientes`, { params: params(filtro) }),
     );

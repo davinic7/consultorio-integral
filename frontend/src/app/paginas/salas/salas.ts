@@ -5,8 +5,9 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { HorariosApi, mensajeDeError, ProfesionalesApi, SalasApi } from '../../core/api/api';
-import type { HorarioAtencion, Profesional, Sala } from '../../core/api/modelos';
+import type { HorarioAtencion, Profesional, Sala, TipoLugar } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { esIndividual, nombreSalas } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
@@ -21,7 +22,7 @@ const DIAS = NOMBRE_DIA.map((nombre, i) => ({
 
 @Component({
   selector: 'app-salas',
-  imports: [ReactiveFormsModule, FormsModule, ResultadoAccion],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, ResultadoAccion],
   templateUrl: './salas.html',
   styleUrl: './salas.scss',
 })
@@ -55,6 +56,8 @@ export class Salas implements OnInit {
     nombre: ['', [Validators.required, Validators.maxLength(80)]],
     direccion: ['', Validators.maxLength(255)],
     descripcion: ['', Validators.maxLength(255)],
+    tipo: ['presencial' as TipoLugar],
+    enlace: ['', [Validators.maxLength(500), Validators.pattern(/^https?:\/\/\S+$/i)]],
   });
 
   // ── Horario semanal ──
@@ -131,6 +134,8 @@ export class Salas implements OnInit {
       nombre: sala.nombre,
       direccion: sala.direccion ?? '',
       descripcion: sala.descripcion ?? '',
+      tipo: sala.tipo,
+      enlace: sala.enlace ?? '',
     });
     this.error.set(null);
   }
@@ -151,7 +156,9 @@ export class Salas implements OnInit {
     this.errorForm.set(null);
     this.guardado.set(null);
     try {
-      const datos = this.form.getRawValue();
+      const v = this.form.getRawValue();
+      // El enlace solo tiene sentido en un lugar virtual.
+      const datos = { ...v, enlace: v.tipo === 'virtual' ? v.enlace : '' };
       const actual = this.editando();
       if (actual) await this.api.actualizar(actual.id, datos);
       else await this.api.crear(datos);

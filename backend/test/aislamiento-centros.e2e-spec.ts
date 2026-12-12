@@ -104,6 +104,36 @@ describe.skipIf(!url)('Aislamiento entre centros (PostgreSQL)', () => {
     ).rejects.toBeTruthy();
   });
 
+  it('convenios y pagos a lugares: cada centro ve los suyos y no apuntan a un lugar ajeno', async () => {
+    const vigenteDesde = new Date('2026-11-01T00:00:00Z');
+    await a.db.convenioLugar.create({
+      data: { salaId: a.sala.id, vigenteDesde, porcentaje: 20 } as any,
+    });
+    await a.db.pagoLugar.create({
+      data: {
+        salaId: a.sala.id,
+        desde: vigenteDesde,
+        hasta: new Date('2026-11-30T00:00:00Z'),
+        monto: 100,
+      } as any,
+    });
+    expect(await a.db.convenioLugar.count()).toBe(1);
+    expect(await b.db.convenioLugar.count()).toBe(0);
+    expect(await b.db.pagoLugar.count()).toBe(0);
+    await expect(
+      a.db.convenioLugar.create({
+        data: { salaId: b.sala.id, vigenteDesde, porcentaje: 1 } as any,
+      }),
+    ).rejects.toBeTruthy();
+    // Un paciente no puede tener como lugar habitual una sala de otro centro.
+    await expect(
+      a.db.paciente.update({
+        where: { id: a.paciente.id },
+        data: { lugarId: b.sala.id },
+      }),
+    ).rejects.toBeTruthy();
+  });
+
   it('borradores del expediente: cada centro ve los suyos y no apunta a un paciente ajeno', async () => {
     await a.db.borradorNota.create({
       data: {

@@ -7,6 +7,7 @@ import {
   OrdenesApi,
   PacientesApi,
   ProfesionalesApi,
+  SalasApi,
 } from '../../core/api/api';
 import type { PacienteFicha as DatosFicha } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
@@ -24,6 +25,7 @@ const ficha = (extra: Partial<DatosFicha> = {}): DatosFicha => ({
   responsableTelefono: null,
   financiador: null,
   nroAfiliado: null,
+  lugar: null,
   tieneCud: true,
   cudVencimiento: '2026-12-01',
   cudEmision: '2024-12-01',
@@ -68,6 +70,7 @@ describe('PacienteFicha: CUD', () => {
         { provide: AsistenciaApi, useValue: { historial: vi.fn().mockResolvedValue(null) } },
         { provide: CobrosApi, useValue: { prestaciones: vi.fn().mockResolvedValue([]) } },
         { provide: OrdenesApi, useValue: { listar: vi.fn().mockResolvedValue([]) } },
+        { provide: SalasApi, useValue: { listar: vi.fn().mockResolvedValue([]) } },
         {
           provide: AuthService,
           useValue: { sesion: () => ({ rol, modulos: [], centro: { zonaHoraria: 'UTC' } }) },

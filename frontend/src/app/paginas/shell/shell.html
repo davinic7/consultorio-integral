@@ -2,9 +2,12 @@
   <div class="oc-shell">
     <!-- Menú lateral (en celular se reemplaza por la barra inferior) -->
     <nav class="oc-nav shell-lateral" aria-label="Navegación principal">
-      <a routerLink="/" class="oc-marca shell-marca" aria-label="Centro Integral: ir al panel">
-        <app-isotipo [tam]="32" />
-        <span><b>Centro</b>&ngsp;<span>Integral</span></span>
+      <a
+        routerLink="/"
+        class="oc-marca shell-marca"
+        [attr.aria-label]="nombreMarca() + ': ir al panel'"
+      >
+        <app-logotipo [tam]="32" />
       </a>
 
       @if (sesion.centro) {
@@ -40,6 +43,47 @@
             {{ item.texto }}
           </a>
         }
+        @if (menuExtra().length) {
+          <details class="shell-mas-lateral" [open]="enExtra()">
+            <summary class="oc-nav__item">
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                [innerHTML]="icono('mas')"
+              ></svg>
+              Más
+            </summary>
+            @for (item of menuExtra(); track item.ruta) {
+              <a
+                class="oc-nav__item"
+                [routerLink]="item.ruta"
+                routerLinkActive="activo"
+                [routerLinkActiveOptions]="{ exact: item.ruta === '/' }"
+                ariaCurrentWhenActive="page"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  [innerHTML]="icono(item.icono)"
+                ></svg>
+                {{ item.texto }}
+              </a>
+            }
+          </details>
+        }
       </div>
 
       <div class="oc-nav__pie">
@@ -50,7 +94,11 @@
 
     <div class="oc-principal">
       <header class="oc-barra shell-barra">
-        <a routerLink="/" class="shell-marca-chica" aria-label="Centro Integral: ir al panel">
+        <a
+          routerLink="/"
+          class="shell-marca-chica"
+          [attr.aria-label]="nombreMarca() + ': ir al panel'"
+        >
           <app-isotipo [tam]="30" />
         </a>
 
@@ -79,12 +127,14 @@
             aria-label="Buscar paciente por nombre, DNI o teléfono"
             enterkeyhint="search"
           />
-          <kbd class="shell-atajo">Ctrl K</kbd>
+          @if (!talita()) {
+            <kbd class="shell-atajo">Ctrl K</kbd>
+          }
         </form>
 
         <div class="shell-acciones">
           <app-pildora-dictado />
-          @if (hora()) {
+          @if (hora() && !talita()) {
             <span class="shell-vivo" aria-label="Hora del centro">
               <span class="oc-vivo" aria-hidden="true"></span>
               EN VIVO · {{ hora() }}
@@ -268,7 +318,7 @@
         Cambiar de centro
       </a>
     }
-    @if (sesion.centro) {
+    @if (sesion.centro && !talita()) {
       <a routerLink="/avisos-celular" class="shell-popover__item" (click)="mas.hidePopover()">
         App y avisos en el celular
       </a>
@@ -277,7 +327,7 @@
       Salir
     </button>
     <div class="shell-mas__pie">
-      <span class="oc-mono oc-suave shell-version">Centro Integral v{{ version }}</span>
+      <span class="oc-mono oc-suave shell-version">{{ nombreMarca() }} v{{ version }}</span>
       <app-sello-davinic />
     </div>
   </div>

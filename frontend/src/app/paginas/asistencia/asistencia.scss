@@ -229,7 +229,7 @@
 
       &[data-tipo='presente'] {
         border-color: transparent;
-        background: #22d3ee;
+        background: var(--oc-acento-vivo);
         color: var(--oc-sobre-acento);
         box-shadow: var(--oc-brillo-acento);
       }
@@ -282,7 +282,7 @@
   }
 
   &__arco {
-    filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.7));
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--oc-acento-vivo) 70%, transparent));
     transition: stroke-dasharray 0.4s ease;
   }
 

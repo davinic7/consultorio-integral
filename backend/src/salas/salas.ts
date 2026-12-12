@@ -19,18 +19,31 @@ import {
   textoOpcional,
 } from '../common/comunes.js';
 import { ApiBodyZod } from '../common/zod.js';
-import { Modulo, Prisma, Rol } from '../generated/prisma/client.js';
+import { Modulo, Prisma, Rol, TipoLugar } from '../generated/prisma/client.js';
 import { LimitesPlan, RequiereModulo } from '../planes/planes.js';
 import { sinCentro } from '../prisma/centro.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  ConveniosLugarController,
+  ConveniosLugarService,
+} from './convenios.js';
 import { HorariosController, HorariosService } from './horarios.js';
 
 // ───────── Schemas ─────────
+
+/** Enlace de videollamada: solo http(s), para que nunca abra otra cosa. */
+const enlace = textoOpcional(500).refine(
+  (s) => !s || /^https?:\/\/\S+$/i.test(s),
+  'enlace: tiene que empezar con https://',
+);
 
 export const crearSalaSchema = z.object({
   nombre: textoObligatorio(80),
   descripcion: textoOpcional(255),
   direccion: textoOpcional(255),
+  /** Presencial o virtual (para quien atiende en varios lugares). */
+  tipo: z.enum(TipoLugar).optional(),
+  enlace,
 });
 export type CrearSalaDto = z.infer<typeof crearSalaSchema>;
 
@@ -47,6 +60,8 @@ const SELECT_SALA = {
   nombre: true,
   descripcion: true,
   direccion: true,
+  tipo: true,
+  enlace: true,
   activa: true,
 } satisfies Prisma.SalaSelect;
 
@@ -137,8 +152,8 @@ export class SalasController {
 }
 
 @Module({
-  controllers: [SalasController, HorariosController],
-  providers: [SalasService, HorariosService],
+  controllers: [SalasController, HorariosController, ConveniosLugarController],
+  providers: [SalasService, HorariosService, ConveniosLugarService],
   exports: [SalasService],
 })
 export class SalasModule {}

@@ -168,6 +168,17 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Migración `avisos_celular` (con `vuelta-atras.sql`): suscripciones, preferencias y avisos enviados; los avisos de la campana que ya existían quedan marcados como revisados para no mandarlos de golpe.
 - Tests: 6 de cifrado y firma (con el vector del RFC 8291), 5 de textos, 12 e2e (suscribir, preferencias, consultas, resumen, campana, nombres, equipos, permisos) y 1 de aislamiento entre centros; en la web, 5 de la app y 1 de la pantalla. Falta probarlo en un Android y un iPhone reales después de publicarlo.
 
+## Talita Note: lugares con convenio y estilo cálido (12/12/2026, rama `talita-note-lugares`)
+
+- Primer paso de **Talita Note** (plan Individual), según la propuesta con la psicopedagoga. Por qué así: [decisiones.md](decisiones.md) §32.
+- **Lugares** presenciales o virtuales (con enlace de videollamada). Cada **paciente** se asigna a un lugar; la lista se filtra por lugar y la ficha lo muestra.
+- **Pagos a lugares** (en «Más» y desde Lugares): el convenio de cada lugar (porcentaje, fijo, por sesión o el valor de N sesiones; semanal, quincenal o mensual) y lo que toca pasar en el período en curso y el anterior, con **Marcar pagado**.
+- **Más simple:** menú de cinco entradas (Hoy, Agenda, Pacientes, Lugares, Recordatorios) y lo demás en **Más**; el inicio es **Hoy**, con cuatro accesos y los turnos del día.
+- **Estilo cálido** sobre Órbita: durazno y terracota, Nunito, "Talita Note · agenda profesional" en el menú y el ingreso, y la app del celular con su nombre e ícono. Los centros se ven igual que antes.
+- Migración `lugares_convenios` (con `vuelta-atras.sql`). `render.yaml` sin cambios.
+- Tests: 5 de períodos, 4 e2e de lugares y convenios, 1 de aislamiento; en la web, 4 de Pagos a lugares, 3 de la marca, 3 del menú y 1 de lugar virtual.
+- **Lo que sigue de Talita Note** (propuesta, en este orden): Mi día en el celular; nota rápida desde el aviso de fin de turno; ventana de facturación por obra social (del día X al Y, con avisos editables); recordatorios editables; servidor pago en `render.yaml` antes de cargar datos reales (decisión del responsable). Segunda etapa: informes, materiales e inteligencia artificial.
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

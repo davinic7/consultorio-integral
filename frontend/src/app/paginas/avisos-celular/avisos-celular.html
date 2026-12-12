@@ -1,10 +1,10 @@
 <main class="oc-contenido avisos-celular">
   <div class="encabezado">
-    <h1>App y avisos en el celular</h1>
+    <h1>{{ talita() ? 'Recordatorios' : 'App y avisos en el celular' }}</h1>
   </div>
   <p class="oc-suave">
-    Instalá Centro Integral en el celular como una app y recibí avisos de tus consultas, aunque no
-    la tengas abierta.
+    Instalá {{ talita() ? 'Talita Note' : 'Centro Integral' }} en el celular como una app y recibí
+    avisos de tus consultas, aunque no la tengas abierta.
   </p>
 
   @if (error(); as e) {

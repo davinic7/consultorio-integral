@@ -50,6 +50,10 @@ Los centros de los planes de la versión 1.0 (Básico, Profesional, Integral) pa
 
 Primer caso a migrar más adelante: el consultorio de la psicóloga, como un centro más.
 
+### Talita Note (plan Individual)
+
+Para el profesional que trabaja solo y atiende en varios lugares: cada lugar (presencial o virtual) tiene su convenio de pago, los pacientes se asignan a un lugar y la app muestra lo que toca pasarle a cada uno por semana, quincena o mes. Se ve con un estilo cálido sobre Órbita. Detalle en [decisiones.md](decisiones.md) §32.
+
 ## Roles
 
 - **Administrador**: configura centro, salas, profesionales y sus acuerdos de alquiler.

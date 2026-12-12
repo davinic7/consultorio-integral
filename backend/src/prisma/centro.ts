@@ -10,6 +10,8 @@ export const MODELOS_DE_CENTRO: ReadonlySet<Prisma.ModelName> =
     'Profesional',
     'Sala',
     'HorarioAtencion',
+    'ConvenioLugar',
+    'PagoLugar',
     'Financiador',
     'Paciente',
     'PacienteProfesional',

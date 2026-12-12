@@ -158,6 +158,14 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/usuarios/usuarios').then((m) => m.Usuarios),
       },
       {
+        // Talita Note (plan Individual): lo que se le pasa a cada lugar donde atiende.
+        path: 'lugares/cuentas',
+        canActivate: [rolGuard('admin'), moduloGuard('salas')],
+        title: 'Pagos a lugares · Talita Note',
+        loadComponent: () =>
+          import('./paginas/cuentas-lugares/cuentas-lugares').then((m) => m.CuentasLugares),
+      },
+      {
         path: 'salas',
         canActivate: [conCentro],
         title: 'Salas · Centro Integral',

@@ -19,16 +19,22 @@
     </svg>
 
     <div class="oc-marca login__logo">
-      <app-isotipo [tam]="40" />
-      <span><b>Centro</b>&ngsp;<span>Integral</span></span>
+      <app-logotipo [tam]="40" />
     </div>
 
     <div class="login__texto">
-      <h1 id="login-lema">Tu centro, <span class="login__acento">en órbita</span>.</h1>
-      <p class="oc-suave">
-        Agenda, asistencia y cobros de todo el equipo, en un solo lugar y desde cualquier
-        dispositivo.
-      </p>
+      @if (esTalita()) {
+        <h1 id="login-lema">Tu consulta, <span class="login__acento">en órbita</span>.</h1>
+        <p class="oc-suave">
+          Tus lugares, pacientes y cobros, en un solo lugar y en el celular.
+        </p>
+      } @else {
+        <h1 id="login-lema">Tu centro, <span class="login__acento">en órbita</span>.</h1>
+        <p class="oc-suave">
+          Agenda, asistencia y cobros de todo el equipo, en un solo lugar y desde cualquier
+          dispositivo.
+        </p>
+      }
       <ul class="login__chips">
         <li>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

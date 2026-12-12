@@ -1,4 +1,5 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
+import { MarcaService } from './marca.service';
 
 let siguiente = 0;
 
@@ -70,4 +71,29 @@ export const CONTACTO_DAVINIC = 'https://wa.me/5493834277003';
 })
 export class SelloDavinic {
   protected readonly contacto = CONTACTO_DAVINIC;
+}
+
+/**
+ * Isotipo con el nombre de la marca: «Centro Integral», o «Talita Note» con
+ * «agenda profesional» más chico debajo (plan Individual).
+ */
+@Component({
+  selector: 'app-logotipo',
+  imports: [Isotipo],
+  host: { style: 'display: contents' },
+  template: `
+    <app-isotipo [tam]="tam()" />
+    @if (marca.marca() === 'talita') {
+      <span class="oc-marca__talita">
+        <span><b>Talita</b>&ngsp;<span>Note</span></span>
+        <small class="oc-marca__bajada">agenda profesional</small>
+      </span>
+    } @else {
+      <span><b>Centro</b>&ngsp;<span>Integral</span></span>
+    }
+  `,
+})
+export class Logotipo {
+  readonly tam = input(32);
+  protected readonly marca = inject(MarcaService);
 }

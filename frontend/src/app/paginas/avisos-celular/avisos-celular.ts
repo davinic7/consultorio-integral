@@ -3,6 +3,7 @@ import { NotificacionesApi, mensajeDeError } from '../../core/api/api';
 import type { EquipoAvisos, PreferenciasAvisos } from '../../core/api/modelos';
 import { AppCelularService } from '../../core/app-celular.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { esIndividual } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 
 /** Minutos antes de la consulta que se pueden elegir. */
@@ -37,6 +38,8 @@ export class AvisosCelular implements OnInit {
   protected readonly opcionesMinutos = OPCIONES_MINUTOS;
   protected readonly ultimoUso = ultimoUso;
 
+  /** Plan Individual (Talita Note): la pantalla se llama Recordatorios. */
+  protected readonly talita = computed(() => esIndividual(this.auth.sesion()));
   protected readonly cargando = signal(true);
   protected readonly ocupado = signal(false);
   protected readonly error = signal<string | null>(null);

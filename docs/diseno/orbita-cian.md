@@ -217,3 +217,7 @@ Cada paso en su propio commit:
   /></span>
 </a>
 ```
+
+## Talita Note (plan Individual)
+
+La misma Órbita en cálido, con `<html data-marca="talita">` (lo pone `core/marca/marca.service.ts` cuando el centro tiene plan Individual). Pisa solo fondos, textos, acento y marca (`$talita-oscuro` y `$talita-claro` en `_orbita.scss`) y usa Nunito. Para que un color nuevo siga a la marca, usar `var(--oc-acento-vivo)` (y `--oc-acento-vivo-2` en degradados), nunca el hexadecimal del cian. Detalle en [decisiones.md](../decisiones.md) §32.
