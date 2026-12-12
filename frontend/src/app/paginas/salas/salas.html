@@ -14,6 +14,13 @@
       Cargá los lugares donde atendés, con su dirección, y abajo armá tu horario semanal. Al dar un
       turno, la agenda te sugiere el lugar según el día y la hora.
     </p>
+    @if (esAdmin()) {
+      <p>
+        <a routerLink="/lugares/cuentas" class="oc-btn oc-btn--chico"
+          >Ver lo que le pasás a cada lugar</a
+        >
+      </p>
+    }
   }
 
   @if (esAdmin()) {
@@ -25,10 +32,26 @@
           [placeholder]="individual() ? 'Ej. Consultorio centro' : 'Ej. Sala 3'"
         />
       </label>
-      <label class="oc-campo campo--ancho">
-        <span>Dirección</span>
-        <input formControlName="direccion" placeholder="Opcional. Ej. Rivadavia 640" />
-      </label>
+      @if (individual()) {
+        <label class="oc-campo">
+          <span>Tipo</span>
+          <select formControlName="tipo">
+            <option value="presencial">Presencial</option>
+            <option value="virtual">Virtual</option>
+          </select>
+        </label>
+      }
+      @if (form.controls.tipo.value === 'virtual') {
+        <label class="oc-campo campo--ancho">
+          <span>Enlace de la videollamada</span>
+          <input formControlName="enlace" type="url" placeholder="Opcional. https://…" />
+        </label>
+      } @else {
+        <label class="oc-campo campo--ancho">
+          <span>Dirección</span>
+          <input formControlName="direccion" placeholder="Opcional. Ej. Rivadavia 640" />
+        </label>
+      }
       <label class="oc-campo campo--ancho">
         <span>Descripción</span>
         <input formControlName="descripcion" placeholder="Opcional" />
@@ -44,6 +67,9 @@
       </div>
       @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
         <small class="oc-campo__error">El nombre es obligatorio.</small>
+      }
+      @if (form.controls.enlace.touched && form.controls.enlace.invalid) {
+        <small class="oc-campo__error">El enlace tiene que empezar con https://</small>
       }
     </form>
   }
@@ -67,8 +93,18 @@
             @if (!sala.activa) {
               <span class="oc-estado oc-estado--aviso">De baja</span>
             }
+            @if (sala.tipo === 'virtual') {
+              <span class="oc-estado oc-estado--info">Virtual</span>
+            }
             @if (sala.direccion) {
               <div>{{ sala.direccion }}</div>
+            }
+            @if (sala.enlace) {
+              <div>
+                <a [href]="sala.enlace" target="_blank" rel="noopener noreferrer"
+                  >Abrir videollamada</a
+                >
+              </div>
             }
             @if (sala.descripcion) {
               <div class="oc-suave">{{ sala.descripcion }}</div>

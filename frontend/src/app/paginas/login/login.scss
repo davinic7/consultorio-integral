@@ -43,7 +43,7 @@
     letter-spacing: -0.02em;
 
     .oc-marca__iso {
-      filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.45));
+      filter: drop-shadow(0 0 10px color-mix(in srgb, var(--oc-acento-vivo) 45%, transparent));
     }
   }
 

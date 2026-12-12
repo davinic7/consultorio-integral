@@ -10,35 +10,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import type { Rol } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
-import type { Modulo } from '../../core/auth/auth.models';
-import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
+import { esIndividual, nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { NOMBRE_ROL, puede } from '../../core/auth/roles';
 import { AppCelularService } from '../../core/app-celular.service';
 import { AvisosService } from '../../core/avisos.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
-import { Isotipo, SelloDavinic } from '../../core/marca/marca';
+import { Isotipo, Logotipo, SelloDavinic } from '../../core/marca/marca';
+import { MarcaService, NOMBRE_MARCA } from '../../core/marca/marca.service';
 import { TemaService } from '../../core/tema.service';
 import { ICONOS, type Icono } from './iconos';
+import { type ItemMenu, MAS_TALITA, MENU_TALITA, TODOS, visibles } from './menu';
 import { PildoraDictado } from './pildora-dictado';
-
-interface ItemMenu {
-  ruta: string;
-  texto: string;
-  icono: Icono;
-  roles: Rol[];
-  /** Va en la barra inferior del celular (las demás quedan en "Más"). */
-  abajo: boolean;
-  /** Módulo del plan que hace falta para verlo. */
-  modulo?: Modulo;
-  /** Otro nombre según el rol (ej. "Mi jornada" para el profesional). */
-  textoPara?: Partial<Record<Rol, string>>;
-}
-
-const TODOS: Rol[] = ['admin', 'recepcion', 'profesional'];
 
 const MENU: ItemMenu[] = [
   { ruta: '/', texto: 'Panel', icono: 'panel', roles: TODOS, abajo: true },
@@ -110,7 +95,15 @@ const MENU_PLATAFORMA: ItemMenu[] = [
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Isotipo, SelloDavinic, PildoraDictado],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Isotipo,
+    Logotipo,
+    SelloDavinic,
+    PildoraDictado,
+  ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -118,6 +111,8 @@ export class Shell {
   protected readonly auth = inject(AuthService);
   protected readonly avisos = inject(AvisosService);
   protected readonly tema = inject(TemaService);
+  private readonly marca = inject(MarcaService);
+  protected readonly nombreMarca = computed(() => NOMBRE_MARCA[this.marca.marca()]);
   private readonly dictado = inject(DictadoService);
   private readonly celular = inject(AppCelularService);
   private readonly router = inject(Router);
@@ -130,9 +125,16 @@ export class Shell {
     const rol = this.auth.sesion()?.rol;
     return rol ? NOMBRE_ROL[rol] : null;
   });
+  /** Plan Individual: menú corto de Talita Note. */
+  protected readonly talita = computed(() => esIndividual(this.auth.sesion()));
+  /** Lo que en Talita Note queda guardado en «Más». */
+  protected readonly menuExtra = computed(() =>
+    this.talita() ? visibles(MAS_TALITA, this.auth.sesion()) : [],
+  );
   protected readonly menu = computed(() => {
     const sesion = this.auth.sesion();
     const rol = sesion?.rol;
+    if (this.talita() && rol) return visibles(MENU_TALITA, this.auth.sesion());
     const items = rol
       ? MENU.filter((m) => m.roles.includes(rol) && (!m.modulo || tieneModulo(sesion, m.modulo)))
           .map((m) => (m.textoPara?.[rol] ? { ...m, texto: m.textoPara[rol]! } : m))
@@ -142,8 +144,16 @@ export class Shell {
       return rol ? [...items, MENU_PLATAFORMA[1]!] : MENU_PLATAFORMA;
     return items;
   });
+  /** Ruta actual, para dejar «Más» abierto si se está en una de sus pantallas. */
+  private readonly ruta = signal(this.router.url);
+  protected readonly enExtra = computed(() =>
+    this.menuExtra().some((m) => this.ruta().split('?')[0]!.startsWith(m.ruta)),
+  );
   protected readonly menuAbajo = computed(() => this.menu().filter((m) => m.abajo));
-  protected readonly menuMas = computed(() => this.menu().filter((m) => !m.abajo));
+  protected readonly menuMas = computed(() => [
+    ...this.menu().filter((m) => !m.abajo),
+    ...this.menuExtra(),
+  ]);
   protected readonly variosCentros = computed(() => (this.auth.sesion()?.centros.length ?? 0) > 1);
   /** Admin y recepción reciben avisos de cambios de agenda. */
   protected readonly recibeAvisos = computed(() =>
@@ -176,6 +186,10 @@ export class Shell {
     effect(() => {
       if (usuarioId()) void this.celular.sincronizar();
     });
+    const navegacion = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) this.ruta.set(e.urlAfterRedirects);
+    });
+    inject(DestroyRef).onDestroy(() => navegacion.unsubscribe());
     this.actualizarHora();
     const reloj = setInterval(() => this.actualizarHora(), 20_000);
     inject(DestroyRef).onDestroy(() => {

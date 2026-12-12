@@ -173,6 +173,10 @@
               <dd>
                 {{ p.financiador?.nombre ?? 'Particular' }}{{ p.nroAfiliado ? ' · N.º ' + p.nroAfiliado : '' }}
               </dd>
+              @if (p.lugar) {
+                <dt>{{ nombreLugar() }}</dt>
+                <dd>{{ p.lugar.nombre }}{{ p.lugar.tipo === 'virtual' ? ' (virtual)' : '' }}</dd>
+              }
               <dt>CUD</dt>
               <dd>
                 @if (p.tieneCud) {
@@ -350,6 +354,26 @@
         <input formControlName="nroAfiliado" placeholder="Opcional" />
       </label>
     </div>
+
+    @if (conLugares()) {
+      <h2>{{ nombreLugar() }} de atención</h2>
+      <div class="ficha__campos">
+        <label class="oc-campo">
+          {{ nombreLugar() }}
+          <select formControlName="lugarId">
+            <option value="">Sin asignar</option>
+            @for (l of lugares(); track l.id) {
+              <option [value]="l.id">{{ l.nombre }}{{ l.tipo === 'virtual' ? ' (virtual)' : '' }}</option>
+            }
+            @if (paciente()?.lugar; as actual) {
+              @if (!tieneLugar(actual.id)) {
+                <option [value]="actual.id">{{ actual.nombre }}</option>
+              }
+            }
+          </select>
+        </label>
+      </div>
+    }
 
     <h2>Certificado de discapacidad (CUD)</h2>
     <div class="ficha__campos">

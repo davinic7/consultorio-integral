@@ -29,7 +29,49 @@ export interface Sala {
   descripcion: string | null;
   /** Dirección del lugar (para quien atiende en varios lugares). */
   direccion: string | null;
+  /** Presencial o virtual (Talita Note). */
+  tipo: TipoLugar;
+  /** Enlace de la videollamada (lugar virtual). */
+  enlace: string | null;
   activa: boolean;
+}
+
+export type TipoLugar = 'presencial' | 'virtual';
+export type FrecuenciaPago = 'semanal' | 'quincenal' | 'mensual';
+
+/** Convenio con un lugar: se suman los componentes cargados. */
+export interface ConvenioLugar {
+  id: string;
+  /** AAAA-MM-DD desde el que rige. */
+  vigenteDesde: string;
+  porcentaje: number | null;
+  montoFijo: number | null;
+  montoPorSesion: number | null;
+  sesionesEquivalentes: number | null;
+  frecuencia: FrecuenciaPago;
+  nota: string | null;
+}
+
+export type DatosConvenio = Omit<ConvenioLugar, 'id' | 'vigenteDesde'>;
+
+/** Lo que le toca a un lugar en un período. */
+export interface PeriodoLugar {
+  desde: string;
+  hasta: string;
+  cerrado: boolean;
+  sesiones: number;
+  cobrado: number;
+  aPasar: number;
+  componentes: { tipo: string; valor: number; base: number | null; monto: number }[];
+  faltaPrecio: boolean;
+  pago: { id: string; monto: number; pagadoEn: string; nota: string | null } | null;
+}
+
+export interface CuentaLugar {
+  lugar: Pick<Sala, 'id' | 'nombre' | 'tipo'>;
+  convenio: ConvenioLugar | null;
+  /** El período en curso y el anterior. Vacío si el lugar no tiene convenio. */
+  periodos: PeriodoLugar[];
 }
 
 /** Franja del horario semanal de un profesional en una sala o lugar. */
@@ -131,6 +173,8 @@ export interface Paciente {
     requiereToken: boolean;
   } | null;
   nroAfiliado: string | null;
+  /** Lugar donde se atiende habitualmente. */
+  lugar: Pick<Sala, 'id' | 'nombre' | 'tipo'> | null;
   /** Certificado Único de Discapacidad (lo emite la junta evaluadora). */
   tieneCud: boolean;
   /** AAAA-MM-DD */
@@ -159,8 +203,9 @@ export interface PacienteFicha extends Paciente {
 }
 
 export type DatosPaciente = Partial<
-  Omit<Paciente, 'id' | 'financiador' | 'profesionales' | 'estadoCud'> & {
+  Omit<Paciente, 'id' | 'financiador' | 'profesionales' | 'estadoCud' | 'lugar'> & {
     financiadorId: string | null;
+    lugarId: string | null;
     profesionalIds: string[];
   }
 >;

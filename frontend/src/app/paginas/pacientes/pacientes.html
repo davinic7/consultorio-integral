@@ -23,6 +23,22 @@
     }
   </div>
 
+  @if (lugares().length > 0) {
+    <div class="oc-segmentado por-lugar" role="group" [attr.aria-label]="'Ver por ' + nombres().singular.toLowerCase()">
+      <button type="button" [attr.aria-pressed]="lugarElegido() === ''" (click)="elegirLugar('')">
+        Todos
+      </button>
+      @for (l of lugares(); track l.id) {
+        <button type="button" [attr.aria-pressed]="lugarElegido() === l.id" (click)="elegirLugar(l.id)">
+          {{ l.nombre }}
+        </button>
+      }
+      <button type="button" [attr.aria-pressed]="lugarElegido() === 'sin'" (click)="elegirLugar('sin')">
+        Sin {{ nombres().singular.toLowerCase() }}
+      </button>
+    </div>
+  }
+
   @if (esProfesional()) {
     <p class="oc-suave">Ves los pacientes que tenés asignados.</p>
   }
@@ -66,6 +82,11 @@
                     <span class="oc-estado oc-estado--info">CUD</span>
                   }
                 }
+              }
+              @if (p.lugar) {
+                <span class="oc-estado oc-estado--info" [title]="nombres().singular + ' donde se atiende'">
+                  {{ p.lugar.nombre }}
+                </span>
               }
               <div class="oc-suave">
                 @if (p.dni) {

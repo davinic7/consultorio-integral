@@ -218,6 +218,8 @@ model Centro {
   recurrencias       Recurrencia[]
   turnos             Turno[]
   horarios           HorarioAtencion[]
+  conveniosLugar     ConvenioLugar[]
+  pagosLugar         PagoLugar[]
   preferenciasAvisos PreferenciaAvisos[]
   avisosPushEnviados AvisoPushEnviado[]
   prestaciones       Prestacion[]
@@ -356,18 +358,26 @@ model Profesional {
 }
 
 model Sala {
-  id          String  @id @default(uuid(7)) @db.Uuid
-  centroId    String  @map("centro_id") @db.Uuid
-  nombre      String  @db.VarChar(80)
-  descripcion String? @db.VarChar(255)
+  id          String    @id @default(uuid(7)) @db.Uuid
+  centroId    String    @map("centro_id") @db.Uuid
+  nombre      String    @db.VarChar(80)
+  descripcion String?   @db.VarChar(255)
   /// Dirección del lugar (útil para quien atiende en varios lugares).
-  direccion   String? @db.VarChar(255)
-  activa      Boolean @default(true)
+  direccion   String?   @db.VarChar(255)
+  /// Presencial o virtual (Talita Note: lugares que arma cada profesional).
+  tipo        TipoLugar @default(presencial)
+  /// Enlace de la videollamada (lugar virtual).
+  enlace      String?   @db.VarChar(500)
+  activa      Boolean   @default(true)
 
   centro       Centro            @relation(fields: [centroId], references: [id], onDelete: Cascade)
   recurrencias Recurrencia[]
   turnos       Turno[]
   horarios     HorarioAtencion[]
+  /// Pacientes que se atienden habitualmente en este lugar.
+  pacientes    Paciente[]
+  convenios    ConvenioLugar[]
+  pagosLugar   PagoLugar[]
 
   @@unique([centroId, id])
   @@unique([centroId, nombre])
@@ -458,6 +468,8 @@ model Paciente {
   cudDetalle          String?   @map("cud_detalle")
   /// Último aviso de vencimiento enviado para el vencimiento actual (se limpia al cambiarlo).
   cudAvisado          AvisoCud? @map("cud_avisado")
+  /// Lugar donde se atiende habitualmente (Talita Note: ver todos o por lugar).
+  lugarId             String?   @map("lugar_id") @db.Uuid
   activo              Boolean   @default(true)
   creadoEn            DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   /// Nombre, apellido, DNI y teléfono sin tildes y en minúsculas, para buscar.
@@ -466,6 +478,7 @@ model Paciente {
 
   centro         Centro                @relation(fields: [centroId], references: [id], onDelete: Cascade)
   financiador    Financiador?          @relation(fields: [centroId, financiadorId], references: [centroId, id], onDelete: Restrict)
+  lugar          Sala?                 @relation(fields: [centroId, lugarId], references: [centroId, id], onDelete: Restrict)
   profesionales  PacienteProfesional[]
   recurrencias   Recurrencia[]
   turnos         Turno[]
@@ -481,6 +494,7 @@ model Paciente {
   @@unique([centroId, id])
   @@unique([centroId, dni])
   @@index([centroId, apellido, nombre])
+  @@index([centroId, lugarId])
   @@index([busqueda(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("pacientes")
 }
@@ -503,6 +517,72 @@ model PacienteProfesional {
 /// Turno que se repite cada semana (ej. todos los martes 10:00) hasta fechaHasta.
 /// Horario semanal de un profesional: qué día y de qué hora a qué hora atiende
 /// en cada sala o lugar. La agenda lo usa para sugerir el lugar de un turno.
+enum TipoLugar {
+  presencial
+  virtual
+
+  @@map("tipo_lugar")
+}
+
+/// Cada cuánto el profesional le pasa al lugar lo que le corresponde.
+enum FrecuenciaPago {
+  /// Lunes a domingo.
+  semanal
+  /// Del 1 al 15 y del 16 a fin de mes.
+  quincenal
+  mensual
+
+  @@map("frecuencia_pago")
+}
+
+/// Convenio del profesional con un lugar donde atiende (Talita Note): cuánto le
+/// pasa y cada cuánto. Se suman los componentes cargados; rige desde un día dado
+/// hasta que otro lo reemplaza.
+model ConvenioLugar {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  centroId             String         @map("centro_id") @db.Uuid
+  salaId               String         @map("sala_id") @db.Uuid
+  vigenteDesde         DateTime       @map("vigente_desde") @db.Date
+  /// Porcentaje de lo cobrado en el lugar en el período.
+  porcentaje           Decimal?       @db.Decimal(5, 2)
+  /// Monto fijo por período.
+  montoFijo            Decimal?       @map("monto_fijo") @db.Decimal(12, 2)
+  /// Monto por sesión atendida en el lugar.
+  montoPorSesion       Decimal?       @map("monto_por_sesion") @db.Decimal(12, 2)
+  /// Valor de N sesiones por período, al precio particular vigente.
+  sesionesEquivalentes Int?           @map("sesiones_equivalentes") @db.SmallInt
+  frecuencia           FrecuenciaPago @default(mensual)
+  nota                 String?        @db.VarChar(200)
+  creadoEn             DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  centro Centro @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  sala   Sala   @relation(fields: [centroId, salaId], references: [centroId, id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@unique([centroId, salaId, vigenteDesde])
+  @@map("convenios_lugar")
+}
+
+/// Marca de que el profesional ya le pasó al lugar lo de un período.
+model PagoLugar {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  centroId String   @map("centro_id") @db.Uuid
+  salaId   String   @map("sala_id") @db.Uuid
+  /// Primer y último día del período (inclusive).
+  desde    DateTime @db.Date
+  hasta    DateTime @db.Date
+  monto    Decimal  @db.Decimal(12, 2)
+  pagadoEn DateTime @default(now()) @map("pagado_en") @db.Timestamptz(3)
+  nota     String?  @db.VarChar(200)
+
+  centro Centro @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  sala   Sala   @relation(fields: [centroId, salaId], references: [centroId, id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@unique([centroId, salaId, desde])
+  @@map("pagos_lugar")
+}
+
 model HorarioAtencion {
   id            String @id @default(uuid(7)) @db.Uuid
   centroId      String @map("centro_id") @db.Uuid

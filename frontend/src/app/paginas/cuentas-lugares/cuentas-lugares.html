@@ -1,0 +1,153 @@
+<main class="oc-contenido">
+  <h1>Pagos a lugares</h1>
+  <p class="oc-suave">
+    Lo que le pasás a cada lugar donde atendés, según el convenio de cada uno. Se calcula con lo que
+    cobraste de las sesiones dadas en ese lugar. Los lugares se cargan en
+    <a routerLink="/salas">Lugares</a>.
+  </p>
+
+  @if (error(); as mensaje) {
+    <p class="oc-alerta oc-alerta--error" role="alert">{{ mensaje }}</p>
+  }
+  @if (guardado(); as m) {
+    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  }
+
+  @if (cargando()) {
+    <p class="oc-suave">Cargando…</p>
+  } @else if (cuentas().length === 0) {
+    <p class="oc-suave">Todavía no cargaste lugares.</p>
+  } @else {
+    <div class="cuentas">
+      @for (cuenta of cuentas(); track cuenta.lugar.id) {
+        <section class="oc-tarjeta cuenta" [attr.aria-labelledby]="'lugar-' + cuenta.lugar.id">
+          <header class="cuenta__cabeza">
+            <h2 [id]="'lugar-' + cuenta.lugar.id">
+              {{ cuenta.lugar.nombre }}
+              @if (cuenta.lugar.tipo === 'virtual') {
+                <span class="oc-estado oc-estado--info">Virtual</span>
+              }
+            </h2>
+            @if (editando() !== cuenta.lugar.id) {
+              <button type="button" class="oc-btn oc-btn--chico" (click)="editar(cuenta)">
+                {{ cuenta.convenio ? 'Cambiar convenio' : 'Cargar convenio' }}
+              </button>
+            }
+          </header>
+
+          @if (cuenta.convenio; as c) {
+            <p class="cuenta__convenio">
+              {{ resumen(c) }}
+              @if (c.nota) {
+                <span class="oc-suave"> · {{ c.nota }}</span>
+              }
+            </p>
+          } @else {
+            <p class="oc-suave">Sin convenio: no se calcula nada para este lugar.</p>
+          }
+
+          @if (editando() === cuenta.lugar.id) {
+            <form
+              class="convenio"
+              [formGroup]="form"
+              (ngSubmit)="guardar(cuenta.lugar.id)"
+              novalidate
+            >
+              <p class="oc-suave convenio__ayuda">
+                Se suman las formas que cargues. Dejá vacío lo que no se usa.
+              </p>
+              <label class="oc-campo">
+                <span>Porcentaje de lo cobrado</span>
+                <input formControlName="porcentaje" inputmode="decimal" placeholder="Ej. 20" />
+              </label>
+              <label class="oc-campo">
+                <span>Monto fijo</span>
+                <input formControlName="montoFijo" inputmode="decimal" placeholder="Ej. 50000" />
+              </label>
+              <label class="oc-campo">
+                <span>Monto por sesión</span>
+                <input formControlName="montoPorSesion" inputmode="decimal" />
+              </label>
+              <label class="oc-campo">
+                <span>Valor de cuántas sesiones</span>
+                <input
+                  formControlName="sesionesEquivalentes"
+                  inputmode="numeric"
+                  placeholder="Ej. 2"
+                />
+              </label>
+              <label class="oc-campo">
+                <span>Cada cuánto se paga</span>
+                <select formControlName="frecuencia">
+                  <option value="semanal">Semanal</option>
+                  <option value="quincenal">Quincenal</option>
+                  <option value="mensual">Mensual</option>
+                </select>
+              </label>
+              <label class="oc-campo">
+                <span>Rige desde</span>
+                <input type="date" formControlName="vigenteDesde" />
+              </label>
+              <label class="oc-campo convenio__nota">
+                <span>Nota</span>
+                <input formControlName="nota" placeholder="Opcional" />
+              </label>
+              <div class="oc-acciones convenio__acciones">
+                <button type="submit" class="oc-btn oc-btn--primario" [disabled]="guardando()">
+                  Guardar convenio
+                </button>
+                <button type="button" class="oc-btn oc-btn--chico" (click)="cancelar()">
+                  Cancelar
+                </button>
+                @if (cuenta.convenio) {
+                  <button type="button" class="enlace" (click)="quitarConvenio(cuenta)">
+                    Quitar convenio
+                  </button>
+                }
+                <app-resultado [error]="errorForm()" />
+              </div>
+            </form>
+          }
+
+          @if (cuenta.periodos.length) {
+            <ul class="periodos">
+              @for (p of cuenta.periodos; track p.desde) {
+                <li class="periodo">
+                  <div>
+                    <strong>{{ rango(p.desde, p.hasta) }}</strong>
+                    <div class="oc-suave">
+                      {{ p.sesiones }} {{ p.sesiones === 1 ? 'sesión' : 'sesiones' }} · cobrado
+                      {{ plata(p.cobrado) }}
+                    </div>
+                    @if (p.faltaPrecio) {
+                      <div class="oc-campo__error">
+                        Falta el precio de la sesión para calcular «el valor de N sesiones».
+                      </div>
+                    }
+                  </div>
+                  <div class="periodo__monto">
+                    <span class="periodo__a-pasar">{{ plata(p.aPasar) }}</span>
+                    @if (p.pago; as pago) {
+                      <span class="oc-estado oc-estado--ok">Pagado {{ plata(pago.monto) }}</span>
+                      <button type="button" class="enlace" (click)="desmarcar(p)">Desmarcar</button>
+                    } @else if (p.cerrado) {
+                      <button
+                        type="button"
+                        class="oc-btn oc-btn--chico"
+                        (click)="marcarPagado(cuenta.lugar.id, p)"
+                      >
+                        Marcar pagado
+                      </button>
+                    } @else {
+                      <span class="oc-estado">En curso</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </div>
+  }
+</main>

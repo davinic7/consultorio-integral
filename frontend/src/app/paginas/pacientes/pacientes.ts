@@ -10,9 +10,10 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
-import { mensajeDeError, PacientesApi } from '../../core/api/api';
-import type { Paciente } from '../../core/api/modelos';
+import { mensajeDeError, PacientesApi, SalasApi } from '../../core/api/api';
+import type { Paciente, Sala } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
+import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 
 const POR_PAGINA = 20;
@@ -27,7 +28,14 @@ export class Pacientes {
   readonly q = input<string>();
 
   private readonly api = inject(PacientesApi);
+  private readonly salasApi = inject(SalasApi);
   private readonly auth = inject(AuthService);
+
+  /** Lugares (o salas) para ver los pacientes por bloque. */
+  protected readonly lugares = signal<Sala[]>([]);
+  /** '' = todos; 'sin' = sin lugar; si no, el id del lugar. */
+  protected readonly lugarElegido = signal('');
+  protected readonly nombres = computed(() => nombreSalas(this.auth.sesion()));
 
   protected readonly puedeEditar = computed(() =>
     puede(this.auth.sesion()?.rol, 'admin', 'recepcion'),
@@ -51,6 +59,12 @@ export class Pacientes {
       void this.cargar();
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+    if (tieneModulo(this.auth.sesion(), 'salas')) {
+      this.salasApi
+        .listar()
+        .then((l) => this.lugares.set(l))
+        .catch(() => this.lugares.set([]));
+    }
     // Carga inicial y cada vez que cambia la búsqueda de la URL.
     effect(() => {
       const q = (this.q() ?? '').trim();
@@ -71,6 +85,12 @@ export class Pacientes {
     void this.cargar();
   }
 
+  protected elegirLugar(id: string): void {
+    this.lugarElegido.set(id);
+    this.pagina.set(1);
+    void this.cargar();
+  }
+
   protected alternarInactivos(): void {
     this.verInactivos.update((v) => !v);
     this.pagina.set(1);
@@ -86,6 +106,7 @@ export class Pacientes {
         pagina: this.pagina(),
         porPagina: POR_PAGINA,
         incluirInactivos: this.verInactivos() || undefined,
+        lugarId: this.lugarElegido() || undefined,
       });
       this.pacientes.set(r.items);
       this.total.set(r.total);

@@ -38,7 +38,7 @@
     &:focus {
       outline: none;
       border-color: var(--oc-acento);
-      box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--oc-acento-vivo) 18%, transparent);
     }
   }
 }
@@ -327,7 +327,7 @@
 
   &.elegido {
     border-color: transparent;
-    background: #22d3ee;
+    background: var(--oc-acento-vivo);
     color: var(--oc-sobre-acento);
     font-weight: 600;
   }

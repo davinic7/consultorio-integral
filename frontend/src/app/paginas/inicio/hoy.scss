@@ -1,0 +1,59 @@
+// Talita Note: «Hoy», con cuatro accesos grandes y la lista del día.
+.hoy-accesos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.hoy-acceso {
+  display: grid;
+  gap: 0.25rem;
+  min-height: 5.5rem;
+  align-content: start;
+  color: inherit;
+  text-decoration: none;
+
+  &__titulo {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+}
+
+.hoy-turnos {
+  h2 {
+    margin: 0 0 0.75rem;
+  }
+
+  &__lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+  }
+}
+
+.hoy-turno {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.5rem;
+  border-radius: var(--oc-radio);
+
+  &--proximo {
+    background: var(--oc-acento-fondo);
+  }
+
+  &__hora {
+    min-width: 3rem;
+    font-weight: 600;
+  }
+
+  &__paciente {
+    color: var(--oc-texto);
+    font-weight: 600;
+    text-decoration: none;
+  }
+}

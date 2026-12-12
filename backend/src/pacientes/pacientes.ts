@@ -79,6 +79,8 @@ const camposPaciente = {
   responsableTelefono: textoOpcional(30),
   financiadorId: z.uuid().nullable().optional(),
   nroAfiliado: textoOpcional(40),
+  /** Lugar donde se atiende habitualmente (null: sin lugar). */
+  lugarId: z.uuid().nullable().optional(),
   tieneCud: z.boolean().optional(),
   cudVencimiento: fechaSolo.nullable().optional(),
   cudEmision: fechaSolo.nullable().optional(),
@@ -134,10 +136,13 @@ export const asignarProfesionalesSchema = z.object({
 
 export const listarPacientesSchema = listadoSchema.extend({
   profesionalId: z.uuid().optional(),
+  /** Un lugar, o "sin" para los que no tienen lugar asignado. */
+  lugarId: z.union([z.uuid(), z.literal('sin')]).optional(),
 });
 export type ListarPacientesDto = z.infer<typeof listarPacientesSchema>;
 
 const INCLUDE = {
+  lugar: { select: { id: true, nombre: true, tipo: true } },
   financiador: {
     select: {
       id: true,
@@ -180,6 +185,7 @@ function vista(p: PacienteCompleto, hoy: string) {
     responsableTelefono: p.responsableTelefono,
     financiador: p.financiador,
     nroAfiliado: p.nroAfiliado,
+    lugar: p.lugar,
     tieneCud: p.tieneCud,
     cudVencimiento,
     cudEmision: aFechaSolo(p.cudEmision),
@@ -243,6 +249,9 @@ export class PacientesService {
         dto.incluirInactivos ? {} : { activo: true },
         dto.profesionalId
           ? { profesionales: { some: { profesionalId: dto.profesionalId } } }
+          : {},
+        dto.lugarId
+          ? { lugarId: dto.lugarId === 'sin' ? null : dto.lugarId }
           : {},
         filtroBusqueda(dto.q),
       ],
@@ -378,6 +387,7 @@ export class PacientesService {
     const db = this.prisma.paraCentro(centroId);
     await this.validarProfesionales(db, profesionalIds);
     await this.validarFinanciador(db, datos.financiadorId);
+    await this.validarLugar(db, datos.lugarId);
     const p = await db.$transaction(async (tx) => {
       const creado = await tx.paciente.create({
         data: sinCentro<Prisma.PacienteUncheckedCreateInput>({
@@ -409,6 +419,9 @@ export class PacientesService {
     if (!actual) throw new NotFoundException('Paciente no encontrado');
     if (dto.financiadorId && dto.financiadorId !== actual.financiadorId) {
       await this.validarFinanciador(db, dto.financiadorId);
+    }
+    if (dto.lugarId && dto.lugarId !== actual.lugarId) {
+      await this.validarLugar(db, dto.lugarId);
     }
 
     const datos: Prisma.PacienteUncheckedUpdateInput = {
@@ -502,6 +515,16 @@ export class PacientesService {
       throw new BadRequestException(
         'financiadorId: no existe o está dado de baja',
       );
+    }
+  }
+
+  private async validarLugar(
+    db: ClienteDeCentro,
+    id: string | null | undefined,
+  ) {
+    if (!id) return;
+    if (!(await db.sala.count({ where: { id, activa: true } }))) {
+      throw new BadRequestException('lugarId: no existe o está dado de baja');
     }
   }
 

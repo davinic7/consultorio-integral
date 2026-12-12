@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AvisosApi, CobrosApi, PacientesApi, SalasApi, TurnosApi } from '../../core/api/api';
 import type { Aviso, ResumenCobros, Sala, Turno } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
-import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
+import { esIndividual, nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { plata } from '../../core/cobros';
 import { colorDisciplina, iniciales } from '../../core/disciplina';
@@ -44,7 +44,7 @@ interface Bloque {
   selector: 'app-inicio',
   imports: [RouterLink],
   templateUrl: './inicio.html',
-  styleUrl: './inicio.scss',
+  styleUrls: ['./inicio.scss', './hoy.scss'],
 })
 export class Inicio {
   protected readonly auth = inject(AuthService);
@@ -57,6 +57,8 @@ export class Inicio {
   private readonly zona = computed(() => this.auth.sesion()?.centro?.zonaHoraria);
   /** "Salas" en un centro; "Lugares" para quien trabaja solo. Sin el módulo, no se muestran. */
   protected readonly conSalas = computed(() => tieneModulo(this.auth.sesion(), 'salas'));
+  /** Plan Individual (Talita Note): inicio corto, «Hoy». */
+  protected readonly individual = computed(() => esIndividual(this.auth.sesion()));
   protected readonly nombreSalas = computed(() => nombreSalas(this.auth.sesion()).plural);
   protected readonly recibeAvisos = computed(() =>
     puede(this.auth.sesion()?.rol, 'admin', 'recepcion'),
@@ -73,9 +75,8 @@ export class Inicio {
   protected readonly cargando = signal(true);
   protected readonly error = signal(false);
 
-  protected readonly horas = Array.from(
-    { length: HASTA_H - DESDE_H },
-    (_, i) => String(DESDE_H + i).padStart(2, '0'),
+  protected readonly horas = Array.from({ length: HASTA_H - DESDE_H }, (_, i) =>
+    String(DESDE_H + i).padStart(2, '0'),
   );
 
   protected readonly fechaTitulo = computed(() => {
@@ -219,9 +220,9 @@ export class Inicio {
       // Cobros del mes (si el plan lo incluye): si falla, el panel sigue sin ese indicador.
       if (tieneModulo(this.auth.sesion(), 'cobros'))
         this.cobrosApi
-        .resumen(hoy.slice(0, 7))
-        .then((r) => this.cobros.set(r))
-        .catch(() => this.cobros.set(null));
+          .resumen(hoy.slice(0, 7))
+          .then((r) => this.cobros.set(r))
+          .catch(() => this.cobros.set(null));
       if (this.recibeAvisos()) {
         const r = await this.avisosApi.listar();
         this.avisos.set(r.items.slice(0, 3));

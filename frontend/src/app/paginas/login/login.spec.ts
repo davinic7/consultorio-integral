@@ -11,7 +11,10 @@ describe('Login', () => {
     login.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { login } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { login, sesion: () => null } },
+      ],
     }).compileComponents();
   });
 

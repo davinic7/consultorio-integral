@@ -1,17 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { TokenStorage } from '../../core/auth/token-storage';
-import { Isotipo, SelloDavinic } from '../../core/marca/marca';
+import { Logotipo, SelloDavinic } from '../../core/marca/marca';
+import { MarcaService } from '../../core/marca/marca.service';
 import { TemaService } from '../../core/tema.service';
 
 /** Ingreso (Órbita Cian): marca con la órbita a la izquierda y formulario a la derecha. */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Isotipo, SelloDavinic],
+  imports: [ReactiveFormsModule, Logotipo, SelloDavinic],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -20,6 +21,8 @@ export class Login {
   private readonly router = inject(Router);
   private readonly tokens = inject(TokenStorage);
   protected readonly tema = inject(TemaService);
+  private readonly marca = inject(MarcaService);
+  protected readonly esTalita = computed(() => this.marca.marca() === 'talita');
   protected readonly version = environment.version;
 
   protected readonly form = inject(NonNullableFormBuilder).group({

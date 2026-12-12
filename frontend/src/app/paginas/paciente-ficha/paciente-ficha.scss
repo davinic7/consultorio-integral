@@ -120,7 +120,7 @@ h2 {
 
     &[data-estado='presente'] {
       background: var(--oc-acento);
-      box-shadow: 0 0 6px rgba(34, 211, 238, 0.5);
+      box-shadow: 0 0 6px color-mix(in srgb, var(--oc-acento-vivo) 50%, transparent);
     }
 
     &[data-estado='ausente_con_aviso'] {

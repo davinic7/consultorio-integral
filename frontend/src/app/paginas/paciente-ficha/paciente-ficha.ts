@@ -16,6 +16,7 @@ import {
   OrdenesApi,
   PacientesApi,
   ProfesionalesApi,
+  SalasApi,
 } from '../../core/api/api';
 import type {
   DatosPaciente,
@@ -25,6 +26,7 @@ import type {
   PacienteFicha as DatosFicha,
   Prestacion,
   Profesional,
+  Sala,
 } from '../../core/api/modelos';
 import { NOMBRE_ESTADO } from '../../core/asistencia';
 import { plata } from '../../core/cobros';
@@ -32,7 +34,7 @@ import { edad, enlaceWhatsApp } from '../../core/contacto';
 import { colorDisciplina, iniciales } from '../../core/disciplina';
 import { ahoraEn, fechaLarga, lunesDe, minutos } from '../../core/fechas';
 import { AuthService } from '../../core/auth/auth.service';
-import { tieneModulo } from '../../core/auth/modulos';
+import { esIndividual, tieneModulo } from '../../core/auth/modulos';
 import { puede } from '../../core/auth/roles';
 import { AsistenciaPaciente } from './asistencia-paciente';
 import { ExpedientePaciente } from './expediente-paciente';
@@ -84,6 +86,9 @@ export class PacienteFicha implements OnInit {
   private readonly cobrosApi = inject(CobrosApi);
   private readonly ordenesApi = inject(OrdenesApi);
   protected readonly financiadores = signal<Financiador[]>([]);
+  private readonly salasApi = inject(SalasApi);
+  /** Lugares de atención (plan Individual) o salas del centro, para asignar el paciente. */
+  protected readonly lugares = signal<Sala[]>([]);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
 
@@ -94,6 +99,11 @@ export class PacienteFicha implements OnInit {
   /** El plan del centro incluye cobros (pestaña Pagos y saldo) y obras sociales (órdenes). */
   protected readonly conCobros = computed(() => tieneModulo(this.auth.sesion(), 'cobros'));
   private readonly conOrdenes = computed(() => tieneModulo(this.auth.sesion(), 'obras_sociales'));
+  /** El plan incluye salas/lugares: el paciente se puede asignar a uno. */
+  protected readonly conLugares = computed(() => tieneModulo(this.auth.sesion(), 'salas'));
+  protected readonly nombreLugar = computed(() =>
+    esIndividual(this.auth.sesion()) ? 'Lugar' : 'Sala',
+  );
   protected readonly esProfesional = computed(() => this.auth.sesion()?.rol === 'profesional');
   /**
    * Escribe notas: un profesional, o un admin que también atiende (trabaja solo),
@@ -214,6 +224,10 @@ export class PacienteFicha implements OnInit {
     f ? f.split('-').reverse().join('/') : '—';
 
   /** El financiador actual sigue en la lista (si se dio de baja, igual se muestra). */
+  protected tieneLugar(id: string): boolean {
+    return this.lugares().some((l) => l.id === id);
+  }
+
   protected tieneFinanciador(id: string): boolean {
     return this.financiadores().some((f) => f.id === id);
   }
@@ -235,6 +249,7 @@ export class PacienteFicha implements OnInit {
       responsableTelefono: ['', Validators.maxLength(30)],
       financiadorId: [''],
       nroAfiliado: ['', Validators.maxLength(40)],
+      lugarId: [''],
       tieneCud: [false],
       cudVencimiento: [''],
       cudEmision: [''],
@@ -245,13 +260,15 @@ export class PacienteFicha implements OnInit {
   async ngOnInit(): Promise<void> {
     if (!this.puedeEditar()) this.form.disable();
     try {
-      const [profesionales, paciente, financiadores] = await Promise.all([
+      const [profesionales, paciente, financiadores, lugares] = await Promise.all([
         this.puedeEditar() ? this.profesionalesApi.listar() : Promise.resolve([]),
         this.id() ? this.api.obtener(this.id()!) : Promise.resolve(null),
         this.puedeEditar() ? this.financiadoresApi.listar() : Promise.resolve([]),
+        this.puedeEditar() && this.conLugares() ? this.salasApi.listar() : Promise.resolve([]),
       ]);
       this.profesionales.set(profesionales);
       this.financiadores.set(financiadores);
+      this.lugares.set(lugares.filter((l) => l.activa));
       if (paciente) {
         this.mostrar(paciente);
         void this.cargarHistorial(paciente.id);
@@ -308,6 +325,7 @@ export class PacienteFicha implements OnInit {
         responsableTelefono: vacioANull(v.responsableTelefono),
         financiadorId: v.financiadorId || null,
         nroAfiliado: vacioANull(v.nroAfiliado),
+        lugarId: v.lugarId || null,
         tieneCud: v.tieneCud,
         cudVencimiento: v.tieneCud ? vacioANull(v.cudVencimiento) : null,
         cudEmision: v.tieneCud ? vacioANull(v.cudEmision) : null,
@@ -402,6 +420,7 @@ export class PacienteFicha implements OnInit {
       responsableTelefono: p.responsableTelefono ?? '',
       financiadorId: p.financiador?.id ?? '',
       nroAfiliado: p.nroAfiliado ?? '',
+      lugarId: p.lugar?.id ?? '',
       tieneCud: p.tieneCud,
       cudVencimiento: p.cudVencimiento ?? '',
       cudEmision: p.cudEmision ?? '',

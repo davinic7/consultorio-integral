@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { HorariosApi, ProfesionalesApi, SalasApi } from '../../core/api/api';
 import type { HorarioAtencion, Profesional, Sala } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { Salas } from './salas';
 
 const sala = (id: string, nombre: string, activa = true, direccion: string | null = null): Sala =>
-  ({ id, nombre, descripcion: null, direccion, activa }) as Sala;
+  ({ id, nombre, descripcion: null, direccion, activa, tipo: 'presencial', enlace: null }) as Sala;
 const profesional = (id: string, nombre: string, usuarioId: string | null = null) =>
   ({ id, nombre, apellido: 'Pérez', usuarioId, activo: true }) as Profesional;
 const franja = (id: string, profesionalId: string, diaSemana: number): HorarioAtencion => ({
@@ -37,6 +38,7 @@ describe('Salas', () => {
     await TestBed.configureTestingModule({
       imports: [Salas],
       providers: [
+        provideRouter([]),
         { provide: SalasApi, useValue: api },
         { provide: HorariosApi, useValue: horarios },
         { provide: ProfesionalesApi, useValue: profesionales },
@@ -105,6 +107,8 @@ describe('Salas', () => {
       nombre: 'Sala 3',
       direccion: '',
       descripcion: 'Con camilla',
+      tipo: 'presencial',
+      enlace: '',
     });
     expect(api.listar).toHaveBeenCalledTimes(2);
   });
@@ -126,6 +130,8 @@ describe('Salas', () => {
       nombre: 'Sala Uno',
       direccion: '',
       descripcion: '',
+      tipo: 'presencial',
+      enlace: '',
     });
   });
 
@@ -159,8 +165,38 @@ describe('Salas', () => {
       nombre: 'Escuela San José',
       direccion: 'Belgrano 50',
       descripcion: '',
+      tipo: 'presencial',
+      enlace: '',
     });
     expect(el.textContent).toContain('Lugar agregado.');
+  });
+
+  it('un lugar virtual pide el enlace de la videollamada en vez de la dirección', async () => {
+    plan = 'individual-full';
+    api.crear.mockResolvedValue(sala('s3', 'Online'));
+    const { fixture, el } = await crear();
+    const tipo = el.querySelector('form select') as HTMLSelectElement;
+    tipo.value = 'virtual';
+    tipo.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Enlace de la videollamada');
+    const [nombre, enlace] = Array.from(el.querySelectorAll('form input')) as HTMLInputElement[];
+    escribir(nombre, 'Online');
+    escribir(enlace, 'javascript:alert(1)');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.crear).not.toHaveBeenCalled();
+    escribir(enlace, 'https://meet.example.com/abc');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(api.crear).toHaveBeenCalledWith({
+      nombre: 'Online',
+      direccion: '',
+      descripcion: '',
+      tipo: 'virtual',
+      enlace: 'https://meet.example.com/abc',
+    });
   });
 
   it('muestra el horario semanal y agrega una franja', async () => {

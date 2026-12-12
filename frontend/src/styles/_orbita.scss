@@ -72,6 +72,10 @@ $oscuro: (
   marca-anillo-1: #ffffff,
   marca-anillo-2: #67e8f9,
   marca-satelite: #e8f1ff,
+  // Acento «vivo» de brillos, botones y marcas (igual en los dos temas de Órbita Cian;
+  // Talita Note lo cambia por el durazno).
+  acento-vivo: #22d3ee,
+  acento-vivo-2: #5b8def,
   sombra: 0 24px 70px rgba(0, 0, 0, 0.45),
 );
 
@@ -133,7 +137,68 @@ $claro: (
   marca-anillo-1: #0b1726,
   marca-anillo-2: #0e7490,
   marca-satelite: #0b1726,
+  acento-vivo: #22d3ee,
+  acento-vivo-2: #5b8def,
   sombra: 0 20px 60px rgba(14, 60, 90, 0.1),
+);
+
+// Talita Note (plan Individual, docs/decisiones.md §32): la misma Órbita, en cálido.
+// Solo pisa fondos, textos, acento y marca; estados y disciplinas quedan como están.
+// Los dos mapas tienen las mismas claves, para que el claro pise todo lo del oscuro.
+$talita-oscuro: (
+  fondo: #140d0a,
+  grilla: rgba(255, 214, 186, 0.04),
+  brillo: rgba(244, 162, 97, 0.16),
+  brillo-2: rgba(231, 111, 81, 0.12),
+  tarjeta: rgba(30, 20, 16, 0.8),
+  borde: rgba(255, 214, 186, 0.13),
+  borde-suave: rgba(255, 214, 186, 0.07),
+  texto: #fbefe6,
+  texto-medio: #ecd8ca,
+  texto-suave: #c2a797,
+  acento: #f4a261,
+  acento-texto: #f8c291,
+  acento-fondo: rgba(244, 162, 97, 0.12),
+  acento-borde: rgba(244, 162, 97, 0.36),
+  acento-fuerte: #fde2c8,
+  sobre-acento: #2a1408,
+  campo: rgba(20, 13, 10, 0.55),
+  pista: rgba(255, 214, 186, 0.15),
+  carril: rgba(255, 214, 186, 0.03),
+  marca-anillo-1: #fff7f0,
+  marca-anillo-2: #f8c291,
+  marca-satelite: #fbefe6,
+  acento-vivo: #f4a261,
+  acento-vivo-2: #e76f51,
+  sombra: 0 24px 70px rgba(0, 0, 0, 0.45),
+);
+
+$talita-claro: (
+  fondo: #fbf5ef,
+  grilla: rgba(176, 98, 52, 0.05),
+  brillo: rgba(244, 162, 97, 0.22),
+  brillo-2: rgba(231, 111, 81, 0.12),
+  tarjeta: rgba(255, 253, 250, 0.92),
+  borde: #eedfd2,
+  borde-suave: #f3e7dc,
+  texto: #2b1a12,
+  texto-medio: #4d3428,
+  texto-suave: #765a4b,
+  acento: #e07a3f,
+  acento-texto: #a3441a,
+  acento-fondo: #fdeadb,
+  acento-borde: #f4c3a0,
+  acento-fuerte: #7a3110,
+  sobre-acento: #2a1408,
+  campo: #ffffff,
+  pista: #f3e7dc,
+  carril: #fffaf5,
+  marca-anillo-1: #2b1a12,
+  marca-anillo-2: #c0582a,
+  marca-satelite: #2b1a12,
+  acento-vivo: #ec8d55,
+  acento-vivo-2: #d9614a,
+  sombra: 0 20px 60px rgba(120, 60, 20, 0.1),
 );
 
 @mixin tema($mapa) {
@@ -175,7 +240,9 @@ $claro: (
   // Movimiento
   --oc-rapido: 0.15s ease;
   --oc-normal: 0.2s ease;
-  --oc-brillo-acento: 0 0 0 1px rgba(103, 232, 249, 0.5), 0 8px 24px rgba(34, 211, 238, 0.32);
+  --oc-brillo-acento:
+    0 0 0 1px rgba(103, 232, 249, 0.5),
+    0 8px 24px color-mix(in srgb, var(--oc-acento-vivo) 32%, transparent);
 }
 
 :root[data-tema='claro'] {
@@ -187,6 +254,24 @@ $claro: (
   :root:not([data-tema='oscuro']) {
     @include tema($claro);
     color-scheme: light;
+  }
+}
+
+// Talita Note: tipografía redondeada (Nunito, servida desde el propio servidor) y
+// paleta cálida. Lo prende <html data-marca="talita"> (core/tema.service.ts).
+:root[data-marca='talita'] {
+  @include tema($talita-oscuro);
+  --oc-fuente: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --oc-brillo-acento: 0 0 0 1px rgba(248, 194, 145, 0.5), 0 8px 24px rgba(244, 162, 97, 0.32);
+}
+
+:root[data-marca='talita'][data-tema='claro'] {
+  @include tema($talita-claro);
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-marca='talita']:not([data-tema='oscuro']) {
+    @include tema($talita-claro);
   }
 }
 
@@ -333,7 +418,7 @@ $claro: (
 
   &__iso {
     flex-shrink: 0;
-    filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.4));
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--oc-acento-vivo) 40%, transparent));
   }
 
   b {
@@ -342,6 +427,19 @@ $claro: (
 
   span {
     font-weight: 300;
+  }
+
+  // Talita Note: nombre y, debajo, «agenda profesional» más chico.
+  &__talita {
+    display: grid;
+    line-height: 1.15;
+  }
+
+  &__bajada {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--oc-texto-suave);
   }
 }
 
@@ -365,7 +463,7 @@ $claro: (
     transform: scale(1.1);
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.7),
-      0 0 18px rgba(34, 211, 238, 0.45);
+      0 0 18px color-mix(in srgb, var(--oc-acento-vivo) 45%, transparent);
   }
 
   // El PNG trae el texto debajo del isotipo: la caja recorta a 23×22 (proporción 353×330 del original)
@@ -420,7 +518,7 @@ $claro: (
   // Acción principal: siempre cian con texto oscuro (11:1), en los dos temas
   &--primario {
     border-color: transparent;
-    background: #22d3ee;
+    background: var(--oc-acento-vivo);
     color: var(--oc-sobre-acento);
     font-weight: 600;
     box-shadow: var(--oc-brillo-acento);
@@ -430,7 +528,7 @@ $claro: (
       filter: brightness(1.06);
       box-shadow:
         0 0 0 1px rgba(103, 232, 249, 0.6),
-        0 10px 30px rgba(34, 211, 238, 0.42);
+        0 10px 30px color-mix(in srgb, var(--oc-acento-vivo) 42%, transparent);
     }
   }
 
@@ -483,7 +581,7 @@ $claro: (
     &:focus {
       outline: none;
       border-color: var(--oc-acento);
-      box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--oc-acento-vivo) 18%, transparent);
     }
   }
 
@@ -508,7 +606,7 @@ $claro: (
   input {
     width: 18px;
     height: 18px;
-    accent-color: #22d3ee;
+    accent-color: var(--oc-acento-vivo);
   }
 }
 
@@ -586,8 +684,8 @@ $claro: (
     &[aria-selected='true'],
     &.activo {
       color: var(--oc-texto);
-      border-bottom-color: #22d3ee;
-      box-shadow: 0 6px 12px -8px rgba(34, 211, 238, 0.9);
+      border-bottom-color: var(--oc-acento-vivo);
+      box-shadow: 0 6px 12px -8px color-mix(in srgb, var(--oc-acento-vivo) 90%, transparent);
     }
   }
 }
@@ -609,7 +707,7 @@ $claro: (
   &--interactiva:hover {
     border-color: var(--oc-acento-borde);
     transform: translateY(-2px);
-    box-shadow: 0 12px 36px rgba(34, 211, 238, 0.1);
+    box-shadow: 0 12px 36px color-mix(in srgb, var(--oc-acento-vivo) 10%, transparent);
   }
 
   &--destacada {
@@ -774,7 +872,7 @@ $claro: (
   position: absolute;
   height: 2px;
   background: linear-gradient(90deg, var(--oc-acento), transparent);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.6);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--oc-acento-vivo) 60%, transparent);
   pointer-events: none;
 }
 
@@ -783,18 +881,18 @@ $claro: (
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #22d3ee;
+  background: var(--oc-acento-vivo);
   animation: oc-pulso 2s ease-in-out infinite;
 }
 
 @keyframes oc-pulso {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.6);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oc-acento-vivo) 60%, transparent);
   }
 
   50% {
-    box-shadow: 0 0 0 6px rgba(34, 211, 238, 0);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--oc-acento-vivo) 0%, transparent);
   }
 }
 

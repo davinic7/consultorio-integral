@@ -25,3 +25,6 @@ $latin-ext:
 @include fuente('Sora', 'sora-latin-ext', $latin-ext);
 @include fuente('JetBrains Mono', 'jetbrains-mono-latin', $latin);
 @include fuente('JetBrains Mono', 'jetbrains-mono-latin-ext', $latin-ext);
+// Talita Note (plan Individual): redondeada y fácil de leer. Solo se baja si se usa.
+@include fuente('Nunito', 'nunito-latin', $latin);
+@include fuente('Nunito', 'nunito-latin-ext', $latin-ext);

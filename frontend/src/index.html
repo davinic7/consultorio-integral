@@ -24,10 +24,14 @@
     <meta name="apple-mobile-web-app-title" content="Centro Integral" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <script>
-      // Tema elegido antes de que cargue la app, para que no parpadee (ver core/tema.service.ts).
+      // Tema y marca elegidos antes de que cargue la app, para que no parpadee (ver core/tema.service.ts).
       try {
         var t = localStorage.getItem('ci-tema');
         if (t === 'claro' || t === 'oscuro') document.documentElement.setAttribute('data-tema', t);
+        // Marca (Talita Note en el plan Individual, ver core/marca/marca.service.ts).
+        if (localStorage.getItem('ci-marca') === 'talita') {
+          document.documentElement.setAttribute('data-marca', 'talita');
+        }
       } catch (e) {}
     </script>
   </head>

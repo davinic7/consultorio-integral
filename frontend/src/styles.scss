@@ -94,6 +94,11 @@ a {
   gap: 0.75rem;
 }
 
+.por-lugar {
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
 .filtros {
   display: flex;
   flex-wrap: wrap;
@@ -116,7 +121,7 @@ a {
   &:focus {
     outline: none;
     border-color: var(--oc-acento);
-    box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--oc-acento-vivo) 18%, transparent);
   }
 }
 

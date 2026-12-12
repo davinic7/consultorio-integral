@@ -7,6 +7,7 @@
       </div>
       @if (sesion.centro) {
         <div class="panel-inicio__acciones">
+          @if (!individual()) {
           <a routerLink="/asistencia" class="oc-btn">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -14,6 +15,7 @@
             </svg>
             Tomar asistencia
           </a>
+          }
           <a routerLink="/agenda" class="oc-btn oc-btn--primario">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M12 5v14M5 12h14" />
@@ -37,6 +39,61 @@
         </p>
       }
 
+      @if (individual()) {
+        <!-- Talita Note: lo del día y cuatro accesos, nada más. -->
+        <nav class="hoy-accesos" aria-label="Accesos">
+          <a routerLink="/agenda" class="oc-tarjeta oc-tarjeta--interactiva hoy-acceso">
+            <span class="hoy-acceso__titulo">Agenda</span>
+            <span class="oc-suave">
+              {{ cargando() ? 'Cargando…' : conteo().total === 1 ? '1 turno hoy' : conteo().total + ' turnos hoy' }}
+            </span>
+          </a>
+          <a routerLink="/pacientes" class="oc-tarjeta oc-tarjeta--interactiva hoy-acceso">
+            <span class="hoy-acceso__titulo">Pacientes</span>
+            <span class="oc-suave">{{ pacientes() === null ? '—' : pacientes() + ' activos' }}</span>
+          </a>
+          @if (conSalas()) {
+            <a routerLink="/salas" class="oc-tarjeta oc-tarjeta--interactiva hoy-acceso">
+              <span class="hoy-acceso__titulo">Lugares</span>
+              <span class="oc-suave">Dónde atendés y cuánto le pasás a cada uno</span>
+            </a>
+          }
+          <a routerLink="/avisos-celular" class="oc-tarjeta oc-tarjeta--interactiva hoy-acceso">
+            <span class="hoy-acceso__titulo">Recordatorios</span>
+            <span class="oc-suave">Avisos en el celular antes de cada consulta</span>
+          </a>
+        </nav>
+
+        <section class="oc-tarjeta hoy-turnos" aria-labelledby="hoy-t">
+          <h2 id="hoy-t">Tus turnos de hoy</h2>
+          @if (cargando()) {
+            <p class="oc-suave">Cargando…</p>
+          } @else {
+            <ul class="hoy-turnos__lista">
+              @for (t of turnos(); track t.id) {
+                <li class="hoy-turno" [class.hoy-turno--proximo]="proximo()?.turno?.id === t.id">
+                  <span class="oc-mono hoy-turno__hora">{{ t.hora }}</span>
+                  <a [routerLink]="['/pacientes', t.paciente.id]" class="hoy-turno__paciente">
+                    {{ t.paciente.nombre }} {{ t.paciente.apellido }}
+                  </a>
+                  @if (t.sala) {
+                    <span class="oc-suave">{{ t.sala.nombre }}</span>
+                  }
+                  @if (proximo()?.turno?.id === t.id) {
+                    <span class="oc-estado oc-estado--info">{{ proximo()!.cuando === 'EN CURSO' ? 'Ahora' : 'Sigue' }}</span>
+                  } @else if (t.estado === 'presente') {
+                    <span class="oc-estado oc-estado--ok">Atendido</span>
+                  } @else if (t.estado !== 'pendiente') {
+                    <span class="oc-estado oc-estado--aviso">No vino</span>
+                  }
+                </li>
+              } @empty {
+                <li class="oc-suave">No tenés turnos hoy.</li>
+              }
+            </ul>
+          }
+        </section>
+      } @else {
       <!-- Indicadores -->
       <div class="oc-indicadores">
         <div class="oc-tarjeta oc-tarjeta--interactiva">
@@ -253,6 +310,7 @@
           </section>
         }
       </div>
+      }
     }
   </main>
 }
