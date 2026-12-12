@@ -179,6 +179,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - Tests: 5 de períodos, 4 e2e de lugares y convenios, 1 de aislamiento; en la web, 4 de Pagos a lugares, 3 de la marca, 3 del menú y 1 de lugar virtual.
 - **Lo que sigue de Talita Note** (propuesta, en este orden): Mi día en el celular; nota rápida desde el aviso de fin de turno; ventana de facturación por obra social (del día X al Y, con avisos editables); recordatorios editables; servidor pago en `render.yaml` antes de cargar datos reales (decisión del responsable). Segunda etapa: informes, materiales e inteligencia artificial.
 
+## Talita Note: IA en el celular para ordenar la evolución (12/12/2026, rama `talita-ia-local`)
+
+- **Ordenar en partes** en la evolución (plan Individual): la IA del celular (Qwen 2.5 de 1,5B con WebLLM y WebGPU, sin internet) pone cada oración en Motivo, Desarrollo de la sesión, Observaciones o Plan. No escribe ni cambia palabras, solo las ubica; se puede deshacer. Por qué así: [decisiones.md](decisiones.md) §33.
+- El modelo (unos 890 MB) se baja una sola vez y solo si la persona toca **Bajar**; se sirve desde `/ia/` del propio servidor. Si el celular no puede, ordena por palabras clave.
+- `render.yaml` sin cambios; cada celular que lo baja gasta unos 0,9 GB del tráfico de Render (§33).
+- Tests: 13 del orden y la respuesta, 4 de la IA (manifiesto, configuración, qué celulares pueden) y 4 de la pantalla. **Falta probarlo en un Android real.**
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

@@ -4,6 +4,15 @@
 #   docker build -t centro-integral .
 #   docker run -p 3000:3000 -e DATABASE_URL=... -e JWT_SECRET=... centro-integral
 
+# ───────── Etapa 0: IA del celular (Talita Note, decisiones §33) ─────────
+# Baja una sola vez Qwen2.5-1.5B-Instruct (Apache 2.0, unos 890 MB) para servirlo
+# desde /ia/ del propio servidor. No manda ningún dato. Si falla, la imagen se arma
+# igual y la app ordena por palabras clave. Para no incluirla: --build-arg IA_LOCAL=0.
+FROM node:26-slim AS ia
+ARG IA_LOCAL=1
+COPY ia-local/bajar-modelo.mjs /ia-local/
+RUN mkdir -p /ia && if [ "$IA_LOCAL" = "1" ]; then node /ia-local/bajar-modelo.mjs /ia; fi
+
 # ───────── Etapa 1: compilar ─────────
 FROM node:26-slim AS build
 WORKDIR /app
@@ -47,6 +56,7 @@ COPY --from=build /app/backend/prisma ./prisma
 COPY --from=build /app/backend/scripts ./scripts
 COPY --from=build /app/backend/src ./src
 COPY --from=build /app/frontend/dist/frontend/browser /app/web
+COPY --from=ia /ia /app/web/ia
 
 USER node
 EXPOSE 3000

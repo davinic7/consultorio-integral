@@ -227,6 +227,9 @@
         }
       </div>
     }
+    @if (puedeOrdenar() && !(enNavegador() && voz.fase() === 'escuchando')) {
+      <app-ordenar-ia [texto]="texto()" (cambiar)="cambiarTexto($event)" />
+    }
     @if (enNavegador() && voz.fase() === 'escuchando') {
       <div class="pan__voz" role="status">
         <span class="pan__voz-punto" aria-hidden="true"></span>
