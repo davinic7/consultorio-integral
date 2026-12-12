@@ -24,7 +24,7 @@ Para personas y asistentes de IA que trabajen en este repositorio. Son obligator
    una decisión explícita del responsable del proyecto, anotada en `docs/decisiones.md`. Hoy los únicos
    externos son ARCA (facturación, solo con el certificado del emisor), WhatsApp por enlace (lo abre
    el usuario) y, con el motor de dictado `navegador`, el reconocimiento de voz del navegador (Google o
-   Apple reciben la voz, `docs/decisiones.md` §19). Las tipografías y el lector de fotos (Tesseract.js) se sirven desde el propio servidor (`docs/decisiones.md` §18 y §28). La telemetría de las herramientas está apagada (`CHECKPOINT_DISABLE`,
+   Apple reciben la voz, `docs/decisiones.md` §19) y los avisos al celular, que pasan cifrados por el servicio de avisos del navegador de cada usuario (Google, Apple, Mozilla o Microsoft no pueden leerlos, `docs/decisiones.md` §31). Las tipografías y el lector de fotos (Tesseract.js) se sirven desde el propio servidor (`docs/decisiones.md` §18 y §28). La telemetría de las herramientas está apagada (`CHECKPOINT_DISABLE`,
    `NG_CLI_ANALYTICS`, `analytics: false` en `angular.json`, `@scarf/scarf` sin scripts de instalación).
 
 ## Cambios en el código

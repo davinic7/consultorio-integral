@@ -1,0 +1,221 @@
+<main class="oc-contenido avisos-celular">
+  <div class="encabezado">
+    <h1>App y avisos en el celular</h1>
+  </div>
+  <p class="oc-suave">
+    Instalá Centro Integral en el celular como una app y recibí avisos de tus consultas, aunque no
+    la tengas abierta.
+  </p>
+
+  @if (error(); as e) {
+    <p class="oc-alerta oc-alerta--error" role="alert">{{ e }}</p>
+  }
+  @if (mensaje(); as m) {
+    <p class="oc-alerta oc-alerta--ok" role="status">{{ m }}</p>
+  }
+
+  <section class="oc-tarjeta bloque">
+    <h2>La app</h2>
+    @if (celular.instalada()) {
+      <p>Ya la estás usando como app.</p>
+    } @else if (celular.puedeInstalar()) {
+      <p>Queda con su ícono en la pantalla de inicio y se abre sin la barra del navegador.</p>
+      <button type="button" class="oc-btn oc-btn--primario" (click)="instalar()">
+        Instalar la app
+      </button>
+    } @else if (celular.iphone) {
+      <p>En iPhone o iPad, desde Safari:</p>
+      <ol class="pasos">
+        <li>Tocá el botón <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba).</li>
+        <li>Elegí <strong>Agregar a inicio</strong> y después <strong>Agregar</strong>.</li>
+        <li>Abrí Centro Integral desde el ícono nuevo y volvé a esta pantalla.</li>
+      </ol>
+    } @else {
+      <p>
+        En el menú del navegador, elegí <strong>Instalar app</strong> o
+        <strong>Agregar a la pantalla de inicio</strong>.
+      </p>
+    }
+  </section>
+
+  <section class="oc-tarjeta bloque">
+    <h2>Avisos en este equipo</h2>
+    @if (cargando()) {
+      <p class="oc-suave">Cargando…</p>
+    } @else {
+      @switch (celular.estado()) {
+        @case ('activo') {
+          <p class="estado estado--ok">Activados en este equipo.</p>
+          <div class="acciones">
+            <button type="button" class="oc-btn" (click)="probar()">
+              Mandar un aviso de prueba
+            </button>
+            <button
+              type="button"
+              class="oc-btn oc-btn--fantasma"
+              [disabled]="ocupado()"
+              (click)="desactivar()"
+            >
+              Desactivar
+            </button>
+          </div>
+          <p class="oc-suave nota">Si cerrás sesión, este equipo deja de recibir avisos.</p>
+        }
+        @case ('inactivo') {
+          <p>El navegador te va a pedir permiso para mostrar avisos.</p>
+          <button
+            type="button"
+            class="oc-btn oc-btn--primario"
+            [disabled]="ocupado() || !clavePublica()"
+            (click)="activar()"
+          >
+            Activar avisos en este equipo
+          </button>
+        }
+        @case ('bloqueado') {
+          <p class="oc-alerta oc-alerta--aviso">
+            Los avisos están bloqueados para esta página. Habilitalos en la configuración del
+            navegador (Notificaciones) y volvé a entrar.
+          </p>
+        }
+        @case ('iphone-sin-instalar') {
+          <p class="oc-alerta oc-alerta--aviso">
+            En iPhone los avisos funcionan solo en la app: primero agregala a la pantalla de inicio
+            (pasos de arriba) y abrila desde el ícono. Hace falta iOS 16.4 o más nuevo.
+          </p>
+        }
+        @default {
+          <p class="oc-alerta oc-alerta--aviso">
+            Este navegador no permite avisos. Probá con Chrome, Edge, Firefox o Safari actualizados.
+          </p>
+        }
+      }
+
+      @if (otrosEquipos().length > 0) {
+        <h3>Tus otros equipos con avisos</h3>
+        <ul class="lista">
+          @for (e of otrosEquipos(); track e.id) {
+            <li class="lista__item equipo">
+              <div>
+                <div>{{ e.dispositivo ?? 'Equipo sin nombre' }}</div>
+                <small class="oc-suave">{{ ultimoUso(e.ultimoEnvio) }}</small>
+              </div>
+              <button type="button" class="enlace" (click)="quitar(e)">Quitar</button>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+
+  @if (prefs(); as p) {
+    <section class="oc-tarjeta bloque">
+      <h2>Qué avisos recibir</h2>
+      <p class="oc-suave">Valen para todos tus equipos, en este centro.</p>
+
+      @if (atiende()) {
+        <div class="opcion">
+          <label class="oc-check">
+            <input
+              type="checkbox"
+              [checked]="p.proximaConsulta"
+              (change)="cambiar('proximaConsulta', $any($event.target).checked)"
+            />
+            Antes de cada consulta
+          </label>
+          @if (p.proximaConsulta) {
+            <label class="oc-campo">
+              <span>Avisarme</span>
+              <select
+                [value]="p.minutosAntes"
+                (change)="cambiar('minutosAntes', +$any($event.target).value)"
+              >
+                @for (m of opcionesMinutos; track m) {
+                  <option [value]="m" [selected]="m === p.minutosAntes">
+                    {{ m }} minutos antes
+                  </option>
+                }
+                @if (!opcionesMinutos.includes(p.minutosAntes)) {
+                  <option [value]="p.minutosAntes" selected>
+                    {{ p.minutosAntes }} minutos antes
+                  </option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+
+        <div class="opcion">
+          <label class="oc-check">
+            <input
+              type="checkbox"
+              [checked]="p.resumenDelDia"
+              (change)="cambiar('resumenDelDia', $any($event.target).checked)"
+            />
+            Resumen de los pacientes del día
+          </label>
+          @if (p.resumenDelDia) {
+            <label class="oc-campo">
+              <span>A las (hora del centro)</span>
+              <input
+                type="time"
+                required
+                [value]="p.horaResumen"
+                (change)="cambiar('horaResumen', $any($event.target).value || p.horaResumen)"
+              />
+            </label>
+          }
+        </div>
+      } @else if (!recibeCampana()) {
+        <p class="oc-suave">
+          Los avisos de consultas llegan a quien tiene una ficha de profesional en este centro.
+        </p>
+      }
+
+      @if (recibeCampana()) {
+        <div class="opcion">
+          <label class="oc-check">
+            <input
+              type="checkbox"
+              [checked]="p.avisosCampana"
+              (change)="cambiar('avisosCampana', $any($event.target).checked)"
+            />
+            Avisos de la campana (cambios de agenda y certificados por vencer)
+          </label>
+        </div>
+      }
+
+      <div class="opcion">
+        <label class="oc-check">
+          <input
+            type="checkbox"
+            [checked]="p.mostrarNombre"
+            (change)="cambiar('mostrarNombre', $any($event.target).checked)"
+          />
+          Mostrar el nombre del paciente en el aviso
+        </label>
+        <p class="oc-suave nota">
+          @if (p.mostrarNombre) {
+            Se ve abreviado (por ejemplo "Ana G.") y puede leerse con el celular bloqueado.
+          } @else {
+            El aviso dice la hora y el lugar, sin el nombre: nadie lo lee con el celular bloqueado.
+          }
+        </p>
+      </div>
+
+      <div class="acciones">
+        <button
+          type="button"
+          class="oc-btn oc-btn--primario"
+          [disabled]="guardando()"
+          (click)="guardar()"
+        >
+          Guardar
+        </button>
+        @if (guardado()) {
+          <span class="oc-suave" role="status">Guardado.</span>
+        }
+      </div>
+    </section>
+  }
+</main>

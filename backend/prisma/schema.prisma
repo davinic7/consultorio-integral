@@ -208,33 +208,35 @@ model Centro {
   claveDatos          String?  @map("clave_datos") @db.VarChar(200)
   creadoEn            DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
-  miembros          Miembro[]
-  profesionales     Profesional[]
-  salas             Sala[]
-  financiadores     Financiador[]
-  pacientes         Paciente[]
-  pacienteProfs     PacienteProfesional[]
-  recurrencias      Recurrencia[]
-  turnos            Turno[]
-  horarios          HorarioAtencion[]
-  prestaciones      Prestacion[]
-  pagos             Pago[]
-  liquidaciones     Liquidacion[]
-  ordenes           Orden[]
-  precios           Precio[]
-  facturas          Factura[]
-  acuerdosAlquiler  AcuerdoAlquiler[]
-  configsFiscales   ConfigFiscal[]
-  notasSesion       NotaSesion[]
-  borradoresNota    BorradorNota[]
-  clavesDictado     ClaveDictado[]
-  cambiosAsistencia CambioAsistencia[]
-  sesiones          Sesion[]
-  avisos            Aviso[]
-  fotos             FotoCarga[]
-  pagosFinanciador  PagoFinanciador[]
-  tokensGuardados   TokenGuardado[]
+  plan               Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  miembros           Miembro[]
+  profesionales      Profesional[]
+  salas              Sala[]
+  financiadores      Financiador[]
+  pacientes          Paciente[]
+  pacienteProfs      PacienteProfesional[]
+  recurrencias       Recurrencia[]
+  turnos             Turno[]
+  horarios           HorarioAtencion[]
+  preferenciasAvisos PreferenciaAvisos[]
+  avisosPushEnviados AvisoPushEnviado[]
+  prestaciones       Prestacion[]
+  pagos              Pago[]
+  liquidaciones      Liquidacion[]
+  ordenes            Orden[]
+  precios            Precio[]
+  facturas           Factura[]
+  acuerdosAlquiler   AcuerdoAlquiler[]
+  configsFiscales    ConfigFiscal[]
+  notasSesion        NotaSesion[]
+  borradoresNota     BorradorNota[]
+  clavesDictado      ClaveDictado[]
+  cambiosAsistencia  CambioAsistencia[]
+  sesiones           Sesion[]
+  avisos             Aviso[]
+  fotos              FotoCarga[]
+  pagosFinanciador   PagoFinanciador[]
+  tokensGuardados    TokenGuardado[]
 
   @@map("centros")
 }
@@ -255,12 +257,15 @@ model Usuario {
   miembros             Miembro[]
   profesionales        Profesional[]
   sesiones             Sesion[]
-  prestacionesAnuladas Prestacion[]       @relation("PrestacionesAnuladas")
-  turnosCreados        Turno[]            @relation("TurnosCreados")
-  avisosRecibidos      Aviso[]            @relation("AvisosRecibidos")
-  avisosEnviados       Aviso[]            @relation("AvisosEnviados")
+  prestacionesAnuladas Prestacion[]        @relation("PrestacionesAnuladas")
+  turnosCreados        Turno[]             @relation("TurnosCreados")
+  avisosRecibidos      Aviso[]             @relation("AvisosRecibidos")
+  avisosEnviados       Aviso[]             @relation("AvisosEnviados")
   cambiosAsistencia    CambioAsistencia[]
   clavesDictado        ClaveDictado[]
+  suscripcionesPush    SuscripcionPush[]
+  preferenciasAvisos   PreferenciaAvisos[]
+  avisosPushEnviados   AvisoPushEnviado[]
 
   @@map("usuarios")
 }
@@ -613,6 +618,9 @@ model Aviso {
   pacienteId     String?   @map("paciente_id") @db.Uuid
   creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   leidoEn        DateTime? @map("leido_en") @db.Timestamptz(3)
+  /// Cuándo se revisó si había que mandarlo al celular (decisiones.md §31). Null:
+  /// todavía no. Los avisos de antes de los avisos al celular quedan marcados.
+  pushRevisadoEn DateTime? @map("push_revisado_en") @db.Timestamptz(3)
 
   centro       Centro    @relation(fields: [centroId], references: [id], onDelete: Cascade)
   destinatario Usuario   @relation("AvisosRecibidos", fields: [destinatarioId], references: [id], onDelete: Cascade)
@@ -622,6 +630,7 @@ model Aviso {
 
   @@unique([centroId, id])
   @@index([centroId, destinatarioId, leidoEn, creadoEn])
+  @@index([centroId, pushRevisadoEn])
   @@map("avisos")
 }
 
@@ -1142,4 +1151,76 @@ model TokenGuardado {
   @@unique([centroId, pacienteId, token])
   @@index([centroId, financiadorId])
   @@map("tokens_guardados")
+}
+
+// ───────────────────── Avisos al celular (decisiones.md §31) ─────────────────────
+
+/// Celular o navegador donde una persona aceptó recibir avisos (Web Push). Es de la
+/// persona, no de un centro: una misma cuenta puede estar en varios. Solo guarda la
+/// dirección que da el navegador y sus claves públicas, nada del centro.
+model SuscripcionPush {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  usuarioId   String    @map("usuario_id") @db.Uuid
+  /// Dirección del servicio de avisos del navegador (Google, Apple, Mozilla, Microsoft).
+  endpoint    String    @unique @db.VarChar(1000)
+  /// Clave pública del navegador (P-256, base64url).
+  p256dh      String    @db.VarChar(120)
+  /// Secreto de autenticación del navegador (16 bytes, base64url).
+  auth        String    @db.VarChar(40)
+  /// "Android · Chrome", "iPhone · Safari": para que la persona reconozca el equipo.
+  dispositivo String?   @db.VarChar(60)
+  creadaEn    DateTime  @default(now()) @map("creada_en") @db.Timestamptz(3)
+  ultimoEnvio DateTime? @map("ultimo_envio") @db.Timestamptz(3)
+  /// Envíos fallidos seguidos (se borra a las 20; un envío bueno lo vuelve a 0).
+  fallas      Int       @default(0) @db.SmallInt
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("suscripciones_push")
+}
+
+/// Qué avisos quiere cada persona en su celular, en cada centro. Sin fila: los
+/// valores por defecto.
+model PreferenciaAvisos {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  centroId        String   @map("centro_id") @db.Uuid
+  usuarioId       String   @map("usuario_id") @db.Uuid
+  /// Aviso antes de cada consulta propia (quien tiene ficha de profesional).
+  proximaConsulta Boolean  @default(true) @map("proxima_consulta")
+  minutosAntes    Int      @default(15) @map("minutos_antes") @db.SmallInt
+  /// Resumen con las consultas del día, a la hora elegida (hora del centro).
+  resumenDelDia   Boolean  @default(true) @map("resumen_del_dia")
+  horaResumen     String   @default("07:30") @map("hora_resumen") @db.VarChar(5)
+  /// Los avisos de la campana (cambios de agenda, CUD).
+  avisosCampana   Boolean  @default(true) @map("avisos_campana")
+  /// Mostrar el nombre del paciente en el aviso (se ve con el celular bloqueado).
+  mostrarNombre   Boolean  @default(false) @map("mostrar_nombre")
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  centro  Centro  @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@unique([centroId, usuarioId])
+  @@map("preferencias_avisos")
+}
+
+/// Avisos programados ya mandados al celular, para no repetirlos si la API se
+/// reinicia. La clave dice cuál: "consulta:<turno>:<inicio>" o "resumen:<fecha>".
+/// Se borran a los 3 días.
+model AvisoPushEnviado {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  centroId  String   @map("centro_id") @db.Uuid
+  usuarioId String   @map("usuario_id") @db.Uuid
+  clave     String   @db.VarChar(100)
+  enviadoEn DateTime @default(now()) @map("enviado_en") @db.Timestamptz(3)
+
+  centro  Centro  @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([centroId, id])
+  @@unique([centroId, usuarioId, clave])
+  @@index([centroId, enviadoEn])
+  @@map("avisos_push_enviados")
 }

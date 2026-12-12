@@ -89,7 +89,8 @@ export const routes: Routes = [
         path: 'presentacion',
         canActivate: [rolGuard('admin', 'recepcion'), moduloGuard('obras_sociales')],
         title: 'Presentación a obras sociales · Centro Integral',
-        loadComponent: () => import('./paginas/presentacion/presentacion').then((m) => m.Presentacion),
+        loadComponent: () =>
+          import('./paginas/presentacion/presentacion').then((m) => m.Presentacion),
       },
       {
         path: 'plataforma',
@@ -102,6 +103,13 @@ export const routes: Routes = [
         canActivate: [rolGuard('admin', 'recepcion')],
         title: 'Avisos · Centro Integral',
         loadComponent: () => import('./paginas/avisos/avisos').then((m) => m.Avisos),
+      },
+      {
+        path: 'avisos-celular',
+        canActivate: [conCentro],
+        title: 'App y avisos en el celular · Centro Integral',
+        loadComponent: () =>
+          import('./paginas/avisos-celular/avisos-celular').then((m) => m.AvisosCelular),
       },
       {
         path: 'pacientes',

@@ -17,6 +17,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import type { Modulo } from '../../core/auth/auth.models';
 import { nombreSalas, tieneModulo } from '../../core/auth/modulos';
 import { NOMBRE_ROL, puede } from '../../core/auth/roles';
+import { AppCelularService } from '../../core/app-celular.service';
 import { AvisosService } from '../../core/avisos.service';
 import { DictadoService } from '../../core/dictado/dictado.service';
 import { Isotipo, SelloDavinic } from '../../core/marca/marca';
@@ -118,6 +119,7 @@ export class Shell {
   protected readonly avisos = inject(AvisosService);
   protected readonly tema = inject(TemaService);
   private readonly dictado = inject(DictadoService);
+  private readonly celular = inject(AppCelularService);
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
 
@@ -168,6 +170,12 @@ export class Shell {
       this.avisos.detener();
       if (this.recibeAvisos()) this.avisos.iniciar();
     });
+    // Avisos al celular: renueva el registro de este equipo, o lo apaga si era de otra cuenta.
+    // Una vez por cuenta: el id no cambia al renovar la sesión.
+    const usuarioId = computed(() => this.auth.sesion()?.usuario.id ?? null);
+    effect(() => {
+      if (usuarioId()) void this.celular.sincronizar();
+    });
     this.actualizarHora();
     const reloj = setInterval(() => this.actualizarHora(), 20_000);
     inject(DestroyRef).onDestroy(() => {
@@ -214,6 +222,8 @@ export class Shell {
       await this.dictado.olvidarPendientes();
     }
     this.avisos.detener();
+    // Este equipo deja de recibir los avisos de la cuenta (decisiones.md §31).
+    await this.celular.alSalir();
     await this.auth.logout();
     await this.router.navigateByUrl('/login');
   }

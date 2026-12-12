@@ -15,6 +15,8 @@ import type {
   PedidoMes,
   ResumenProfesionalCarga,
   Aviso,
+  EstadoAvisosCelular,
+  PreferenciasAvisos,
   Jornada,
   OpcionesCentro,
   ConfigFiscal,
@@ -394,6 +396,50 @@ export class AvisosApi {
   }
   marcarTodos() {
     return firstValueFrom(this.http.post<{ marcados: number }>(`${API}/avisos/leer-todos`, {}));
+  }
+}
+
+/** Avisos al celular (Web Push) de la persona logueada. */
+@Injectable({ providedIn: 'root' })
+export class NotificacionesApi {
+  private readonly http = inject(HttpClient);
+
+  estado() {
+    return firstValueFrom(this.http.get<EstadoAvisosCelular>(`${API}/notificaciones`));
+  }
+  suscribir(suscripcion: PushSubscriptionJSON) {
+    return firstValueFrom(
+      this.http.post<{ id: string }>(`${API}/notificaciones/suscripciones`, {
+        endpoint: suscripcion.endpoint,
+        keys: { p256dh: suscripcion.keys?.['p256dh'], auth: suscripcion.keys?.['auth'] },
+      }),
+    );
+  }
+  baja(endpoint: string) {
+    return firstValueFrom(
+      this.http.post<void>(`${API}/notificaciones/suscripciones/baja`, { endpoint }),
+    );
+  }
+  quitarEquipo(id: string) {
+    return firstValueFrom(this.http.delete<void>(`${API}/notificaciones/suscripciones/${id}`));
+  }
+  preferencias() {
+    return firstValueFrom(
+      this.http.get<PreferenciasAvisos & { atiende: boolean }>(
+        `${API}/notificaciones/preferencias`,
+      ),
+    );
+  }
+  guardarPreferencias(p: PreferenciasAvisos) {
+    return firstValueFrom(
+      this.http.put<PreferenciasAvisos & { atiende: boolean }>(
+        `${API}/notificaciones/preferencias`,
+        p,
+      ),
+    );
+  }
+  prueba() {
+    return firstValueFrom(this.http.post<{ enviados: number }>(`${API}/notificaciones/prueba`, {}));
   }
 }
 
@@ -876,7 +922,9 @@ export class ObrasSocialesApi {
   }
   pedidos(id: string, mes: string) {
     return firstValueFrom(
-      this.http.get<PedidoMes[]>(`${API}/obras-sociales/${id}/pedidos`, { params: params({ mes }) }),
+      this.http.get<PedidoMes[]>(`${API}/obras-sociales/${id}/pedidos`, {
+        params: params({ mes }),
+      }),
     );
   }
   resumen(id: string, mes: string) {
