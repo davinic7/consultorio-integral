@@ -36,6 +36,9 @@ import {
   textoParaGuardar,
 } from '../../core/expediente';
 import { DictadoPanel } from './dictado-panel';
+import { OrdenarIa } from './ordenar-ia';
+import { AuthService } from '../../core/auth/auth.service';
+import { esIndividual } from '../../core/auth/modulos';
 
 export type ModoPanel = 'inicio' | 'escribir' | 'dictar';
 /** Estado del borrador en el servidor mientras se escribe. */
@@ -79,7 +82,7 @@ function sumadoAlFinal(antes: string, despues: string): string {
  */
 @Component({
   selector: 'app-panel-evolucion',
-  imports: [FormsModule, DictadoPanel],
+  imports: [FormsModule, DictadoPanel, OrdenarIa],
   templateUrl: './panel-evolucion.html',
   styleUrl: './panel-evolucion.scss',
   host: { '[class.abierto]': "modo() !== 'inicio'" },
@@ -104,6 +107,11 @@ export class PanelEvolucion implements OnInit, OnDestroy {
   protected readonly dictado = inject(DictadoService);
   /** Dictado con el reconocimiento de voz del navegador (motor `navegador`, decisiones §19). */
   protected readonly voz = inject(VozNavegadorService);
+  private readonly auth = inject(AuthService);
+  /** «Ordenar en partes» con la IA del celular: por ahora solo en Talita Note (plan Individual). */
+  protected readonly puedeOrdenar = computed(
+    () => esIndividual(this.auth.sesion()) && !estaVacio(this.texto()),
+  );
 
   protected readonly guia = GUIA;
   protected readonly ayudaEsquema = AYUDA_ESQUEMA;

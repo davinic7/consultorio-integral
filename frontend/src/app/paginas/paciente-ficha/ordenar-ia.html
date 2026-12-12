@@ -1,0 +1,57 @@
+@if (ofrecerBajada()) {
+  <div class="oia oia--oferta" role="group" aria-label="Bajar la IA al celular">
+    <p class="oia__texto">
+      <b>Ordenar con IA, sin internet.</b> La primera vez, este celular baja un modelo de
+      <b>{{ tamano() }}</b> (conviene con wifi). Queda guardado: después funciona sin conexión y el
+      texto no sale del celular.
+    </p>
+    <div class="oia__botones">
+      <button type="button" class="oc-btn oc-btn--primario" (click)="bajar()">
+        Bajar {{ tamano() }}
+      </button>
+      <button type="button" class="oc-btn oc-btn--fantasma" (click)="noBajar()">
+        Usar palabras clave
+      </button>
+    </div>
+  </div>
+} @else if (ia.estado() === 'cargando') {
+  <div class="oia" role="status">
+    <p class="oia__texto">
+      @if (porcentaje() < 100) {
+        Preparando la IA en el celular… {{ porcentaje() }} %
+      } @else {
+        Preparando la IA en el celular…
+      }
+    </p>
+    <div
+      class="oia__progreso"
+      role="progressbar"
+      aria-label="Preparación de la IA"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="porcentaje()"
+    >
+      <span [style.width.%]="porcentaje()"></span>
+    </div>
+  </div>
+} @else if (ia.estado() === 'ordenando') {
+  <p class="oia oia__texto" role="status">Ordenando en el celular…</p>
+} @else {
+  <button type="button" class="oc-btn oc-btn--fantasma oc-btn--chico" (click)="ordenar()">
+    Ordenar en partes
+  </button>
+}
+
+@if (aviso(); as mensaje) {
+  <p class="oc-alerta oc-alerta--aviso oia__aviso" role="status">
+    <span>{{ mensaje }}</span>
+    @if (puedeDeshacer()) {
+      <button type="button" class="oc-btn oc-btn--chico" (click)="deshacer()">Deshacer</button>
+    }
+    @if (modeloGuardado() && !ocupada()) {
+      <button type="button" class="oc-btn oc-btn--fantasma oc-btn--chico" (click)="borrarModelo()">
+        Borrar la IA del celular
+      </button>
+    }
+  </p>
+}

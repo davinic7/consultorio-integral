@@ -10,6 +10,8 @@ import { join } from 'node:path';
  * - Archivos con hash en el nombre (main-ABC123.js): caché de un año.
  * - index.html, sw.js y manifest.webmanifest: sin caché, para que cada versión
  *   nueva se vea al recargar y el celular actualice la app instalada.
+ * - /ia/ia.json (qué modelo de IA del celular hay) también sin caché; los
+ *   archivos del modelo llevan la revisión en la ruta y no cambian.
  * - Cualquier otra ruta que no sea /api (ej. /agenda) devuelve index.html y la
  *   resuelve el router de Angular.
  */
@@ -18,6 +20,7 @@ const SIN_CACHE = [
   '/sw.js',
   '/manifest.webmanifest',
   '/app/apple-touch-icon.png',
+  '/ia/ia.json',
 ];
 
 export function servirFrontend(app: NestExpressApplication, dir: string): void {
