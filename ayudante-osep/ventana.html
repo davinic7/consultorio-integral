@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ayudante de carga OSEP</title>
+    <link rel="stylesheet" href="ventana.css" />
+  </head>
+  <body>
+    <h1>Ayudante de carga OSEP</h1>
+    <p id="aviso" class="aviso" hidden></p>
+
+    <section id="sitio" hidden>
+      <p>Estás en <strong id="sitio-nombre"></strong>.</p>
+      <p>¿Es el sistema de OSEP donde cargás las sesiones? El ayudante solo completa campos en el sitio que confirmes.</p>
+      <button type="button" id="confirmar-sitio" class="primario">Sí, es OSEP</button>
+    </section>
+
+    <section id="vacia" hidden>
+      <p>No hay sesiones para cargar.</p>
+      <p class="suave">En Centro Integral, abrí Obras sociales, elegí OSEP y tocá <strong>Pasar al ayudante</strong>.</p>
+    </section>
+
+    <section id="lista" hidden>
+      <label for="sesion">Sesión</label>
+      <select id="sesion"></select>
+      <p id="detalle" class="suave"></p>
+
+      <div id="campos"></div>
+      <p class="suave" id="ayuda-campos">
+        Para enseñarle una pantalla: hacé clic en el campo de OSEP, abrí el ayudante y tocá
+        <strong>Poner</strong> al lado del dato. La próxima vez alcanza con <strong>Completar todo</strong>.
+      </p>
+
+      <div class="botones">
+        <button type="button" id="completar" class="primario">Completar todo</button>
+        <button type="button" id="ya-cargada">Ya la cargué en OSEP</button>
+      </div>
+      <p class="suave">El ayudante no envía nada. Revisá en OSEP y apretá vos su botón.</p>
+
+      <details>
+        <summary>Más</summary>
+        <div class="botones">
+          <button type="button" id="olvidar">Olvidar los campos de esta pantalla</button>
+          <button type="button" id="vaciar">Vaciar la lista</button>
+        </div>
+      </details>
+    </section>
+
+    <script src="comun.js"></script>
+    <script src="ventana.js"></script>
+  </body>
+</html>

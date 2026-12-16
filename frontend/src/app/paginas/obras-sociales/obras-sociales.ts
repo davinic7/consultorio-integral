@@ -14,6 +14,7 @@ import type {
 import { AuthService } from '../../core/auth/auth.service';
 import { nombreMes, sumarMes } from '../../core/cobros';
 import { ahoraEn } from '../../core/fechas';
+import { AyudanteOsep, listasParaAyudante, paraAyudante } from './ayudante-osep';
 import { CrucePagos } from './cruce-pagos';
 import { LectorOrdenes } from './lector-ordenes';
 import { LectorTokens } from './lector-tokens';
@@ -94,6 +95,9 @@ export class ObrasSociales implements OnDestroy {
   private readonly api = inject(ObrasSocialesApi);
   private readonly ordenes = inject(OrdenesApi);
   private readonly auth = inject(AuthService);
+  private readonly ayudante = inject(AyudanteOsep);
+  /** La extensión "Ayudante de carga OSEP" está instalada en este navegador. */
+  protected readonly hayAyudante = this.ayudante.instalado;
 
   private readonly hoy = ahoraEn(this.auth.sesion()?.centro?.zonaHoraria).fecha;
   protected readonly hoyFecha = this.hoy;
@@ -156,6 +160,11 @@ export class ObrasSociales implements OnDestroy {
     return agruparCarga(visibles);
   });
 
+  /** Sesiones visibles que se pueden pasar al ayudante (sin cargar y sin bloqueos). */
+  protected readonly paraAyudante = computed(() =>
+    listasParaAyudante(this.grupos().flatMap((g) => g.sesiones)),
+  );
+
   protected readonly haySinToken = computed(() =>
     (this.carga()?.sesiones ?? []).some((s) => s.sinToken),
   );
@@ -200,6 +209,29 @@ export class ObrasSociales implements OnDestroy {
     } catch {
       this.error.set('No se pudo copiar. Seleccioná el texto y copialo a mano.');
     }
+  }
+
+  /** Pasa sesiones al ayudante de carga, que completa los campos en la pestaña de OSEP. */
+  protected async pasarAlAyudante(sesiones: SesionCarga[]): Promise<void> {
+    const listas = listasParaAyudante(sesiones);
+    const obra = this.elegida()?.nombre ?? '';
+    this.limpiarMensajes();
+    if (!listas.length) {
+      this.error.set(
+        'No hay sesiones listas para pasar: están cargadas o tienen algo por revisar.',
+      );
+      return;
+    }
+    const n = await this.ayudante.pasar(listas.map((s) => paraAyudante(s, obra)));
+    if (!n) {
+      this.error.set(
+        'El ayudante no contestó. Fijate que esté instalado y prendido, y recargá esta página.',
+      );
+      return;
+    }
+    this.ok.set(
+      `${n === 1 ? 'Pasé 1 sesión' : `Pasé ${n} sesiones`} al ayudante. Abrí ${obra || 'la obra social'} en otra pestaña y tocá el ícono del ayudante.`,
+    );
   }
 
   protected guardarToken(s: SesionCarga, valor: string): Promise<void> | undefined {
