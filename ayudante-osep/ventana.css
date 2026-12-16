@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
+body { width: 360px; margin: 0; padding: 12px 14px; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 6px 0; }
+.suave { opacity: 0.75; font-size: 13px; }
+.aviso { padding: 6px 8px; border-radius: 6px; background: #fff3cd; color: #5c4400; }
+.aviso.ok { background: #d9f2e3; color: #11502b; }
+label { display: block; font-weight: 600; margin-top: 4px; }
+select { width: 100%; padding: 4px; margin: 4px 0; }
+.campo { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #8884; }
+.campo__nombre { font-size: 12px; opacity: 0.75; }
+.campo__valor { font-family: ui-monospace, monospace; grid-column: 1; overflow-wrap: anywhere; }
+.campo__recordado { font-size: 11px; opacity: 0.7; }
+.campo button { grid-column: 2; grid-row: 1 / span 2; }
+.botones { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+button { padding: 5px 10px; border-radius: 6px; border: 1px solid #8888; background: transparent; color: inherit; cursor: pointer; }
+button.primario { background: #0e7490; color: #fff; border-color: #0e7490; }
+button:disabled { opacity: 0.5; cursor: default; }

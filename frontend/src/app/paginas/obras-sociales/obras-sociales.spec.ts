@@ -9,6 +9,8 @@ import type {
 } from '../../core/api/modelos';
 import { AuthService } from '../../core/auth/auth.service';
 import { hoyEn } from '../../core/fechas';
+import { signal } from '@angular/core';
+import { AyudanteOsep } from './ayudante-osep';
 import { agruparCarga, fechaParaCargar, ObrasSociales, textoPlazo } from './obras-sociales';
 
 const ZONA = 'America/Argentina/Catamarca';
@@ -159,7 +161,7 @@ describe('Obras sociales', () => {
     ordenes.actualizar.mockResolvedValue({});
   });
 
-  async function crear() {
+  async function crear(extra: unknown[] = []) {
     await TestBed.configureTestingModule({
       imports: [ObrasSociales],
       providers: [
@@ -173,6 +175,7 @@ describe('Obras sociales', () => {
             sesion: () => ({ rol: 'recepcion', centro: { zonaHoraria: ZONA, modulos: [] } }),
           },
         },
+        ...(extra as never[]),
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(ObrasSociales);
@@ -354,5 +357,34 @@ describe('Obras sociales', () => {
     expect(api.cruce).toHaveBeenCalledWith('f1');
     expect(el.textContent).toContain('Paga OSEP.');
     expect(api.resumen).not.toHaveBeenCalled();
+  });
+  it('sin el ayudante instalado no muestra sus botones', async () => {
+    api.carga.mockResolvedValue(carga([sesion()]));
+    const { el } = await crear();
+    expect(el.textContent).not.toContain('al ayudante');
+  });
+
+  it('pasa al ayudante solo las sesiones listas y avisa qué hacer', async () => {
+    const pasar = vi.fn().mockResolvedValue(1);
+    api.carga.mockResolvedValue(
+      carga([
+        sesion(),
+        sesion({ prestacionId: 's2', avisos: [{ nivel: 'bloquea', texto: 'Falta el token' }] }),
+      ]),
+    );
+    const { fixture, el } = await crear([
+      { provide: AyudanteOsep, useValue: { instalado: signal(true), pasar } },
+    ]);
+    boton(el, 'Pasar 1 al ayudante').click();
+    await esperar(fixture);
+    expect(pasar).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 's1', afiliado: 'AF-111', token: 'AB12', obraSocial: 'OSEP' }),
+    ]);
+    expect(el.textContent).toContain('Pasé 1 sesión al ayudante');
+
+    pasar.mockResolvedValue(0);
+    boton(el, 'Pasar al ayudante').click();
+    await esperar(fixture);
+    expect(el.textContent).toContain('El ayudante no contestó');
   });
 });

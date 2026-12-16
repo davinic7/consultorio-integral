@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Ayudante de carga OSEP — Centro Integral",
+  "short_name": "Ayudante OSEP",
+  "version": "0.1.0",
+  "description": "Completa los campos de OSEP con las sesiones que pasás desde Centro Integral. No envía nada: el profesional revisa y aprieta el botón de OSEP.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "background": { "service_worker": "fondo.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://centro-integral.onrender.com/*", "http://localhost:4200/*"],
+      "js": ["comun.js", "puente.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "action": { "default_title": "Ayudante de carga OSEP", "default_popup": "ventana.html" }
+}

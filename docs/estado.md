@@ -186,6 +186,13 @@ Los 10 pasos de [prototipo.md](prototipo.md) están hechos (versión 1.0).
 - `render.yaml` sin cambios; cada celular que lo baja gasta unos 0,9 GB del tráfico de Render (§33).
 - Tests: 13 del orden y la respuesta, 4 de la IA (manifiesto, configuración, qué celulares pueden) y 4 de la pantalla. **Falta probarlo en un Android real.**
 
+## Ayudante de carga OSEP (16/12/2026, rama `ayudante-osep`)
+
+- Extensión de Chrome o Edge para la computadora ([ayudante-osep](../ayudante-osep/README.md)): completa los campos de OSEP con las sesiones que se pasan desde **Obras sociales → Carga** y no envía nada; el profesional revisa y aprieta el botón de OSEP. Por qué así: [decisiones.md](decisiones.md) §34.
+- En Carga, con el ayudante instalado: **Pasar al ayudante** por paciente y **Pasar N al ayudante** arriba (solo sesiones sin cargar y sin bloqueos).
+- Aprende cada pantalla de OSEP la primera vez (**Poner** en el campo marcado) y después **Completar todo**. No toca contraseñas ni botones.
+- `render.yaml` sin cambios. Tests: 11 de la extensión (`node --test`), 7 del puente y 2 de la pantalla. **Falta probarlo con las pantallas reales de OSEP.**
+
 ## Pendientes chicos anotados
 
 - **Base de Render: vence alrededor del 9/12/2026** (más 14 días de gracia). Respaldar y pasar a plan pago o a una base nueva: [respaldo-base.md](respaldo-base.md), con `scripts/respaldar-base.sh` y `scripts/restaurar-base.sh`.

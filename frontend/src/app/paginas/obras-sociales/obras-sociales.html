@@ -178,6 +178,15 @@
                   Planilla de firmas (PDF)
                 </button>
               }
+              @if (hayAyudante() && paraAyudante().length) {
+                <button
+                  type="button"
+                  class="oc-btn oc-btn--chico"
+                  (click)="pasarAlAyudante(paraAyudante())"
+                >
+                  Pasar {{ paraAyudante().length }} al ayudante
+                </button>
+              }
             </div>
 
             @if (d.financiador.requiereToken) {
@@ -234,6 +243,15 @@
                         "
                       >
                         Ver orden
+                      </button>
+                    }
+                    @if (hayAyudante()) {
+                      <button
+                        type="button"
+                        class="oc-btn oc-btn--chico"
+                        (click)="pasarAlAyudante(g.sesiones)"
+                      >
+                        Pasar al ayudante
                       </button>
                     }
                     @if (g.paciente.nroAfiliado; as afiliado) {
